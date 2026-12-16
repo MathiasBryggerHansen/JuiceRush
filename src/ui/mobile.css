@@ -1,0 +1,448 @@
+/* Size the cabinet against the visible area between the browser controls and safe insets. */
+@media (orientation: portrait) {
+  #game {
+    container: phone / size;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+  #popups,
+  #stage {
+    overflow: clip;
+  }
+  #skip {
+    bottom: calc(env(safe-area-inset-bottom) + 1cqw);
+  }
+  main {
+    position: relative;
+    width: min(93cqw, 58.15cqh, 820px);
+    height: 100cqh;
+    display: flex;
+    flex-direction: column;
+  }
+  main header {
+    height: 26.4cqw;
+    flex: none;
+    padding: 0 0 2cqw;
+    align-items: end;
+    gap: 1.6cqw;
+  }
+  header .title-art {
+    left: 0;
+    top: 7.5cqw;
+    width: 49.5cqw;
+  }
+  header nav {
+    position: absolute;
+    top: 2.5cqw;
+    right: 0;
+    gap: 1.6cqw;
+  }
+  nav button {
+    height: 10cqw;
+    font-size: 2.4cqw;
+  }
+  nav button:not(:first-child) {
+    width: 10cqw;
+  }
+  #paytable {
+    padding: 0 2cqw;
+  }
+  #run-level,
+  #score {
+    height: 8.6cqw;
+    flex: auto;
+    min-width: 0;
+  }
+  #run-level {
+    position: relative;
+    top: auto;
+    order: 2;
+    width: auto;
+    font-size: 2.85cqw;
+    gap: 1.45cqw;
+    padding: 0 1.7cqw;
+  }
+  #score {
+    justify-content: space-evenly;
+    max-width: 51cqw;
+  }
+  #score span {
+    font-size: 2.3cqw;
+  }
+  #score strong {
+    font-size: 3.4cqw;
+  }
+  /* Keep the labels accessible when only the icons and values fit. */
+  #score.compact span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #score.compact strong {
+    font-size: 3.1cqw;
+  }
+  /* An active warning takes the logo slot, keeping every reel in place. */
+  .risk-slot {
+    position: absolute;
+    top: 1.35cqw;
+    left: 0;
+    width: 65cqw;
+    height: auto;
+  }
+  main:not(.legend-win):has(#risk:not([hidden])) header .title-art {
+    visibility: hidden;
+  }
+  main:has(#risk:not([hidden])) #paytable {
+    width: 10cqw;
+  }
+  main:has(#risk:not([hidden])) #paytable span {
+    display: none;
+  }
+  #risk {
+    padding: 0.8cqw 1.2cqw;
+    font-size: 2.45cqw;
+    gap: 0.25cqw;
+    line-height: 1.06;
+  }
+  #risk.forced span + span,
+  #risk.forced b {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  #risk.forced span + span {
+    justify-self: start;
+  }
+  #risk strong,
+  #risk b,
+  #risk span + span {
+    font-size: 2.45cqw;
+  }
+  #risk .fruit {
+    width: 4cqw;
+  }
+  #console {
+    flex: 1;
+    grid-template-rows: 20cqw 61cqw 27cqw 19cqw 14.5cqw;
+    row-gap: 1.9cqw;
+    align-content: space-between;
+  }
+  #tanks .stack {
+    padding-block: 0.8cqw;
+  }
+  .tank .fruit {
+    width: 8.7cqw;
+  }
+  .tank .level strong {
+    font-size: min(3.6cqw, 21cqw / var(--digits, 1));
+  }
+  #tasks,
+  #legendary {
+    grid-row: 3;
+  }
+  #tasks:not([hidden]) {
+    display: grid;
+    grid-template: 7.2cqw 1fr / 40% 60%;
+  }
+  #tasks h2 {
+    grid-area: 1/1;
+    height: auto;
+    border-radius: 2.5cqw 0 0 0;
+    font-size: 3.25cqw;
+  }
+  #lives {
+    grid-area: 1/2;
+    height: auto;
+    border-radius: 0 2.5cqw 0 0;
+    padding: 0 2cqw;
+    font-size: 2.85cqw;
+  }
+  #lives strong {
+    margin-left: 1.4cqw;
+  }
+  #lives .berries {
+    font-size: 5.15cqw;
+    max-width: 35%;
+  }
+  #lives .berry {
+    aspect-ratio: 1;
+    height: auto;
+  }
+  #tasks .stack {
+    grid-column: span 2;
+    padding: 0.8cqw 0;
+  }
+  .task {
+    padding: 0 1.3cqw;
+    gap: 0.75cqw;
+    text-align: center;
+  }
+  .task h4 {
+    font-size: 3.04cqw;
+    line-height: 1.12;
+    height: 2.24em;
+    align-content: center;
+    text-wrap: balance;
+  }
+  .task .counter,
+  .task small,
+  .task small + small {
+    font-size: 2.75cqw;
+  }
+  .task .task-rewards {
+    padding: 0.3cqw 0 0;
+  }
+  .task .bonus-drops {
+    position: static;
+    font-size: 2.4cqw;
+    margin-left: 0.5cqw;
+  }
+  .task .task-rewards:has(.bonus-drops) small:first-child span {
+    display: none;
+  }
+  /* All three bonuses get their own line when the reward row is crowded. */
+  .task:has(.bonus-drops .droplet:nth-child(3)) {
+    gap: 0.35cqw;
+  }
+  .task .task-rewards:has(.bonus-drops .droplet:nth-child(3)) {
+    padding: 0 1cqw 2.85cqw;
+  }
+  .task .bonus-drops:has(.droplet:nth-child(3)) {
+    position: absolute;
+    margin: 0;
+  }
+
+  /* Challenges occupy exactly the same space as tasks. */
+  #legendary h2 {
+    height: 5.2cqw;
+    font-size: 3cqw;
+  }
+  .challenge {
+    padding: 0 2cqw;
+    line-height: 1.05;
+  }
+  .requirements {
+    width: 54%;
+    gap: 0.4cqw;
+  }
+  .requirements h4 {
+    font-size: 2.7cqw;
+  }
+  #objective small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .target .fruit {
+    width: 6cqw;
+  }
+  .target-text {
+    margin-bottom: 0.35cqw;
+    font-size: 2.65cqw;
+  }
+  #legend-bonus {
+    font-size: 2.5cqw;
+  }
+  .bet-actions {
+    width: 43%;
+    gap: 0.65cqw;
+  }
+  #accept,
+  #decline {
+    padding: 0.3em;
+    font-size: 2.8cqw;
+  }
+  .legend-win #score,
+  .legend-win #run-level {
+    visibility: hidden;
+  }
+  .legend-win #win-art {
+    width: 100%;
+    left: 0;
+    top: 0;
+  }
+  .legend-win .risk-slot {
+    top: 15.4cqw;
+    width: 100%;
+    height: 8.6cqw;
+  }
+  .legend-win #win-payout {
+    font-size: 3.3cqw;
+    height: 100%;
+    background: #140c31ee;
+    border-radius: 2cqw;
+  }
+
+  #deck {
+    grid-row: 4;
+    padding: 1.35cqw 2cqw 1.6cqw;
+  }
+  #spin,
+  #soak {
+    grid-row: 5;
+  }
+  footer {
+    flex: none;
+    height: 8cqw;
+    padding-top: 1cqw;
+  }
+}
+
+@container phone (max-aspect-ratio: 5/9) {
+  main header {
+    height: 29cqw;
+    padding-bottom: 3cqw;
+  }
+  header .title-art {
+    top: 8.4cqw;
+  }
+  header nav {
+    top: 3cqw;
+  }
+  #console {
+    grid-template-rows: 21cqw 61cqw 29cqw 20cqw 15cqw;
+  }
+  .task {
+    gap: 1.1cqw;
+  }
+  .task h4 {
+    font-size: 3.12cqw;
+  }
+}
+@container phone (max-aspect-ratio: 1/2) {
+  main header {
+    height: 42cqw;
+    align-items: start;
+    padding: 2cqw 0 0;
+  }
+  header nav {
+    position: static;
+  }
+  header .title-art {
+    width: 75cqw;
+    top: 30cqw;
+    left: 12.5cqw;
+  }
+  #score {
+    flex: 0 1 auto;
+    height: 10cqw;
+  }
+  #score.compact {
+    min-width: 43cqw;
+  }
+  #run-level {
+    position: absolute;
+    width: 100%;
+    top: 13.5cqw;
+    height: 7cqw;
+    font-size: 3cqw;
+    gap: 2.5cqw;
+  }
+  #console {
+    grid-template-rows: 22cqw 61cqw 33cqw 21cqw 16cqw;
+  }
+  #tasks:not([hidden]) {
+    grid-template-rows: 8.6cqw 1fr;
+  }
+  #objective small {
+    position: static;
+    clip-path: none;
+  }
+  .task {
+    gap: 1.55cqw;
+  }
+  .task h4 {
+    font-size: 3.2cqw;
+  }
+  .task small,
+  .task small + small,
+  .task .counter {
+    font-size: 2.9cqw;
+  }
+  footer {
+    height: 10cqw;
+  }
+  .risk-slot {
+    top: 23.6cqw;
+    width: 100%;
+  }
+  .legend-win #score,
+  .legend-win #run-level {
+    visibility: visible;
+  }
+  .legend-win .title-art {
+    top: 26.5cqw;
+    width: 52cqw;
+    left: 24cqw;
+  }
+  .legend-win .risk-slot {
+    top: 34cqw;
+    height: 7cqw;
+  }
+  .legend-win #win-payout {
+    background: transparent;
+  }
+  #risk {
+    height: 14.5cqw;
+    font-size: 3cqw;
+    padding-inline: 3cqw;
+  }
+  #risk strong,
+  #risk b,
+  #risk span + span {
+    font-size: 2.9cqw;
+  }
+}
+/* Short screens keep the reel grid by pairing each balance with its fruit. */
+@container phone (aspect-ratio > 0.585) {
+  main header {
+    height: 25.4cqw;
+    padding-bottom: 1.6cqw;
+  }
+  header .title-art {
+    top: 7.2cqw;
+  }
+  #console {
+    grid-template-rows: 13.25cqw 61cqw 26.5cqw 17.5cqw 14cqw;
+    row-gap: 1.65cqw;
+  }
+  #tanks .stack {
+    padding: 0.5cqw 0.65cqw;
+  }
+  .tank .level {
+    justify-content: center;
+    gap: 0.75cqw;
+    --diameter: 4.1cqw;
+  }
+  .tank .fruit {
+    position: absolute;
+    width: 7.1cqw;
+    left: 1.1cqw;
+    top: 0.1cqw;
+  }
+  .tank .level > div:first-child {
+    margin: 0 0 0 7cqw;
+    height: 6.6cqw;
+  }
+  .tank .level strong {
+    font-size: min(3.55cqw, 12cqw / var(--digits, 1));
+  }
+  .tank .glass {
+    margin: 0 3.9cqw 0 0;
+    height: 2.45cqw;
+    width: 53%;
+  }
+  .tank .spend,
+  .tank.hot.forecast .spend {
+    top: 3.2cqw;
+    left: 4cqw;
+    font-size: 2.2cqw;
+  }
+  .tank.hot .hazard {
+    font-size: 2cqw;
+  }
+  #lines > div,
+  #cost > div {
+    height: 10cqw;
+  }
+  footer {
+    height: 7.5cqw;
+  }
+}

@@ -36,6 +36,7 @@ import { Stage } from './render/stage'
 import { onChallengeOffered } from './render/world'
 import { amount, bonusDrops, el, layout, lifeCount, many } from './ui/layout'
 import { breakdown, gambleSummary, inspect, modal, openDialog, paytable } from './ui/panels'
+import './ui/mobile.css'
 
 const KEY = 'juice-rush.v1'
 const randomRun = () => createGame(crypto.getRandomValues(new Uint32Array(1))[0])

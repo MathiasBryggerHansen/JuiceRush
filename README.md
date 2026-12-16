@@ -220,6 +220,10 @@ The survival table shows the share completing each milestone. Runs reaching the 
 
 The game targets 30 FPS at idle and 60 FPS during the intro, payline previews, spins, wins and juice transfers. The lamps, title reflection and sunset share the same elapsed time. The weather layer targets 30 FPS independently of the reels, including during Legendary events. Each environment has four [particle sprites](src/assets/ARTWORK.md#environment-particles) with matching gold variants. During Legendary offers the lighting targets 60 FPS, amber light sweeps along the cabinet and the particles turn gold. They pulse with the victory music and fade back to their usual colors.
 
+In portrait, the cabinet fits the visible browser area and safe insets. The reel grid stays in place when an overflow warning replaces the logo or a challenge replaces the tasks. Short screens put balances beside the fruit. Taller screens give the logo its own row.
+
+The WebGL stage starts at the display's pixel density, limiting extra pixels to a four-megapixel buffer on large displays. It measures idle and animation frame rates separately. A second below 80% of the target lowers resolution by up to 0.5×, with a floor of two-thirds of the starting resolution or 1× on standard displays. Six smooth seconds bring back one step of detail. Changing the backing buffer leaves the board and tap targets in place.
+
 Upgraded fruit share one WebGL draw per visible upgrade sheet. Each fruit keeps its own motion, tint and strength. During a pour or drain, the affected fruit temporarily uses its individual sprite filter.
 
 ## Verify

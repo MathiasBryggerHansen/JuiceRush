@@ -26,6 +26,7 @@ import { type Synth } from '../audio/synth'
 import { Effects, type Point } from '../fx/effects'
 import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/marquee'
 import { Lights } from './lights'
+import { AdaptiveResolution, stageResolution } from './resolution'
 import {rulesFor,modifier} from '../engine/levels'
 import { pourSequence } from '../fx/pour'
 import { kick, reelMotion, settle } from '../fx/reel'
@@ -44,6 +45,10 @@ const idleSpeed = [3.1, 2.5, 2, 1.8, 2.2, 1.6]
 
 export class Stage {
   private app = new Application()
+  private idleQuality = new AdaptiveResolution(30)
+  private activeQuality = new AdaptiveResolution(60)
+  private quality = this.activeQuality
+  private maxResolution = 1
   private textures!: Awaited<ReturnType<typeof loadFruitTextures>>
   private camera = new Container()
   private window = new Container()
@@ -119,7 +124,7 @@ export class Stage {
       backgroundAlpha: 0,
       antialias: true,
       autoDensity: true,
-      resolution: Math.min(2, devicePixelRatio),
+      resolution: stageResolution(innerWidth, innerHeight, devicePixelRatio),
       width: innerWidth,
       height: innerHeight,
     })
@@ -136,7 +141,7 @@ export class Stage {
     this.app.stage.addChild(this.lights.layer, this.streams, this.fx.layer)
     this.resize()
     this.sync(this.game)
-    this.app.ticker.maxFPS = 60
+    this.app.ticker.maxFPS = this.quality.fps
     this.app.ticker.add((ticker) => {
       const delta = ticker.deltaMS * 0.001
       this.elapsed += delta
@@ -162,7 +167,15 @@ export class Stage {
       // All three lighting layers keep the same clock when the render rate changes.
       const legendary = !!this.game.last?.offer && !this.reduceMotion.matches
       const busy = legendary || this.active || this.lights.active || this.line !== -1 || this.power > 0
-      ticker.maxFPS = busy ? 60 : 30
+      if (!document.hidden) this.quality.sample(ticker.elapsedMS, this.maxResolution)
+      this.quality = busy ? this.activeQuality : this.idleQuality
+      ticker.maxFPS = this.quality.fps
+      const resolution = this.quality.resolution(this.maxResolution)
+      const renderer = this.app.renderer
+      if (resolution !== renderer.resolution) {
+        // Change only the backing buffer. A layout resize would repaint moving reels.
+        renderer.resize(this.scene.clientWidth, this.scene.clientHeight, resolution)
+      }
     })
     const observer = new ResizeObserver(() => this.resize())
     observer.observe(this.scene)
@@ -243,7 +256,8 @@ export class Stage {
   }
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.scene
-    this.app.renderer.resize(w, h)
+    this.maxResolution = stageResolution(w, h, devicePixelRatio)
+    this.app.renderer.resize(w, h, this.quality.resolution(this.maxResolution))
     this.sky.width = w
     this.sky.height = h
     const box = this.bounds(this.board)

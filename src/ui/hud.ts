@@ -66,8 +66,11 @@ export function render(
   const spinButton = el<HTMLButtonElement>('#spin')
   el<HTMLButtonElement>('#reels').disabled = busy
   const skipButton = el('#skip')
-  el('#spins').textContent = amount(g.stats.spins)
-  el('#won').textContent = amount(g.last?.total ?? 0)
+  const spins = amount(g.stats.spins)
+  const won = amount(g.last?.total ?? 0)
+  el('#spins').textContent = spins
+  el('#won').textContent = won
+  el('#score').classList.toggle('compact', spins.length + won.length > 3)
   renderRisk(g, !!percent, busy)
   renderLevel(g, busy || !ready)
   const lives = livesLeft(g)

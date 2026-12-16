@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
-const { module: { createGame, collectionCounts } } = await runnerImport('./src/engine/game.ts')
+const { module: { createGame, collectionCounts, spin: roll } } = await runnerImport('./src/engine/game.ts')
 const { module: { introDuration } } = await runnerImport('./src/fx/marquee.ts')
 const game = { ...createGame(273), sound: false }
 game.wheels.forEach((wheel, i) => wheel.tiers.fill(i % 5 + 1))
@@ -104,6 +104,62 @@ try {
   assert(await spin.isEnabled())
   assert.deepEqual(errors, [])
   console.log('Passed idle, payline preview and idle recovery with 21 upgraded fruit.')
+
+  // Simulate a slow animated preview on a 3x phone, then return to idle.
+  const phone = await browser.newPage({
+    viewport: { width: 360, height: 616 }, deviceScaleFactor: 3, isMobile: true, reducedMotion: 'reduce',
+  })
+  phone.on('pageerror', (error) => errors.push(error.message))
+  await phone.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
+  await phone.clock.pauseAt(new Date('2026-01-01T10:00:20Z'))
+  await phone.goto(server.resolvedUrls.local[0])
+  await phone.waitForSelector('main:not([inert])')
+  const width = () => phone.locator('#stage canvas').evaluate((c) => [c.width, c.clientWidth])
+  await phone.clock.fastForward(50)
+  assert.deepEqual(await width(), [1080, 360])
+  await phone.locator('.line').first().dispatchEvent('pointerenter', { pointerType: 'mouse' })
+  for (let i = 0; i < 23; i++) await phone.clock.fastForward(50)
+  assert.deepEqual(await width(), [900, 360])
+  await phone.locator('#lines > div').dispatchEvent('pointerleave', { pointerType: 'mouse' })
+  await phone.clock.fastForward(50)
+  assert.deepEqual(await width(), [1080, 360])
+  assert.deepEqual(errors, [])
+  console.log('Passed adaptive WebGL resolution on a 3x phone.')
+
+  const checkCabinet = async () => {
+    const layout = await phone.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const middle = document.querySelector('#tasks').hidden ? '#legendary' : '#tasks'
+      const rows = ['header', '#tanks', '#machine', middle, '#deck', '#spin', 'footer'].map(rect)
+      const board = rect('#board')
+      return {
+        fits: document.documentElement.scrollHeight === innerHeight &&
+          document.documentElement.scrollWidth === innerWidth && rows.at(-1).bottom <= innerHeight + 0.1,
+        separate: rows.every((row, i) => !i || row.top >= rows[i - 1].bottom - 0.1),
+        fullWidth: Math.abs(board.width - innerWidth * 0.93 * 0.92) < 1,
+        board: [board.x, board.y, board.width, board.height],
+      }
+    })
+    assert(layout.fits && layout.separate && layout.fullWidth, JSON.stringify(layout))
+    return layout.board
+  }
+  const board = await checkCabinet()
+  const danger = createGame(13)
+  danger.sound = false
+  danger.juice[5] = 2400
+  roll(danger)
+  await phone.evaluate((g) => localStorage.setItem('juice-rush.v1', JSON.stringify(g)), danger)
+  await phone.reload()
+  await phone.waitForSelector('main:not([inert]) #legendary:not([hidden])')
+  assert.deepEqual(await checkCabinet(), board)
+  for (const [width, height] of [[375, 600], [412, 732], [390, 844]]) {
+    await phone.setViewportSize({ width, height })
+    await phone.clock.fastForward(50)
+    await checkCabinet()
+    assert(await phone.locator('#risk').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  }
+  assert.deepEqual(errors, [])
+  console.log('Passed single-screen portrait layout and stable reels during overflow.')
 } finally {
   await browser.close()
   await server.close()
