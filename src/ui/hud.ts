@@ -22,11 +22,11 @@ import { colors } from '../render/fruit'
 import { amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
 import { taskName } from './panels'
 
-export function renderSound(g: Game) {
+export function renderSound(playing: boolean) {
   const soundButton = el('#sound')
-  soundButton.innerHTML = icon(g.sound ? 'sound' : 'muted')
-  soundButton.title = g.sound ? 'Mute sound' : 'Enable sound'
-  soundButton.setAttribute('aria-pressed', String(g.sound))
+  soundButton.innerHTML = icon(playing ? 'sound' : 'muted')
+  soundButton.title = playing ? 'Mute sound' : 'Enable sound'
+  soundButton.setAttribute('aria-pressed', String(playing))
 }
 
 export function taskCard(t: Task, bonus: number[], ticket?: { count: number; extra: number; busy: boolean }) {
@@ -68,7 +68,6 @@ export function render(
   const skipButton = el('#skip')
   el('#spins').textContent = amount(g.stats.spins)
   el('#won').textContent = amount(g.last?.total ?? 0)
-  renderSound(g)
   renderRisk(g, !!percent, busy)
   renderLevel(g, busy || !ready)
   const lives = livesLeft(g)

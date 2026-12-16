@@ -69,7 +69,7 @@ try {
 } catch {
   warned = false
 }
-const audio = new Synth(game.sound)
+const audio = new Synth(game.sound, () => renderSound(audio.playing))
 const tanks = many('.tank')
 const stage = new Stage(audio, game, (f, n) => renderBalance(tanks[f], n, game))
 const spinButton = el<HTMLButtonElement>('#spin')
@@ -299,9 +299,21 @@ el('#decline').onclick = () => {
   act()
   if (ready && pending(game)) panel('level')
 }
-document.addEventListener('pointerdown', () => audio.unlock(), true)
+function resumeMusic(event: Event) {
+  // The speaker handles its own click. Resuming on pointerdown there would
+  // turn that very same click into a mute.
+  if (!audio.enabled || audio.playing || event.composedPath().includes(soundButton)) return
+  audio.unlock()
+}
+// Mouse presses activate the page on down, touch and pen on release.
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') resumeMusic(e)
+}, true)
+document.addEventListener('pointerup', resumeMusic, true)
+document.addEventListener('click', resumeMusic, true)
 document.addEventListener('keydown', (e) => {
-  if (e.code === 'Enter' || e.code === 'Space') audio.unlock()
+  if (!e.repeat) resumeMusic(e)
+  if (e.target === soundButton && (e.code === 'Enter' || e.code === 'Space')) return
   if (modal().open) return
   if (choosing && e.code === 'Escape') {
     chooseJuice(null)
@@ -389,11 +401,11 @@ lines.forEach((b, i) => {
 spinButton.onclick = () => void commit()
 skipButton.onclick = () => stage.skip()
 soundButton.onclick = () => {
-  game.sound = audio.enabled = !game.sound
+  game.sound = audio.enabled = !audio.playing
   audio.unlock()
   audio.click()
   save()
-  renderSound(game)
+  renderSound(audio.playing)
 }
 for (const name of ['last', 'paytable', 'help', 'reels', 'restart'])
   el('#' + name).onclick = () => {
@@ -472,6 +484,7 @@ async function start() {
   render(game, ready, busy, percent)
   await stage.init()
   startIntro()
+  renderSound(audio.playing)
   cabinet.inert = false
   if (location.hash.startsWith('#rules/')) void showGuide(location.hash.slice(7))
 }

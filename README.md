@@ -143,7 +143,9 @@ The ticket is paid first. The excess over the affected tank’s starting balance
 
 The 5.2-second opening plays five pulses on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin, Pump and Drain unlock when the last pulse settles, even if the melody is still playing. Reduced motion skips the opening animation and the wait.
 
-The title highlights follow the spoken words in [juicerush.wav](src/assets/juicerush.wav) at the original playback speed. The music dips under the voice. If the browser blocks autoplay, the recording and highlights start together after the first interaction. The speaker button controls the voice, music and effects.
+Music starts automatically with the game. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
+
+The title highlights follow the spoken words in [juicerush.wav](src/assets/juicerush.wav) at the original playback speed. The music dips under the voice. The speaker button controls the voice, music and effects.
 
 The stereo clips in `src/assets/jackpot/` are excerpts from the supplied *Jackpot 80s.mp3*. Times below are seconds into the original recording.
 

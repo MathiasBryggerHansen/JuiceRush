@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:browser": "npm run build && node tests/browser.mjs && node tests/legendary.mjs && node tests/withdraw.mjs && node tests/render.mjs && node tests/powers.mjs && node tests/progression.mjs && node tests/guide.mjs",
+    "test:browser": "npm run build && node tests/music.mjs && node tests/browser.mjs && node tests/legendary.mjs && node tests/withdraw.mjs && node tests/render.mjs && node tests/powers.mjs && node tests/progression.mjs && node tests/guide.mjs",
     "balance": "node tests/balance.mjs"
   },
   "dependencies": {

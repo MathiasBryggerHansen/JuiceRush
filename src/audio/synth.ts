@@ -11,12 +11,17 @@ export class Synth {
   private noise?: AudioBuffer
   private mechanism?: AudioBuffer
   private wheels = new Map<number, () => void>()
-  constructor(public enabled: boolean) {}
+  constructor(public enabled: boolean, private onStateChange: () => void) {}
+
+  get playing() {
+    return this.enabled && this.ctx?.state === 'running'
+  }
 
   unlock() {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
+      ctx.addEventListener('statechange', this.onStateChange)
       this.bus = ctx.createGain()
       this.master = ctx.createGain()
       this.master.gain.value = this.enabled ? 0.55 : 0
@@ -48,7 +53,9 @@ export class Synth {
       for (let i = 0; i < pcm.length; i++) pcm[i] = (Math.random() * 2 - 1) * (1 - i / pcm.length) ** 3
     }
     const ctx = this.ctx
-    if (ctx.state === 'suspended') void ctx.resume()
+    // A browser may reject this request until a trusted gesture. Leave the
+    // intro queued on the same clock so a retry never layers a second copy.
+    if (this.enabled && ctx.state !== 'running') void ctx.resume().catch(() => {})
     this.master!.gain.setTargetAtTime(this.enabled ? 0.55 : 0, ctx.currentTime, 0.009)
   }
   private tone(
