@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juice Rush • Level balance</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ed;color:#173b36;font:16px/1.53 system-ui,sans-serif}
+main{max-width:1010px;margin:auto;padding:36px 22px 76px}h1,h2{letter-spacing:-.04em;line-height:1.09;margin:12px 0}
+h1{font-size:clamp(34px,6vw,65px)}h2{font-size:30px}p{max-width:76ch;margin:12px 0 20px}
+header{background:#113d37;color:#fffdeb;border-radius:22px;padding:clamp(22px,5vw,46px)}
+header b,.tag{font-weight:780;letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:#b74a2f}
+header b{color:#ffe27d}header p{font-size:18px;margin-bottom:0}section{margin-top:42px}
+.scroll{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid #d9e1d7;padding:9px}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:127px}
+th{font-size:13px;background:#e8ecdf}tr:hover{background:#fff3c5}.controls{display:flex;flex-wrap:wrap;gap:12px}
+select{font:inherit;color:inherit;background:white;border-radius:8px;padding:7px;border:1px solid #aeb8a6}
+label{font-weight:600;font-size:14px}small,.note{color:#4b645e;font-size:14px}
+svg{display:block;width:100%;min-width:505px}svg text{font:14px system-ui;fill:#415d57}
+.up{color:#087362}.down{color:#b03821}.zero{color:#586c68}td strong{font-size:15px}
+details{margin-top:28px;border-top:2px solid #ccd4c5;padding-top:16px}summary{cursor:pointer;font-weight:bold}
+@media print{body{background:white}main{padding:0}tr{break-inside:avoid}header{color:#173b36}header b{color:#173b36}}
+</style>
+<main>
+<header><b>Juice Rush · Simulation study</b><h1>20 spins per level</h1>
+<p>Keep the opening unchanged. Raise the base price per live crossing by one each level and let the player choose one of three permanent trade-offs. Count regular spins only.</p></header>
+<section><span class="tag">01 &nbsp; / &nbsp; Progression</span><h2>How long do runs last?</h2>
+<p id="intro"></p>
+<div class="controls">
+<label>Price schedule <select id="schedule"><option value="steady">+1 every level</option><option value="early">+2 at level 2, pause at 3</option><option value="delayed">First increase at level 3</option><option value="cards">Cards only</option></select></label>
+<label>Card choice <select id="pick"><option value="ranked">Highest rated of three</option><option value="random">Random</option></select></label>
+</div>
+<div class="scroll"><svg id="chart" role="img" aria-label="Share completing each level by strategy" viewBox="0 0 860 290"></svg></div>
+<div class="scroll" id="curve"></div>
+<p>With the tested cards alone, every run cleared all eight levels. An increase of one juice per level keeps the first three levels forgiving and opens a substantial advantage for match planning by level 5. The early increase offers a harder mode.</p><p class="note">Each row shows the share of all starting runs that finished that level. Base prices exclude fruit surcharges. Smart players look for matches with locks. Careful players only lock for guaranteed Kiwi income on regular spins.</p>
+</section>
+<section><span class="tag">02 &nbsp; / &nbsp; Ticket economics</span><h2>What if prices jump immediately?</h2>
+<p>Start from the same game after spin 20 and change every live crossing to the price shown. Hold that price fixed without cards. A rescue means at least one Drain or Press during spins 21–40.</p>
+<div class="scroll" id="prices"></div>
+</section>
+<section><span class="tag">03 &nbsp; / &nbsp; Modifier ratings</span><h2>Which effects change survival?</h2>
+<p id="explain"></p>
+<div class="controls"><label>Experiment <select id="mode"><option value="singles">Individual effects</option><option value="cards">Complete cards</option></select></label>
+<label>Show <select id="direction"><option value="all">All results</option><option value="up">Clear benefit</option><option value="down">Clear penalty</option><option value="zero">Uncertain</option></select></label></div>
+<div id="ratings" class="scroll"></div>
+<p class="note">Change is the average difference in percentage points across both strategies. The approximate 95% interval uses paired differences by seed. The filter calls a direction clear when the interval excludes zero. These exploratory intervals do not account for testing multiple effects. Small differences can be noise.</p>
+</section>
+<details open><summary>How to use the results</summary>
+<p>For level 2, offer a fruit power bonus or cheaper upgrades paired with a +1 cost to one fruit. Level 3 opens up task drops, refills, four-fruit payouts and challenge returns. Level 4 adds the strongest benefits, including Kiwi Flavor and an extra life. Prior choices stay active. No card reverses an earlier modifier. Fruit surcharges can repeat from level 7.</p>
+<p>Keep the three choices close in measured strength. For example, pair double Kiwi Flavor with halved three-fruit wins, an extra life with more expensive Lemons, or larger task prizes with more expensive Oranges. Reserve the combination of a small power bonus and a steep task penalty for a deliberate challenge.</p>
+<p>Each draft contains three different benefits and three different penalties. The ranked player estimates a card by adding the individual ratings, rounded for the pilot. The complete-card results come from playing those combinations. They show why adding individual effects is only a starting point.</p>
+</details>
+<details><summary>Rules, limitations and reproduction</summary>
+<p>Both players consider all ten tickets, budget roughly four tickets when pumping, and check Drain before using a life. They optimize challenge locks using the preview odds. Optional bets require the whole tank, at least an 80% chance and expected gross return of at least 110% of the stake. Overflow is mandatory. Challenge rolls never advance the level.</p>
+<p>Every task bonus drop starts at 10. Task modifiers cover active and replacement tasks. Prices affect ticket reserves, fresh Drain returns and Press coverage through the game engine. Zest and Royal scale the amount above 1×. Orange discounts retain their cap. Challenge modifiers apply to all challenge types.</p>
+<p>Levels run through spin 160. The same seeds are reused within comparisons. Different actions can change later draws. Survival beyond the cap is unknown. These results describe two simulated strategies, and human players may respond differently.</p>
+<p>Run <code>node tests/simulate-levels.mjs</code> from the project directory to repeat all four experiments, save raw results under <code>.artifacts</code> and rebuild this report.</p>
+</details>
+</main>
+<script>
+const data=/*DATA*/
+const byId=id=>document.getElementById(id)
+const pct=x=>x.toFixed(1)+'%'
+const signed=x=>(x>0?'+':'')+x.toFixed(1)
+function table(id,heads,rows){
+ byId(id).innerHTML='<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+byId('intro').textContent='Each combination of strategy, card choice and price schedule uses the same '+data.held+' fresh starting seeds. Switch schedules to compare the share still playing after each 20-spin block.'
+byId('explain').textContent='For each effect, '+data.n+' seeds per strategy replay spins 21–60 at four juice per live crossing. Without a modifier, '+pct(data.control[0])+' of smart runs and '+pct(data.control[1])+' of careful runs clear all 40 spins. This deliberately difficult test makes benefits easier to measure.'
+function curve(){
+ const path=data.paths.find(p=>p.pace===byId('schedule').value&&p.pick===byId('pick').value)
+ const x=i=>62+i*108,y=v=>245-1.94*v
+ let svg=''
+ for(let i=0;i<=100;i+=25)svg+='<path stroke="#d3d9cb" d="M56 '+y(i)+'H830"/><text x="50" y="'+(y(i)+5)+'" text-anchor="end">'+i+'%</text>'
+ path.rates.forEach((v,i)=>svg+='<text x="'+x(i)+'" y="273" text-anchor="middle">'+(i+1)*20+'</text>')
+ ;['#007662','#c54c27'].forEach((color,j)=>{
+  svg+='<path stroke="'+color+'" fill="none" stroke-width="4" '+(j?'stroke-dasharray="8 5"':'')+' d="M'+path.rates.map((v,i)=>x(i)+' '+y(v[j])).join('L')+'"/>'
+  path.rates.forEach((v,i)=>svg+='<circle fill="'+color+'" cx="'+x(i)+'" cy="'+y(v[j])+'" r="'+(j?3:5)+'"><title>'+pct(v[j])+'</title></circle>')
+  svg+='<rect fill="'+color+'" x="'+(59+j*130)+'" y="12" width="18" height="8" rx="3"/><text x="'+(84+j*130)+'" y="21">'+(j?'Careful':'Smart')+'</text>'
+ })
+ byId('chart').innerHTML=svg
+ table('curve',['Level','Spins','Base price','Smart','Careful'],path.rates.map((v,i)=>[i+1,(i*20+1)+'–'+(i+1)*20,path.costs[i],...v.map(pct)]))
+}
+table('prices',['Juice per crossing','Smart rescue','Careful rescue','Smart clear 40','Careful clear 40','Smart clear 60','Careful clear 60'],data.prices.map((r,i)=>[i+1,...[...r.rescue,...r.one,...r.two].map(pct)]))
+function ratings(){
+ const mode=byId('mode').value
+ const style=r=>r.delta>r.margin?'up':r.delta< -r.margin?'down':'zero'
+ const dir=byId('direction').value
+ const rows=data[mode].filter(r=>dir==='all'||dir===style(r))
+ table('ratings',[mode==='cards'?'Benefit / penalty':'Effect','Smart clear','Careful clear','Change (pp)','95% interval'],rows.map(r=>[r.label,...r.clear.map(pct),'<strong class="'+style(r)+'">'+signed(r.delta)+'</strong>',signed(r.delta-r.margin)+' to '+signed(r.delta+r.margin)]))
+}
+for(const id of ['schedule','pick'])byId(id).onchange=curve
+for(const id of ['mode','direction'])byId(id).onchange=ratings
+curve()
+ratings()
+</script></html>

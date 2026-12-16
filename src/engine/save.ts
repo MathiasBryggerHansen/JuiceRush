@@ -1,0 +1,322 @@
+import {
+  empty,
+  landedBoard,
+  slot,
+  symbol,
+  RULES,
+  stakeAmount,
+  sum,
+  tierCost,
+  type Game,
+  type Hit,
+  type Task,
+  type Result,
+} from './game'
+
+import { draft, levelLength, modifier, rulesFor } from './levels'
+export const serialize = (g: Game) => JSON.stringify(g)
+const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
+const flag = (x: boolean) => typeof x === 'boolean'
+const fruit = (x: number) => uint(x) && x < 6
+const oldStart = [90, 85, 75, 80, 65, 55]
+function half(n: number) {
+  if (!uint(n)) throw new Error('Invalid saved amount')
+  return Math.ceil(n / 2)
+}
+
+// Convert outstanding amounts once. Preserve reel positions, progress, and
+// the original breakdown so past wins and fees still add up exactly.
+function migrateJuice(g: Game) {
+  g.juice = g.juice.map(half)
+  for (const w of g.wheels) if (w.prices) w.prices = w.prices.map(half)
+  for (const t of g.tasks) t.reward = half(t.reward)
+  for (const t of g.pours) {
+    t.amount = half(t.amount)
+    t.saved = half(t.saved)
+  }
+  if (g.withdrawn) g.withdrawn = g.withdrawn.map(half)
+  if (g.wager) g.wager.bank = half(g.wager.bank)
+  if (g.last) {
+    g.last.legacyJuice = true
+    if (g.last.offer?.overflow) g.last.offer.overflow = half(g.last.offer.overflow)
+  }
+  g.stats.best = half(g.stats.best)
+  g.stats.earned = half(g.stats.earned)
+  g.version = 4
+}
+const list = (xs: unknown, length: number, valid: (value: number, index: number) => boolean = uint) =>
+  Array.isArray(xs) && xs.length === length && xs.every(valid)
+// Receipts written before completion bonuses have no bonus field.
+function validBonus(f: number, bonus: number[] | undefined, amount: number | number[]) {
+  return (
+    bonus === undefined ||
+    (list(bonus, 6, (n, i) => n === 0 || n === (Array.isArray(amount) ? amount[i] : amount)) &&
+      bonus[f] === 0 &&
+      bonus.filter(Boolean).length === RULES.bonusTypes[f])
+  )
+}
+const task = (t: Task) =>
+  ['collect', 'include', 'match'].includes(t.kind) &&
+  fruit(t.fruit) &&
+  [t.goal, t.progress, t.left, t.reward].every(uint) &&
+  t.goal > 0
+function validStake(g: Game, r: Result) {
+  const { offer, gamble } = r
+  const scale = modifier(!g.levelSpins && gamble ? { ...g, cards: g.cards.slice(0, -1) } : g, 'payout')
+  if (offer === undefined && gamble === undefined) return true
+  const o = offer ?? gamble
+  if (
+    !o ||
+    !fruit(o.fruit) ||
+    !fruit(o.other) ||
+    o.fruit === o.other ||
+    !uint(o.goal) ||
+    o.goal < 2 ||
+    o.goal > 10 ||
+    !uint(o.otherGoal) ||
+    o.otherGoal < 1 ||
+    o.otherGoal > 8 ||
+    !uint(o.tier) ||
+    (o.royal !== undefined &&
+      (o.royal !== true || o.fruit !== 5 || o.tier === 0 || o.overflow !== undefined)) ||
+    !(o.royal ? [5] : [1.5, 2, 3]).includes(o.multiplier / scale - 0.25 * o.tier)
+  )
+    return false
+  if (o.overflow !== undefined) {
+    if (!uint(o.overflow) || !o.overflow || o.tier !== 0 || g.wager) return false
+    if (offer) {
+      const start = r.legacyJuice ? oldStart : RULES.start
+      const safe = Math.min(Number.MAX_SAFE_INTEGER, start[o.fruit] + r.rewards[o.fruit])
+      return !gamble && !g.pours.length && g.juice[o.fruit] === (r.legacyJuice ? half(safe) : safe)
+    }
+    if (gamble?.stake !== o.overflow) return false
+  }
+  if (offer)
+    return (
+      gamble === undefined &&
+      g.juice[o.fruit] > 0 &&
+      r.hits.some((h) => h.paid > 0 && h.fruit === o.fruit && h.tier === o.tier)
+    )
+  if (
+    !gamble ||
+    !uint(gamble.stake) ||
+    !gamble.stake ||
+    !uint(gamble.payout) ||
+    !list(gamble.collected, 6) ||
+    !list(gamble.lines, 3, (l) => uint(l) && l < 5) ||
+    new Set(gamble.lines).size !== 3 ||
+    // Each crossing supplies at most one of each fruit, and only Grapes
+    // can supply additional types on the same crossing.
+    gamble.collected.some((n) => n > 21) ||
+    sum(gamble.collected) > 21 + 5 * gamble.collected[2]
+  )
+    return false
+  const won = gamble.collected[o.fruit] >= o.goal && gamble.collected[o.other] >= o.otherGoal
+  return (
+    gamble.won === won &&
+    (won ? validBonus(o.fruit, gamble.bonus, RULES.legendaryBonus) : gamble.bonus === undefined) &&
+    gamble.payout === (won ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(o.multiplier * gamble.stake)) : 0)
+  )
+}
+// Receipts keep historical Zest payouts, including the previous Tier 4 and 5 values.
+const recordedZest = new Set([...RULES.zest, 5, 8].flatMap((n) => [n, 2 * n - 1]))
+const hit = (h: Hit) =>
+  fruit(h.fruit) &&
+  [h.start, h.length, h.tier, h.line, h.gross, h.echo, h.fee, h.paid].every(uint) &&
+  h.line < 5 &&
+  h.length >= 3 &&
+  h.start + h.length <= 7 &&
+  flag(h.held) &&
+  flag(h.blocked) &&
+  (h.wilds === undefined ||
+    (Array.isArray(h.wilds) && h.wilds.every((i) => uint(i) && i >= h.start && i < h.start + h.length))) &&
+  (h.zest === undefined || recordedZest.has(h.zest)) &&
+  (h.royal === undefined || (Number.isFinite(h.royal) && h.royal >= 1)) &&
+  (h.rescue === undefined || (fruit(h.rescue.fruit) && uint(h.rescue.amount))) &&
+  list(h.bonus, 6)
+export function restore(raw: string | null): Game | null {
+  if (!raw) return null
+  try {
+    const data = JSON.parse(raw)
+    if (data.version === 1) {
+      // Old purchases applied to every matching symbol. Keep all those tiers.
+      // Legacy saves recorded holds as flags, so break ties left to right.
+      data.locks = []
+      for (const [i, w] of data.wheels.entries()) {
+        if (!list(w.tiers, 6) || !flag(w.held)) return null
+        if (w.held) data.locks.push(i)
+        delete w.held
+        w.tiers = w.strip.map((f: number) => w.tiers[f])
+      }
+      if (data.last) {
+        data.last.absorbed = empty()
+        if (data.last.offer?.juice) delete data.last.offer
+        if (data.last.gamble?.rolls) delete data.last.gamble
+      }
+      data.pours = []
+      data.version = 3
+    }
+    if (data.version === 2) {
+      // Return old partial fills to their tanks once, including hidden copies.
+      if (!list(data.juice, 6)) return null
+      if (data.pours === undefined) data.pours = []
+      for (const t of data.pours) {
+        const w = data.wheels[t.wheel]
+        if (!uint(t.amount)) return null
+        t.saved = 0
+        t.amount = Math.max(0, t.amount - w.progress[slot(w, t.row)])
+      }
+      data.pours = data.pours.filter((t: { amount: number }) => t.amount > 0)
+      for (const w of data.wheels) {
+        if (!list(w.progress, w.strip.length)) return null
+        for (const [k, n] of w.progress.entries()) {
+          if (n >= Math.min(Number.MAX_SAFE_INTEGER, 50 * 3 ** w.tiers[k])) return null
+          const f = w.strip[k]
+          data.juice[f] = Math.min(Number.MAX_SAFE_INTEGER, data.juice[f] + n)
+        }
+        delete w.progress
+      }
+      data.version = 3
+    }
+    if (data.version === 3) migrateJuice(data)
+    const g: Game = data
+    // Older runs counted challenges as spins. Start a fresh interval without
+    // changing their balances, tasks, offers or lifetime spin counter.
+    if (g.levelSpins === undefined && g.cards === undefined) {
+      g.cards = []
+      g.levelSpins = 0
+    }
+    if (
+      !Array.isArray(g.cards) ||
+      !uint(g.levelSpins) ||
+      g.levelSpins > levelLength ||
+      g.cards.length * levelLength + g.levelSpins > g.stats.spins
+    )
+      return null
+    const active: string[] = []
+    for (const [i, pair] of g.cards.entries()) {
+      if (
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        !draft(g.seed, i + 2, active).some(([a, b]) => a === pair[0] && b === pair[1])
+      )
+        return null
+      active.push(...pair)
+    }
+    const s = g.stats,
+      r = g.last
+    if (
+      g.version !== 4 ||
+      !flag(g.sound) ||
+      !list(g.juice, 6) ||
+      (g.withdrawn !== undefined && !list(g.withdrawn, 6)) ||
+      ![g.seed, g.rng, s.best, s.completed, s.earned, s.presses, s.spins].every(uint) ||
+      !Array.isArray(g.wheels) ||
+      g.wheels.length !== 7 ||
+      !g.wheels.every(
+        (w) =>
+          list(w.strip, sum(RULES.strip), fruit) &&
+          uint(w.stop) &&
+          w.stop < w.strip.length &&
+          list(w.tiers, w.strip.length) &&
+          (w.prices === undefined ||
+            list(
+              w.prices,
+              w.strip.length,
+              (price, k) => uint(price) && (!price || (w.tiers[k] > 0 && price <= tierCost(w.tiers[k] - 1))),
+            )) &&
+          (w.dry === undefined ||
+            (Array.isArray(w.dry) &&
+              w.dry.length === w.strip.length &&
+              w.dry.every((dry, k) => flag(dry) && (!dry || w.tiers[k] === 0)))) &&
+          flag(w.cooldown),
+      ) ||
+      !Array.isArray(g.locks) ||
+      new Set(g.locks).size !== g.locks.length ||
+      !g.locks.every((i) => uint(i) && i < g.wheels.length && !g.wheels[i].cooldown) ||
+      !Array.isArray(g.pours) ||
+      g.pours.length > 21 ||
+      !g.pours.every(
+        (t) =>
+          uint(t.wheel) &&
+          uint(t.row) &&
+          t.row < 3 &&
+          uint(t.amount) &&
+          t.amount > 0 &&
+          uint(t.saved) &&
+          uint(t.gained) &&
+          t.gained > 0 &&
+          fruit(t.fruit) &&
+          symbol(g.wheels[t.wheel], t.row) === t.fruit,
+      ) ||
+      (g.wager !== undefined &&
+        (!r?.offer ||
+          ![25, 50, RULES.stakePercent, 100].includes(g.wager.percent) ||
+          !uint(g.wager.bank) ||
+          !g.wager.bank ||
+          stakeAmount(g.wager.bank, g.wager.percent) > g.juice[r.offer.fruit])) ||
+      !Array.isArray(g.lines) ||
+      g.lines.length > 3 ||
+      new Set(g.lines).size !== g.lines.length ||
+      !g.lines.every((i) => uint(i) && i < 5) ||
+      g.tasks.length !== 3 ||
+      !g.tasks.every((t) => task(t) && t.left > 0) ||
+      !g.recent.every(hit) ||
+      (r !== null &&
+        !(
+          (r.legacyJuice === undefined || r.legacyJuice === true) &&
+          r.hits.every(hit) &&
+          (r.landed === undefined ||
+            (Array.isArray(r.landed) &&
+              r.landed.length === g.wheels.length &&
+              r.landed.every(
+                (rows) =>
+                  Array.isArray(rows) &&
+                  rows.length === 3 &&
+                  rows.every((cell) => (cell.fruit === -1 || fruit(cell.fruit)) && uint(cell.tier)),
+              ))) &&
+          list(r.cost, 6) &&
+          (r.flavor === undefined || list(r.flavor, 6)) &&
+          list(r.absorbed, 6) &&
+          (r.withdrawn === undefined || list(r.withdrawn, 6)) &&
+          (r.refill === undefined || list(r.refill, 6)) &&
+          list(r.rewards, 6) &&
+          uint(r.total) &&
+          Number.isFinite(r.combo) &&
+          // A receipt can predate the latest card or the switch from flat bonuses.
+          r.completed.every(
+            (t) =>
+              task(t) &&
+              (validBonus(t.fruit, t.bonus, rulesFor(g).taskBonus) ||
+                validBonus(t.fruit, t.bonus, RULES.taskBonus) ||
+                validBonus(t.fruit, t.bonus, 10) ||
+                (active.includes('dropsUp') && validBonus(t.fruit, t.bonus, 15)) ||
+                (active.includes('dropsDown') && validBonus(t.fruit, t.bonus, 5)) ||
+                validBonus(t.fruit, t.bonus, 2)),
+          ) &&
+          r.expired.every(task) &&
+          validStake(g, r)
+        ))
+    )
+      return null
+    // Keep the original bank for full-tank bets so later Drain income stays safe.
+    // Reopen smaller legacy bets for consent before increasing their stake.
+    if (g.wager?.percent === 100) g.wager.percent = RULES.stakePercent
+    if (g.wager && (g.wager.percent !== RULES.stakePercent || !stakeAmount(g.wager.bank))) delete g.wager
+    if (r?.offer && !r.offer.overflow && !g.wager && !stakeAmount(g.juice[r.offer.fruit])) delete r.offer
+    // Older saves only recorded wins on selected lines. Undo pending upgrades
+    // on a copy so they can still improve a held match after reloading.
+    if (r && !r.landed) {
+      const wheels = g.wheels.map((w) => ({ ...w, tiers: [...w.tiers] }))
+      for (const t of g.pours) {
+        const w = wheels[t.wheel]
+        const k = slot(w, t.row)
+        w.tiers[k] = Math.max(0, w.tiers[k] - t.gained)
+      }
+      r.landed = landedBoard(wheels)
+    }
+    return g
+  } catch {
+    return null
+  }
+}

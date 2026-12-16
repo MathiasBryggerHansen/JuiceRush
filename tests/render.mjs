@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview, runnerImport } from 'vite'
+
+const { module: { createGame, collectionCounts } } = await runnerImport('./src/engine/game.ts')
+const { module: { introDuration } } = await runnerImport('./src/fx/marquee.ts')
+const game = { ...createGame(273), sound: false }
+game.wheels.forEach((wheel, i) => wheel.tiers.fill(i % 5 + 1))
+// One Cherry from the top basket on wheel 3 and two from the middle basket on wheel 6.
+game.lines = [0, 1, 3]
+game.wheels[5].tiers[1] = 3
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript((g) => localStorage.setItem('juice-rush.v1', JSON.stringify(g)), game)
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T10:00:20Z'))
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForSelector('main:not([inert])')
+  // The muted opening still owns the reels until the last wave has settled.
+  const spin = page.locator('#spin')
+  assert(await spin.isDisabled())
+  assert(await page.locator('#juice').isDisabled())
+  assert(await page.locator('#withdraw').isDisabled())
+  assert(await page.locator('.line').first().isEnabled())
+  for (let i = 0; i < introDuration * 10 - 1; i++) await page.clock.fastForward(100)
+  assert(await spin.isDisabled())
+  await page.keyboard.press('Space')
+  await spin.dispatchEvent('click')
+  assert(await page.locator('#skip').isHidden())
+  await page.clock.runFor(250)
+  assert(await spin.isEnabled())
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')).stats.spins), 0)
+
+  // Count actual WebGL draws per simulated display refresh, independently of machine speed.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#stage canvas')
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    window.draws = 0
+    const weather = document.querySelector('#weather').getContext('2d')
+    const clear = weather.clearRect.bind(weather)
+    window.weatherFrames = 0
+    weather.clearRect = (...args) => {
+      window.weatherFrames++
+      clear(...args)
+    }
+    for (const method of ['drawElements', 'drawArrays']) {
+      const draw = gl[method].bind(gl)
+      gl[method] = (...args) => {
+        window.draws++
+        return draw(...args)
+      }
+    }
+  })
+  async function sample() {
+    await page.clock.fastForward(50)
+    await page.evaluate(() => (window.draws = window.weatherFrames = 0))
+    const counts = []
+    for (let i = 0; i < 60; i++) {
+      await page.clock.fastForward(17)
+      const n = await page.evaluate(() => {
+        const draws = window.draws
+        window.draws = 0
+        return draws
+      })
+      if (n) counts.push(n)
+    }
+    const frames = await page.evaluate(() => window.weatherFrames)
+    assert(frames >= 29 && frames <= 32, 'Expected 30 FPS weather, got ' + frames)
+    return counts
+  }
+  const idle = await sample()
+  assert(idle.length >= 29 && idle.length <= 32, 'Idle frames ' + idle.length)
+  assert(Math.max(...idle) < 40, 'Expected batched fruit draws, got ' + Math.max(...idle))
+  await page.locator('.line').first().dispatchEvent('pointerenter', { pointerType: 'mouse' })
+  const previewFrames = await sample()
+  assert(previewFrames.length >= 58, 'Payline preview frames ' + previewFrames.length)
+  await page.locator('#lines > div').dispatchEvent('pointerleave', { pointerType: 'mouse' })
+  const settled = await sample()
+  assert(settled.length >= 29 && settled.length <= 32, 'Settled frames ' + settled.length)
+  // During the juice flight, the board must stay clear of Legendary outlines.
+  await page.locator('#spin').dispatchEvent('click')
+  await page.clock.runFor(50)
+  const baskets = await page.evaluate(() => ({
+    labels: Array.from(document.querySelectorAll('[data-power-fx="2"]'), (el) => el.ariaLabel),
+    origins: Array.from(document.querySelectorAll('.power-fruit'), (el) => el.style.left + ',' + el.style.top),
+  }))
+  assert.deepEqual(baskets.labels, ['+3 Basket'])
+  assert.equal(baskets.origins.length, 3)
+  assert.equal(new Set(baskets.origins).size, 2)
+  await page.clock.runFor(230)
+  assert.equal(await page.locator('.cell.wanted, .cell.secured').count(), 0)
+  const counter = page.locator('.task .counter span').first()
+  assert.equal(await counter.textContent(), 'Total 0/10')
+  await page.clock.runFor(300)
+  assert.equal(await counter.textContent(), 'Total ' + collectionCounts(game)[3] + '/10')
+  // With the clock still paused, reduced motion should need no intro frames.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await page.waitForSelector('main:not([inert])')
+  assert(await spin.isEnabled())
+  assert.deepEqual(errors, [])
+  console.log('Passed idle, payline preview and idle recovery with 21 upgraded fruit.')
+} finally {
+  await browser.close()
+  await server.close()
+}

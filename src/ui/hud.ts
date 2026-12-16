@@ -1,0 +1,162 @@
+import { rulesFor, levelLength, pending } from '../engine/levels'
+import { renderLevel } from './levels'
+import { renderRisk } from './overflow'
+import { renderLocks } from './locks'
+import { previewCollection, renderLegendary, showCrossings } from './legendary'
+import {
+  affordable,
+  collectionCounts,
+  completionBonus,
+  cost,
+  counts,
+  FRUITS,
+  gameOver,
+  spinBalances,
+  livesLeft,
+  stranded,
+  type Game,
+  type JuiceMode,
+  type Task,
+} from '../engine/game'
+import { colors } from '../render/fruit'
+import { amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
+import { taskName } from './panels'
+
+export function renderSound(g: Game) {
+  const soundButton = el('#sound')
+  soundButton.innerHTML = icon(g.sound ? 'sound' : 'muted')
+  soundButton.title = g.sound ? 'Mute sound' : 'Enable sound'
+  soundButton.setAttribute('aria-pressed', String(g.sound))
+}
+
+export function taskCard(t: Task, bonus: number[], ticket?: { count: number; extra: number; busy: boolean }) {
+  const { count = 0, extra = 0, busy = false } = ticket ?? {}
+  const banked = t.kind === 'include' ? 0 : t.progress
+  const planned = t.kind === 'match' ? 0 : count + banked
+  const label = { collect: 'Total', include: 'Last', match: 'Best' }[t.kind]
+  const next = t.kind === 'include' ? `${count}/${t.goal}` : `+${count}`
+  const preview =
+    !ticket || t.kind === 'match' ? '' : `<span class="next">${busy ? 'Now' : 'Next'} ${next}</span>`
+  const hint =
+    t.kind === 'match'
+      ? 'Longest winning streak'
+      : t.kind === 'include'
+        ? 'Count each selected line through this fruit before the reels move. Reach the goal in one spin.'
+        : `Each selected line through this fruit counts once when you press Spin. Progress carries over.${extra ? ' Includes +' + extra + ' from Fruit Basket.' : ''}`
+  return `
+    <div class="task" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
+    <h4>${taskName(t)}</h4>
+    <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
+    <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
+    <div class="task-rewards">
+      <small aria-label="${t.left} spins left">${icon('clock')}${t.left}<span>spin${t.left === 1 ? '' : 's'}</span></small>
+      <small>+${t.reward} ${drop(t.fruit)} ${bonusDrops(bonus)}</small>
+    </div>
+    </div>`
+}
+
+export function render(
+  g: Game,
+  ready: boolean,
+  busy: boolean,
+  percent = 0,
+  choosing: JuiceMode = null,
+  wheel?: number,
+) {
+  const spinButton = el<HTMLButtonElement>('#spin')
+  el<HTMLButtonElement>('#reels').disabled = busy
+  const skipButton = el('#skip')
+  el('#spins').textContent = amount(g.stats.spins)
+  el('#won').textContent = amount(g.last?.total ?? 0)
+  renderSound(g)
+  renderRisk(g, !!percent, busy)
+  renderLevel(g, busy || !ready)
+  const lives = livesLeft(g)
+  const total = rulesFor(g).pressLives
+  if (many('#lives .berry').length !== total) el('#lives .berries').outerHTML = strawberries(lives, total)
+  const label = el('#lives strong')
+  if (label.textContent !== lifeCount(lives)) {
+    label.textContent = lifeCount(lives)
+    many('#lives .berry').forEach((berry, i) => berry.classList.toggle('spent', i >= lives))
+  }
+  const need = !busy && stranded(g)
+  el('#game').classList.toggle('game-over', ready && need && !choosing && gameOver(g))
+  const pick = !busy && !need && g.lines.length < 3
+  const swap = !busy && !need && !pick && !affordable(g)
+  spinButton.classList.toggle('alt', need || pick || swap)
+  spinButton.classList.toggle('busy', busy)
+  spinButton.disabled = !ready || pick || busy
+  spinButton.title = swap
+    ? 'Select an affordable set of paylines'
+    : need
+      ? lives
+        ? 'Spend one life to refill low tanks'
+        : 'No Juice Press lives left. Review restart options.'
+      : pick
+        ? 'Pick three paylines'
+        : 'Spin [Space]'
+  spinButton.innerHTML = busy
+    ? `<span>${icon('spin')}</span>`
+    : need
+      ? lives
+        ? `<span>${icon('drop')} Juice Press</span><small>Refill · 1 life</small>`
+        : `<span>${icon('restart')} New run</span><small>No lives left</small>`
+      : pick
+        ? `<span>Pick 3 lines</span>`
+        : swap
+          ? `<span>Swap lines</span><small>Find affordable set</small>`
+          : `<span>${icon('spin')} Spin</span>`
+  renderLegendary(g, ready, busy, percent)
+  const projected = renderLocks(g, busy, percent, choosing, wheel)
+  const visible = counts(projected)
+  const collected = collectionCounts(projected)
+  const ticket = cost(projected)
+  const bank = spinBalances(projected)
+  const remaining = bank.map((n, f) => n - ticket[f])
+  if (el('#legendary').hidden) {
+    const targets = g.tasks.filter((t) => t.kind === 'collect').map((t) => t.fruit)
+    const used = g.tasks.filter((t) => t.kind === 'include').map((t) => t.fruit)
+    showCrossings(projected, targets, undefined, busy, used)
+  } else if (g.last?.offer) {
+    if (projected !== g) previewCollection(projected, g.last.offer)
+    // A stake only affects the primary tank, which never gets a bonus.
+    const bonus = completionBonus(bank, g.last.offer.fruit, true)
+    el('#legend-bonus').innerHTML =
+      `Win bonus ${bonusDrops(bonus)}${bonus.filter(Boolean).length > 1 ? ' each' : ''}`
+  }
+  el('#tasks .stack').innerHTML = g.tasks
+    .map((t) => {
+      const count = (t.kind === 'collect' ? collected : visible)[t.fruit]
+      const extra = count - visible[t.fruit]
+      return taskCard(t, completionBonus(remaining, t.fruit, false, rulesFor(g)), { count, extra, busy })
+    })
+    .join('')
+  el('#selection').textContent = g.lines.length + '/3'
+  many('.line').forEach((b, i) => {
+    b.disabled = busy
+    b.setAttribute('aria-pressed', String(g.lines.includes(i)))
+  })
+  el('#cost h3').textContent =
+    projected === g ? 'Spin cost' : choosing === 'withdraw' ? 'Cost after drain' : 'Cost after pump'
+  el('#cost>div').innerHTML = ticket
+    .map(
+      (n, f) => `<span style="--juice:${colors[f]}" class="${n > bank[f] ? 'short' : ''}"
+    title="${FRUITS[f]} · ${rulesFor(g).cost[f]} per crossing · ${n} required, ${bank[f]} available${bank[f] > projected.juice[f] ? ' including Kiwi Flavor' : ''}" aria-label="${FRUITS[f]} ${n}">${drop(f)}${n}</span>`,
+    )
+    .join('')
+  if (choosing) spinButton.disabled = true
+  if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
+    spinButton.disabled = !ready || !!choosing
+    spinButton.title = pending(g) ? 'Choose your next level card' : 'Decline challenge and choose a card'
+    spinButton.innerHTML =
+      '<span>Level up</span><small>' + (pending(g) ? 'Choose a card' : 'Skip challenge') + '</small>'
+  }
+  if (!ready) {
+    spinButton.classList.add('alt')
+    spinButton.innerHTML = '<span>Get ready…</span>'
+    spinButton.title = 'Spin unlocks after the opening animation'
+    // Both transfers would take over the reels and interrupt the opening.
+    for (const button of many('#juice, #withdraw')) button.disabled = true
+  }
+  skipButton.hidden = !busy
+}

@@ -1,0 +1,420 @@
+/* Use the task bay for the offer so the reels and lock buttons stay put. */
+#tasks[hidden],
+#legendary[hidden],
+#deck > div[hidden] {
+  display: none;
+}
+.legend-mode #machine {
+  background: linear-gradient(165deg, #c86824, #5c211e 40%, #451332 76%, #ac4521);
+  box-shadow:
+    0 0 0 0.24cqw #35122c,
+    0 0 0 0.4cqw #ffb539,
+    0 0 1.65cqw 0.27cqw #ff5b00b8,
+    0 0.76cqw 0.2cqw #1d0921,
+    inset 0 0.25cqw #ffda78,
+    inset 0 0 0 0.5cqw #6b291c;
+}
+#legendary {
+  border-radius: 1.45cqw;
+  background: linear-gradient(#6f291d, #281123 28%, #170c25 87%, #482133);
+  box-shadow:
+    0 0 0 0.2cqw #200728,
+    0 0 0 0.33cqw #ffaf3c,
+    0 0 1.3cqw #ff67008a,
+    inset 0 0 0 0.34cqw #8a4023;
+  font-size: 1.1cqw;
+}
+#legendary h2 {
+  font-size: 1.23cqw;
+  text-align: center;
+  line-height: 1.12;
+  background: linear-gradient(#bd4c12, #8d3012);
+  border-color: #ff8b23;
+  color: #fff0c4;
+  gap: 0.35em;
+}
+#legendary h2 .icon {
+  color: #ffde54;
+  fill: #ffde54;
+  filter: drop-shadow(0 0 0.3em #ff7600);
+}
+#legend-name {
+  max-width: 8em;
+}
+#factor {
+  color: #41112a;
+  background: #ffca53;
+  font-size: 0.84em;
+  padding: 0.18em 0.29em;
+  border-radius: 0.35em;
+  text-shadow: none;
+  font-style: normal;
+}
+.challenge,
+.requirements,
+.bet-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.challenge {
+  flex: 1;
+  padding: 0 1.02cqw 0.5cqw;
+}
+.requirements,
+.bet-actions {
+  gap: 0.62cqw;
+  text-align: center;
+}
+.requirements h4 {
+  color: #ffd096;
+  font-size: 1.06cqw;
+  text-wrap: balance;
+}
+#objective small {
+  display: block;
+  margin-top: 0.23em;
+  color: #ffe1bd;
+  font-size: 0.94em;
+  font-weight: normal;
+}
+#legend-bonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  color: #ffe1bd;
+  font-size: 0.94em;
+}
+.target {
+  display: flex;
+  gap: 0.58cqw;
+  align-items: center;
+  text-align: left;
+}
+.target + .target {
+  margin-top: 1.08cqw;
+}
+.target .fruit {
+  width: 3.85cqw;
+  filter: drop-shadow(0 0.15em 0.24em #120210);
+}
+.target > div {
+  flex: 1;
+}
+.target-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6em;
+}
+.target-text b {
+  color: var(--juice);
+}
+.target-text strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.16em;
+}
+.target i {
+  display: block;
+}
+.target.complete strong {
+  color: #77ffc8;
+}
+.target.complete .track {
+  box-shadow: 0 0 0.5em #57ffa2;
+}
+#odds {
+  font-size: 1.16cqw;
+  color: #ffe1bd;
+}
+#odds b {
+  font-size: 1.35em;
+  color: white;
+}
+#bet-note {
+  color: #ffd096;
+  line-height: 1.28;
+}
+.betting footer > span:last-child,
+.betting footer > em:last-of-type {
+  display: none;
+}
+#accept,
+#decline {
+  font:
+    bold 1.16cqw Arial,
+    sans-serif;
+  color: #fff;
+  padding: 0.55em;
+  border-radius: 0.62em;
+  border: 1px solid #99543f;
+  background: linear-gradient(#502643, #35152d);
+  box-shadow: 0 2px 0 #12081b;
+}
+#accept,
+.betting #spin {
+  background: linear-gradient(#ffe197, #ffad2a 21%, #ff8913 50%, #fc6c0b 51%, #ff9815);
+  color: #441027;
+  border-color: #fff1ae;
+  box-shadow:
+    0 0.25em #b44000,
+    0 0 1em #ff710055,
+    inset 0 0.1em #fff7;
+}
+#accept {
+  font-size: 1.43cqw;
+  text-transform: uppercase;
+  font-weight: 900;
+}
+#accept small {
+  display: block;
+  font-size: 0.75em;
+  text-transform: none;
+}
+.betting #spin > span {
+  text-shadow: 0 0.08em #ffa856;
+}
+.betting #spin .icon {
+  filter: none;
+  fill: currentColor;
+}
+#wager {
+  width: 43.2%;
+}
+#wager h3 {
+  font-size: 1.1cqw;
+  color: #ffbe72;
+  gap: 0.32em;
+}
+#wager > div {
+  display: flex;
+  height: 3.43cqw;
+  gap: 0.42cqw;
+}
+.cell.wanted {
+  box-shadow:
+    inset 0 0 0 2px #ffae5677,
+    inset 0 0 0.8cqw #ff83173d;
+}
+.cell.secured {
+  box-shadow:
+    inset 0 0 0 3px #ffd374,
+    inset 0 0 1.25cqw #ff7800;
+}
+#win-art,
+#win-payout,
+.legend-win #risk {
+  display: none;
+}
+.legend-win .logo,
+.legend-win .reel-light,
+.legend-win .shine {
+  visibility: hidden;
+}
+.legend-win #win-art {
+  display: block;
+  position: absolute;
+  width: 112%;
+  left: -6%;
+  top: 0;
+  filter: drop-shadow(0 0 0.6cqw #ffa72580);
+}
+.legend-win #win-payout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.34em;
+  height: 85%;
+  font: 900 italic 1.8cqw/1 Arial, sans-serif;
+  text-transform: uppercase;
+  text-shadow: 0 0.12em #370637, 0 0 0.45em #b31259;
+}
+#win-payout strong {
+  color: #ffea68;
+  font-size: 1.65em;
+}
+#win-payout .fruit {
+  width: 2.2em;
+  filter: drop-shadow(0 0 0.22em #ffb13c);
+}
+.legend-mode .cell.secured {
+  --glow: 0.3;
+  --ring-x: calc(50% + var(--fruit-dx, 0px));
+  --ring-y: calc(50% + var(--fruit-dy, 0px));
+  background: radial-gradient(circle at var(--ring-x) var(--ring-y),
+    rgb(255 245 164 / var(--glow)) 5%,
+    rgb(255 152 8 / var(--glow)) 36%,
+    rgb(170 44 52 / var(--glow)) 58%,
+    rgb(49 12 57 / var(--glow)) 75%);
+}
+.legend-win .cell.secured {
+  --glow: 1;
+  box-shadow: inset 0 0 0.9cqw #ffab20;
+}
+.legend-mode .cell.secured:before {
+  content: '';
+  opacity: var(--glow);
+  pointer-events: none;
+  position: absolute;
+  width: 108%;
+  aspect-ratio: 1;
+  top: var(--ring-y);
+  left: var(--ring-x);
+  translate: -50% -50%;
+  background: url('../assets/legendary-ring.webp') center / contain no-repeat;
+}
+.legend-win .target.complete .fruit {
+  animation: none;
+  transform: scale(calc(1 + 0.17 * var(--beat, 0)));
+  filter: brightness(calc(1.1 + 0.35 * var(--beat, 0))) drop-shadow(0 0 0.45em var(--juice));
+}
+#markers {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  pointer-events: none;
+}
+#markers b {
+  align-self: start;
+  justify-self: end;
+  font:
+    900 clamp(10px, 1.08vw, 19px) Arial,
+    sans-serif;
+  padding: 0.12em 0.25em;
+  margin: 0.16em;
+  border-radius: 0.4em;
+  color: #321032;
+  background: #ffd54f;
+  border: 1px solid white;
+  box-shadow: 0 1px 5px #330d08;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .legend-win #win-art {
+    animation: win-arrival 0.44s cubic-bezier(0.18, 0.86, 0.32, 1.35);
+  }
+  .legend-win .cell.secured:before {
+    animation: win-swirl 3s linear infinite;
+  }
+  .legend-win .reel:nth-child(even) .cell.secured:before {
+    animation-direction: reverse;
+  }
+  #legendary:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow:
+      0 0 2.2cqw 0.38cqw #ff6300bf,
+      inset 0 0 0.85cqw #ff9800;
+    animation: amber-lights 1.05s ease-in-out infinite alternate;
+  }
+  .target.complete .fruit {
+    animation: goal-pop 0.38s ease-out;
+  }
+}
+@keyframes win-arrival {
+  from {
+    transform: scale(0.52);
+    opacity: 0;
+  }
+}
+@keyframes win-swirl {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes amber-lights {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes goal-pop {
+  50% {
+    transform: scale(1.2);
+  }
+}
+@media (max-width: 799px), (max-aspect-ratio: 11/10) {
+  .legend-win #win-art {
+    top: 5%;
+  }
+  .legend-win #win-payout {
+    font-size: 4.65cqw;
+    padding-top: 2cqw;
+  }
+  #legendary {
+    grid-column: span 2;
+    grid-row: 5;
+    border-radius: 3cqw;
+    font-size: 3.05cqw;
+  }
+  #legendary h2 {
+    height: 6.5cqw;
+    font-size: 3.25cqw;
+    border-radius: 2.4cqw 2.4cqw 0 0;
+  }
+  #legend-name {
+    max-width: none;
+  }
+  .challenge {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 3.2cqw;
+  }
+  .requirements {
+    width: 53%;
+    gap: 0.58cqw;
+  }
+  .requirements h4 {
+    font-size: 2.85cqw;
+  }
+  .target .fruit {
+    width: 8cqw;
+  }
+  .target {
+    gap: 1.5cqw;
+  }
+  .target-text {
+    margin-bottom: 0.2em;
+  }
+  .target + .target {
+    margin-top: 0.3cqw;
+  }
+  .bet-actions {
+    width: 40%;
+    gap: 0.98cqw;
+  }
+  #accept,
+  #decline {
+    font-size: 2.96cqw;
+    padding: 0.36em;
+  }
+  #accept small {
+    line-height: 1.04;
+  }
+  #bet-note {
+    font-size: 2.55cqw;
+  }
+  .legend-mode:not(.betting) #bet-note {
+    display: none;
+  }
+  #odds {
+    font-size: 2.69cqw;
+  }
+  #wager {
+    width: 41%;
+  }
+  #wager h3 {
+    font-size: 2.46cqw;
+  }
+  #wager > div {
+    height: 11cqw;
+    gap: 1cqw;
+  }
+}

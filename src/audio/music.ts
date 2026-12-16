@@ -1,0 +1,226 @@
+import voiceUrl from '../assets/juicerush.wav'
+import { victoryBeat } from './timing'
+
+const clips = import.meta.glob<string>('../assets/jackpot/*.mp3', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
+const levels = {
+  start: 0.72,
+  waiting: 0.27,
+  rhythm: 0.64,
+  spin: 0.87,
+  rise: 0.78,
+  legendary: 0.47,
+  drums: 0.69,
+  bonus: 0.47,
+  victory: 0.64,
+}
+type Cue = keyof typeof levels
+type Build = 'rhythm' | 'spin' | 'rise' | 'drums'
+type Theme = Exclude<Cue, Build>
+
+// Downbeats within each clip. Keep the recorded tail beyond the landing.
+const downbeat = { rhythm: 3.614, spin: 3.665, rise: 3.611, drums: 203168 / 44100 }
+const spliceFade = 0.022
+
+type Playback = {
+  when?: number
+  offset?: number
+  attack?: number
+  fadeAt?: number
+  ended?: () => void
+}
+
+export class Music {
+  private theme?: Theme
+  private alternate = false
+  private output?: GainNode
+  private backing?: GainNode
+  private voice?: AudioBufferSourceNode
+  private introId = 0
+  private readonly recording?: Promise<AudioBuffer | undefined>
+  private buffers = new Map<Cue, AudioBuffer>()
+  private release?: () => void
+  private openingEnds = Infinity
+  private rolling?: { name: Build; end: number; release?: (when?: number, fade?: number) => void }
+
+  constructor() {
+    // Prepare the music alongside the artwork, before the first Spin gesture.
+    if (!window.OfflineAudioContext) return
+    const decoder = new OfflineAudioContext(2, 1, 44100)
+    this.recording = fetch(voiceUrl)
+      .then((response) => response.arrayBuffer())
+      .then((bytes) => decoder.decodeAudioData(bytes))
+      .catch(() => {
+        console.warn('Title voice unavailable')
+        return undefined
+      })
+    for (const name of Object.keys(levels) as Cue[]) {
+      fetch(clips[`../assets/jackpot/${name}.mp3`])
+        .then((response) => response.arrayBuffer())
+        .then((bytes) => decoder.decodeAudioData(bytes))
+        .then((buffer) => {
+          this.buffers.set(name, buffer)
+          if (this.theme === name) this.startTheme()
+          if (this.rolling?.name === name) this.startBuild()
+        })
+        .catch(() => console.warn(`Music cue unavailable: ${name}`))
+    }
+  }
+
+  connect(ctx: AudioContext, master: GainNode) {
+    const output = (this.output = ctx.createGain())
+    this.backing = ctx.createGain()
+    this.backing.connect(output)
+    output.connect(master)
+    const visibility = () => {
+      output.gain.setTargetAtTime(document.hidden ? 0 : 1, ctx.currentTime, 0.04)
+    }
+    visibility()
+    document.addEventListener('visibilitychange', visibility)
+    this.startTheme()
+  }
+
+  // The audio clock pauses with browser autoplay restrictions. The two
+  // highlights can then follow the voice even if the player spins immediately.
+  async intro(theme: 'start' | 'legendary', lead: number, enabled: boolean) {
+    const id = ++this.introId
+    this.voice?.stop()
+    this.voice = undefined
+    this.alternate = false
+    this.play(theme)
+    if (this.backing) {
+      const now = this.backing.context.currentTime
+      this.backing.gain.cancelScheduledValues(now)
+      this.backing.gain.setTargetAtTime(1, now, 0.06)
+    }
+    const buffer = enabled && await this.recording
+    // A restart can supersede an intro while the recording is decoding.
+    if (id !== this.introId) return
+    if (!buffer || !this.output || !this.backing) {
+      const start = performance.now()
+      return () => (performance.now() - start) / 1000 - lead
+    }
+    const ctx = this.output.context
+    const source = (this.voice = ctx.createBufferSource())
+    source.buffer = buffer
+    source.connect(this.output)
+    const start = ctx.currentTime + lead
+    const gain = this.backing.gain
+    gain.setTargetAtTime(0.38, start - 0.1, 0.05)
+    gain.setTargetAtTime(1, start + buffer.duration - 0.28, 0.2)
+    source.start(start)
+    return () => ctx.currentTime - start
+  }
+
+  build(seconds: number, legendary: boolean) {
+    if (!this.output) return
+    const now = this.output.context.currentTime
+    // Keep the intro running and add only percussion under its melody.
+    const opening = this.theme === 'start' && now + seconds < this.openingEnds
+    const name = legendary ? 'drums' : opening ? 'rhythm' : this.alternate ? 'rise' : 'spin'
+    if (!legendary && !opening) this.alternate = !this.alternate
+    if (name !== 'rhythm') {
+      this.release?.()
+      this.release = undefined
+      this.theme = undefined
+    }
+    this.rolling = { name, end: now + seconds }
+    this.startBuild()
+  }
+
+  private startBuild() {
+    if (!this.rolling || !this.output) return
+    const { name, end } = this.rolling
+    const when = this.output.context.currentTime
+    const left = end - when
+    if (left <= 0) return
+    this.rolling.release = this.sound(name, { when, offset: Math.max(0, downbeat[name] - left) })
+  }
+
+  play(name: Theme) {
+    let playback: Playback | undefined
+    if (this.rolling) {
+      const build = this.rolling
+      // These pairs share the same recorded downbeat. Join at the same
+      // sample even when the frame that reveals the win runs a little late.
+      const shared =
+        (build.name === 'drums' && name === 'victory') ||
+        (build.name === 'rise' && name === 'waiting')
+      const now = this.output!.context.currentTime
+      if (shared && build.release && this.buffers.has(name) && Math.abs(now - build.end) < 0.2) {
+        const when = Math.max(build.end, now + 0.012)
+        playback = { when, offset: when - build.end, attack: spliceFade }
+        build.release(when, spliceFade)
+      } else build.release?.()
+      this.rolling = undefined
+      if (this.theme === 'start' && name === 'waiting') return
+    }
+    if (this.theme === name && this.release && name !== 'start') return
+    this.release?.()
+    this.theme = name
+    this.startTheme(playback)
+  }
+
+  private startTheme(playback: Playback = {}) {
+    const name = this.theme
+    if (!name || !this.output) return
+    const buffer = this.buffers.get(name)
+    if (!buffer) return
+    const when = playback.when ?? this.output.context.currentTime
+    const origin = when - (playback.offset ?? 0)
+    if (name === 'start') this.openingEnds = origin + buffer.duration - 1.38
+    const waiting = this.buffers.get('waiting')
+    if (!waiting || name === 'waiting' || name === 'legendary') {
+      this.release = this.sound(name, { ...playback, ended: () => this.play('waiting') })
+      return
+    }
+    // The bonus has a long recorded decay. For victory, blend its final
+    // bar into the matching A minor bar of the loop, on the audio clock.
+    const join = origin + { start: buffer.duration - 0.92, bonus: 4.47, victory: 12 * victoryBeat }[name]
+    const theme = this.sound(name, {
+      ...playback,
+      when,
+      fadeAt: name === 'victory' ? join : undefined,
+      ended: () => {
+        this.theme = 'waiting'
+        this.release = loop
+      },
+    })
+    const loop = this.sound('waiting', {
+      when: join,
+      offset: name === 'victory' ? waiting.duration * 5 / 8 : 0,
+      attack: name === 'start' ? 0.06 : 0.38,
+    })
+    this.release = () => {
+      theme?.()
+      loop?.()
+    }
+  }
+
+  private sound(name: Cue, { when, offset = 0, attack = 0.065, fadeAt, ended }: Playback) {
+    const buffer = this.buffers.get(name)
+    if (!this.output || !this.backing || !buffer) return
+    const ctx = this.output.context
+    when ??= ctx.currentTime
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = name === 'waiting' || name === 'legendary'
+    const volume = ctx.createGain()
+    volume.gain.value = 0
+    volume.gain.setTargetAtTime(levels[name], when, attack)
+    if (fadeAt !== undefined) volume.gain.setTargetAtTime(0, fadeAt, 0.78)
+    source.connect(volume).connect(this.backing)
+    source.onended = ended ?? null
+    source.start(when, offset)
+    return (end = ctx.currentTime, fade = 0.09) => {
+      source.onended = null
+      volume.gain.cancelScheduledValues(end)
+      volume.gain.setTargetAtTime(0, end, fade)
+      source.stop(end + 6 * fade)
+    }
+  }
+}

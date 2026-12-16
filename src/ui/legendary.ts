@@ -1,0 +1,183 @@
+import {modifier} from '../engine/levels'
+import { activeSymbol, betQuote, FRUITS, hold, LINES, livesLeft, RULES, stranded, tierAt, toggleLine, type Game } from '../engine/game'
+import { collectionFruits } from '../engine/collection'
+import { collectionChance, type Offer } from '../engine/legendary'
+import { colors } from '../render/fruit'
+import winArt from '../assets/legendary-win.webp'
+import { amount, drop, el, icon, many, pic } from './layout'
+
+export function legendaryLayout() {
+  el('.title-art').insertAdjacentHTML('beforeend', `<img id="win-art" src="${winArt}" alt="Legendary win">`)
+  el('.risk-slot').insertAdjacentHTML('beforeend', '<div id="win-payout"></div>')
+  el('#tasks').insertAdjacentHTML(
+    'afterend',
+    `<section class="panel" id="legendary" hidden aria-labelledby="legend-name">
+    <h2>${icon('bolt')} <span id="legend-name"></span> <strong id="factor"></strong></h2>
+    <div class="challenge">
+      <div class="requirements">
+        <h4 id="objective"></h4>
+        <div id="targets" aria-live="polite"></div>
+        <div id="legend-bonus"></div>
+      </div>
+      <div class="bet-actions">
+        <div id="odds" aria-live="polite"></div>
+        <small id="bet-note"></small>
+        <button id="accept"></button>
+        <button id="decline">Decline</button>
+      </div>
+    </div>
+  </section>`,
+  )
+  el('#cost').insertAdjacentHTML(
+    'afterend',
+    `<div id="wager" hidden>
+    <h3></h3>
+    <div id="fixed-stake"></div>
+  </div>`,
+  )
+  el('#game').insertAdjacentHTML('beforeend', '<div id="markers" aria-hidden="true"></div>')
+}
+
+function targets(o: Offer) {
+  return [
+    [o.fruit, o.goal],
+    [o.other, o.otherGoal],
+  ]
+    .map(
+      ([f, goal]) =>
+        `<div class="target" style="--juice:${colors[f]}" data-fruit="${f}" data-goal="${goal}">
+      ${pic(f)}
+      <div><div class="target-text"><b>${FRUITS[f]}</b><strong></strong></div>
+      <div class="track"><i></i></div></div>
+    </div>`,
+    )
+    .join('')
+}
+
+// Regular tasks preview the ticket. Legendary counts only locked or settled wheels.
+export function showCrossings(g: Game, targets: number[], landed?: number[], rolling = false, used: number[] = []) {
+  const values = FRUITS.map(() => 0)
+  const markers: string[] = []
+  many('.cell').forEach((cell) => {
+    const i = Number(cell.dataset.i),
+      row = Number(cell.dataset.r)
+    const settled = landed?.includes(i) ?? false
+    const f = activeSymbol(g.wheels[i], row)
+    const collected = collectionFruits(f, tierAt(g.wheels[i], row)).filter((fruit) => targets.includes(fruit))
+    const weight =
+      (settled || !rolling) && (collected.length || used.includes(f))
+        ? g.lines.filter((line) => LINES[line][i] === row).length
+        : 0
+    cell.classList.toggle('wanted', !!landed && weight > 0)
+    cell.classList.toggle('secured', weight > 0 && settled)
+    if (settled && weight) for (const fruit of collected) values[fruit] += weight
+    if (weight > 1) markers.push(`<b style="grid-area:${row + 1}/${i + 1}">×${weight}</b>`)
+  })
+  el('#markers').innerHTML = markers.join('')
+  return values
+}
+
+export function showProgress(g: Game, o: Offer, landed: number[], rolling: boolean) {
+  const values = showCrossings(g, [o.fruit, o.other], landed, rolling)
+  for (const item of document.querySelectorAll<HTMLElement>('.target')) {
+    const n = values[Number(item.dataset.fruit)],
+      goal = Number(item.dataset.goal)
+    item.classList.toggle('complete', n >= goal)
+    item.querySelector('strong')!.textContent = `${n}/${goal}`
+    item.querySelector('i')!.style.width = Math.min(100, (n * 100) / goal) + '%'
+  }
+  const result = g.last?.gamble
+  if (rolling && landed.length === g.wheels.length && result) {
+    el('#objective').textContent = result.won ? 'Both targets landed!' : 'Final count'
+    el('#odds').textContent = result.won ? 'Legendary win!' : 'Challenge missed'
+    if (!result.won) el('#legend-bonus').textContent = 'No bonus'
+    el('#bet-note').textContent =
+      `${result.won ? 'Won' : 'Lost'} ${amount(result.won ? result.payout : result.stake)} ${FRUITS[o.fruit]} juice`
+    if (result.won)
+      el('#win-payout').innerHTML = `${pic(o.fruit)} <strong>+${amount(result.payout)}</strong> ${FRUITS[o.fruit]} juice`
+  }
+}
+
+const oddsLabel = (chance: number) =>
+  chance > 0 && chance < 0.01 ? '&lt;1%' : Math.round(chance * 100) + '%'
+function oddsText(chance: number, lines: number[]) {
+  if (lines.length !== 3) return 'Pick 3 lines'
+  if (chance === 0 || chance >= 1) return 'Change locks or lines'
+  return `<b>${oddsLabel(chance)}</b> win chance`
+}
+
+export function previewCollection(projected: Game, offer: Offer) {
+  showProgress(projected, offer, projected.locks, false)
+  el('#odds').innerHTML = oddsText(collectionChance(projected, offer), projected.lines)
+}
+
+// Show the effect of a possible move without changing the stake or the board.
+export function previewOdds(g: Game, action: 'lock' | 'line', i: number) {
+  const o = g.last?.offer
+  if (!o) return
+  const now = collectionChance(g, o)
+  const box = el('#odds')
+  box.innerHTML = oddsText(now, g.lines)
+  if (i < 0) return
+  const next = { ...g, locks: [...g.locks], lines: [...g.lines] }
+  const changed = action === 'lock' ? hold(next, i) : toggleLine(next, i)
+  if (!changed || next.lines.length !== 3) return
+  const chance = collectionChance(next, o)
+  const current = g.lines.length === 3 ? oddsLabel(now) + ' → ' : ''
+  box.innerHTML = `${current}<b style="color:${chance < now ? '#ff9b83' : '#8bffbd'}">${oddsLabel(chance)}</b> win chance`
+}
+
+export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent: number) {
+  const forced = !!g.last?.offer?.overflow
+  const o = busy && !percent && !forced ? undefined : g.last?.offer
+  const active = !!o && (!!percent || forced)
+  el('main').classList.toggle('overflow-mode', forced)
+  el('#legend-name').textContent = forced ? 'Overflow' : o?.royal ? 'Royal Challenge' : 'Legendary Challenge'
+  el('main').classList.toggle('legend-mode', !!o)
+  el('main').classList.toggle('betting', active)
+  el('#legendary').hidden = !o
+  el('#tasks').hidden = !!o
+  el('#wager').hidden = !active
+  el('#cost').hidden = active
+  const spin = el<HTMLButtonElement>('#spin')
+  if (!o) return
+  const bet = betQuote(g, forced ? 0 : RULES.stakePercent)!
+  const fruit = FRUITS[o.fruit]
+  el('#factor').textContent = o.multiplier + '×'
+  el('#factor').title = forced
+    ? 'Return includes your stake'
+    : `${o.tier} matched upgrade tiers · +${0.25 * o.tier*modifier(g,"payout")}×`
+  el('#objective').innerHTML = 'Land both targets in one spin<small>Locked fruit already counts.</small>'
+  el('#targets').innerHTML = targets(o)
+  showProgress(g, o, g.locks, busy)
+  el('#odds').innerHTML = busy ? 'Rolling…' : oddsText(bet.chance, g.lines)
+  const accept = el<HTMLButtonElement>('#accept'),
+    cancel = el<HTMLButtonElement>('#decline')
+  el('#bet-note').innerHTML = forced
+    ? `${amount(bet.stake)} ${fruit} already staked<br>${amount(g.juice[o.fruit])} safe · No spin fee`
+    : active
+      ? `Stake ${amount(bet.stake)} ${fruit}<br>Replaces spin cost`
+      : 'Try different locks and lines'
+  accept.hidden = active
+  accept.innerHTML = `Stake ${RULES.stakePercent}% <small>${amount(bet.stake)} ${fruit} juice</small>`
+  cancel.textContent = active ? 'Cancel bet' : 'Decline'
+  cancel.disabled = busy || forced
+  cancel.hidden = busy || forced
+  if (!active) {
+    if (stranded(g) && livesLeft(g)) spin.querySelector('small')!.textContent = '1 life · Skip challenge'
+    else if (!spin.classList.contains('alt'))
+      spin.insertAdjacentHTML('beforeend', '<small>Skip challenge</small>')
+    return
+  }
+  el('#wager h3').innerHTML = `Stake ${drop(o.fruit)} ${amount(bet.stake)} ${fruit}`
+  el('#wager h3').title = forced
+    ? `${bet.stake} ${fruit} juice already staked`
+    : `${bet.stake} ${fruit} juice · Replaces spin cost`
+  el('#fixed-stake').innerHTML =
+    `<b>Miss loses ${amount(bet.stake)}</b><strong>Win returns ${amount(bet.payout)}</strong>`
+  if (busy) return
+  spin.disabled = !ready || !bet.chance || bet.chance >= 1
+  spin.classList.add('alt')
+  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Play' : 'Gamble'}</span><small>Win ${amount(bet.payout)} ${fruit}</small>`
+  spin.title = `Risk ${bet.stake} ${fruit} juice to win ${bet.payout}. No regular spin cost.`
+}

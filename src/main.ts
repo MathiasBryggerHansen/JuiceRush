@@ -1,0 +1,485 @@
+import { levelPanel } from './ui/levels'
+import { chooseCard, levelOf, pending, levelLength } from './engine/levels'
+import { showReels } from './ui/reels'
+import './ui/cabinet.css'
+import './ui/panels.css'
+import './ui/legendary.css'
+import { legendaryLayout, previewOdds, showProgress } from './ui/legendary'
+import { Synth } from './audio/synth'
+import {
+  affordable,
+  canPreviewJuice,
+  canWithdraw,
+  withdrawWheel,
+  type JuiceMode,
+  decline,
+  combinations,
+  createGame,
+  FRUITS,
+  RULES,
+  hold,
+  juiceWheel,
+  livesLeft,
+  NAMES,
+  press,
+  spin,
+  stranded,
+  sum,
+  toggleLine,
+} from './engine/game'
+import { restore, serialize } from './engine/save'
+import { previewRisk, renderBalance, riskDetails } from './ui/overflow'
+import { beginPour, beginWithdrawal, renderLocks, previewFlavor } from './ui/locks'
+import { render, renderSound } from './ui/hud'
+import { changeExample } from './ui/powers'
+import { Stage } from './render/stage'
+import { onChallengeOffered } from './render/world'
+import { amount, bonusDrops, el, layout, lifeCount, many } from './ui/layout'
+import { breakdown, gambleSummary, inspect, modal, openDialog, paytable } from './ui/panels'
+
+const KEY = 'juice-rush.v1'
+const randomRun = () => createGame(crypto.getRandomValues(new Uint32Array(1))[0])
+let game = randomRun()
+let busy = false,
+  ready = false
+let percent = 0
+let choosing: JuiceMode = null
+let timeout = 0
+let warned = false
+function toast(message: string, action = '', label = '') {
+  const box = el('#toast')
+  box.innerHTML = message + (action ? `<button data-open="${action}">${label}</button>` : '')
+  box.classList.add('open')
+  clearTimeout(timeout)
+  timeout = window.setTimeout(() => box.classList.remove('open'), 3500)
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, serialize(game))
+  } catch {
+    if (!warned) toast('Storage unavailable. This run will last until you reload.')
+    warned = true
+  }
+}
+layout()
+legendaryLayout()
+try {
+  game = restore(localStorage.getItem(KEY)) ?? game
+  percent = game.wager?.percent ?? 0
+} catch {
+  warned = false
+}
+const audio = new Synth(game.sound)
+const tanks = many('.tank')
+const stage = new Stage(audio, game, (f, n) => renderBalance(tanks[f], n, game))
+const spinButton = el<HTMLButtonElement>('#spin')
+const soundButton = el('#sound')
+const skipButton = el('#skip')
+const cells = many('.cell')
+const lines = many('.line')
+const holds = many('.hold')
+
+function renderIdle(wheel?: number) {
+  render(game, ready, busy, percent, choosing, wheel)
+}
+
+function act() {
+  save()
+  renderIdle()
+}
+
+function chooseJuice(mode: JuiceMode) {
+  if (busy || !ready) return
+  if (mode === 'invest' && !canPreviewJuice(game)) return
+  if (mode === 'withdraw' && !canWithdraw(game)) return
+  choosing = mode === choosing ? null : mode
+  stage.preview(-1)
+  el('#toast').classList.remove('open')
+  audio.click(!!choosing)
+  renderIdle()
+}
+el('#juice').onclick = () => chooseJuice('invest')
+el('#withdraw').onclick = () => chooseJuice('withdraw')
+
+function changeHold(i: number) {
+  if (busy || !hold(game, i)) return
+  choosing = null
+  el('#toast').classList.remove('open')
+  audio.click(game.locks.includes(i))
+  act()
+}
+async function showGuide(page: string) {
+  const guide = await import('./ui/guide')
+  if (!modal().open) guide.showGuide(game, page)
+}
+function panel(name: string) {
+  el('#toast').classList.remove('open')
+  if (name === 'level') levelPanel(game)
+  if (['paytable', 'lives', 'payouts', 'legendary'].includes(name)) {
+    el('#paytable').classList.remove('hot')
+    openDialog('Paytable', paytable(game), 'prizes')
+    if (name !== 'paytable') el(`[data-page="${name}"]`).click()
+  }
+  if (name === 'risk') {
+    const forced = !!game.last?.offer?.overflow
+    openDialog(
+      forced ? 'Legendary Overflow' : 'Overflow risk',
+      riskDetails(game),
+      forced ? 'overflow-alert' : 'risks',
+    )
+  }
+  if (name === 'reels') showReels(game)
+  if (name === 'help' || name === 'tasks') void showGuide(name)
+  if (name === 'last') openDialog('Spin breakdown', breakdown(game), 'details')
+  if (name === 'restart' || name === 'empty')
+    openDialog(
+      name === 'empty' ? 'No lives left' : 'Restart run?',
+      `${name === 'empty' ? '<p>You can’t afford a spin. Restart with three fresh strawberries or cancel to review your options.</p>' : ''}
+      <p>This erases your current run, including all juice, upgrades, tasks and stats. Sound preferences are kept.</p>
+    <div class="decide"><button id="cancel" class="secondary">Cancel</button><button id="confirm" class="primary">Restart</button></div>`,
+      'confirm',
+    )
+}
+let epoch = 0
+async function pour(i: number) {
+  if (busy || !ready || !choosing) return
+  const before = structuredClone(game)
+  const draining = choosing === 'withdraw'
+  const transfers = draining ? withdrawWheel(game, i, percent) : juiceWheel(game, i, percent)
+  if (!transfers.length) return
+  if (before.last?.offer && !game.last?.offer) audio.music.play('waiting')
+  const mode = choosing
+  choosing = null
+  const id = ++epoch
+  save()
+  busy = true
+  const controls = el('#console')
+  const gauges = el('#gauges')
+  el<HTMLButtonElement>('#reels').disabled = true
+  controls.inert = gauges.inert = true
+  controls.classList.add('juicing')
+  el('#toast').classList.remove('open')
+  skipButton.hidden = false
+  audio.unlock()
+  try {
+    // Keep only the committed wheel's gauges during the animation, including on touch.
+    renderLocks(before, false, percent, mode, i, true)
+    if (!percent) previewRisk(before, game, draining, true)
+    if (draining) {
+      beginWithdrawal(transfers)
+      await stage.withdraw(before, game, transfers)
+    } else await stage.pour(before, game, transfers, beginPour(transfers))
+  } finally {
+    controls.inert = gauges.inert = false
+    controls.classList.remove('juicing')
+    if (id === epoch) {
+      busy = false
+      render(game, ready, busy, percent)
+      if (pending(game)) panel('level')
+    }
+  }
+}
+
+async function commit() {
+  if (!ready || busy || choosing) return
+  stage.preview(-1)
+  const forced = !!game.last?.offer?.overflow
+  if (!forced && !percent && game.levelSpins === levelLength) {
+    if (decline(game)) {
+      audio.music.play('waiting')
+      act()
+    }
+    levelPanel(game)
+    return
+  }
+  if (!forced && !percent && press(game)) {
+    audio.music.play('waiting')
+    if (game.lines.length !== 3) game.lines = [0, 1, 2]
+    audio.glug()
+    stage.sync(game, true)
+    act()
+    toast(`Juice Press refilled your low tanks · ${lifeCount(livesLeft(game))}`)
+    return
+  }
+  if (!forced && !percent && !livesLeft(game) && stranded(game)) return panel('empty')
+  if (game.lines.length !== 3) {
+    toast('Pick three paylines to spin.')
+    return
+  }
+  if (!forced && !percent && !affordable(game)) {
+    const choices = combinations.filter((lines) => affordable(game, lines))
+    game.lines = [
+      ...choices.sort(
+        (a, b) =>
+          b.filter((l) => game.lines.includes(l)).length - a.filter((l) => game.lines.includes(l)).length,
+      )[0],
+    ]
+    act()
+    audio.click()
+    toast('Affordable paylines selected. Review the cost before spinning.')
+    return
+  }
+  const before = structuredClone(game)
+  const r = spin(game, percent || undefined)
+  if (!r) return
+  const id = ++epoch
+  save()
+  // Commit a full deterministic outcome before any presentation work.
+  busy = true
+  el('#toast').classList.remove('open')
+  el('#paytable').classList.remove('hot')
+  render(before, ready, busy, percent)
+  const landed = [...before.locks]
+  const big = r.combo > 1 || r.hits.some((h) => !h.blocked && h.length >= 4)
+  await stage.play(
+    before,
+    game,
+    (i) => {
+      if (!r.gamble) return
+      landed.push(i)
+      showProgress(game, r.gamble, landed, true)
+    },
+    () => {
+      if (r.gamble) audio.music.play(r.gamble.won ? 'victory' : 'waiting')
+      else audio.music.play(big ? 'bonus' : 'waiting')
+    },
+  )
+  if (id !== epoch) return
+  percent = 0
+  busy = false
+  render(game, ready, busy, percent)
+  if (r.offer) {
+    onChallengeOffered()
+    audio.music.play('legendary')
+  }
+  if (big) el('#paytable').classList.add('hot')
+  const notices = [
+    ...r.hits.filter((h) => h.blocked).map((h) => NAMES[h.line] + ' · HELD — MUST IMPROVE'),
+    ...r.hits.filter((h) => h.fee).map((h) => `All-held fee −${amount(h.fee)} ${FRUITS[h.fruit]}`),
+    ...r.expired.map((t) => `${FRUITS[t.fruit]} task expired`),
+    ...r.completed.map(
+      (t) =>
+        `${FRUITS[t.fruit]} task complete +${t.reward}${t.bonus ? ' · Bonus ' + bonusDrops(t.bonus) : ''}`,
+    ),
+  ]
+  if (r.refill) notices.unshift(`Juice Press · +${amount(sum(r.refill))} auto-refill`)
+  if (r.total) notices.unshift(`${r.combo > 1 ? r.combo + '× combo · ' : ''}+${amount(r.total)} juice`)
+  if (pending(game)) {
+    audio.chord(4)
+    panel('level')
+    return
+  }
+  if (r.gamble) toast(gambleSummary(r.gamble), 'last', 'Details')
+  else if (r.offer?.overflow) {
+    audio.chord(3)
+    panel('risk')
+  } else if (r.offer) {
+    audio.chord(4)
+    toast(
+      (r.offer.royal ? 'Royal challenge' : 'Legendary challenge') + ' unlocked · ' + FRUITS[r.offer.fruit],
+    )
+  } else if (notices.length)
+    toast(notices.join(' · '), big ? 'paytable' : 'last', big ? 'Paytable' : 'Details')
+}
+
+el('#accept').onclick = () => {
+  if (busy || !game.last?.offer || game.last.offer.overflow) return
+  el('#toast').classList.remove('open')
+  percent = RULES.stakePercent
+  audio.click()
+  act()
+}
+el('#decline').onclick = () => {
+  if (busy || game.last?.offer?.overflow) return
+  el('#toast').classList.remove('open')
+  percent = 0
+  decline(game)
+  audio.music.play('waiting')
+  audio.click(false)
+  act()
+  if (ready && pending(game)) panel('level')
+}
+document.addEventListener('pointerdown', () => audio.unlock(), true)
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter' || e.code === 'Space') audio.unlock()
+  if (modal().open) return
+  if (choosing && e.code === 'Escape') {
+    chooseJuice(null)
+    return
+  }
+  if (e.code === 'Space') {
+    if (e.target === el('#run-level')) return
+    if (e.target === el('#lives') || e.target === el('#reels') || e.target === el('#help') || e.target === el('#task-help')) return
+    if (!busy && (choosing || e.target === el('#juice') || e.target === el('#withdraw'))) return
+    if ((percent || game.last?.offer?.overflow) && !busy) return
+    e.preventDefault()
+    if (e.repeat) return
+    if (busy) stage.skip()
+    else void commit()
+  }
+})
+cells.forEach(
+  (b) =>
+    (b.onclick = () => {
+      const i = Number(b.dataset.i),
+        r = Number(b.dataset.r)
+      audio.click()
+      openDialog('Fruit inspector', inspect(game, i, r, percent, choosing), 'inspector', b)
+    }),
+)
+let touchPreview = 0
+function previewControl(action: 'lock' | 'line', i: number) {
+  if (busy) return
+  if (action === 'lock' && choosing) {
+    renderIdle(i < 0 ? undefined : i)
+    return
+  }
+  if (action === 'line') {
+    clearTimeout(touchPreview)
+    stage.preview(i)
+  }
+  if (action === 'lock') previewFlavor(game, i)
+  if (!choosing) previewOdds(game, action, i)
+}
+holds.forEach((b, i) => {
+  b.onclick = () => {
+    if (choosing) void pour(i)
+    else changeHold(i)
+  }
+  b.onpointerenter = (e) => {
+    if (e.pointerType !== 'touch') previewControl('lock', i)
+  }
+  b.onfocus = () => {
+    if (b.matches(':focus-visible')) previewControl('lock', i)
+  }
+  b.onpointerleave = b.onblur = () => {
+    previewControl('lock', -1)
+  }
+})
+// Moving between lines crosses a gap, then the previous button loses focus
+// after the new one has already shown its preview. Clear only on group exit.
+const lineButtons = el('#lines > div')
+lineButtons.onpointerleave = (e) => {
+  if (e.pointerType !== 'touch') previewControl('line', -1)
+}
+lineButtons.addEventListener('focusout', (e) => {
+  if (!(e.relatedTarget instanceof Node && lineButtons.contains(e.relatedTarget))) previewControl('line', -1)
+})
+lines.forEach((b, i) => {
+  b.onpointerenter = (e) => {
+    if (e.pointerType !== 'touch') previewControl('line', i)
+  }
+  b.onfocus = () => {
+    if (b.matches(':focus-visible')) previewControl('line', i)
+  }
+  b.onclick = (e) => {
+    if (busy) return
+    toggleLine(game, i)
+    audio.click(game.lines.includes(i))
+    if ((e as PointerEvent).pointerType === 'touch') {
+      clearTimeout(touchPreview)
+      stage.preview(i)
+      touchPreview = window.setTimeout(() => {
+        if (!busy) stage.preview(-1)
+      }, 950)
+    }
+    act()
+  }
+})
+spinButton.onclick = () => void commit()
+skipButton.onclick = () => stage.skip()
+soundButton.onclick = () => {
+  game.sound = audio.enabled = !game.sound
+  audio.unlock()
+  audio.click()
+  save()
+  renderSound(game)
+}
+for (const name of ['last', 'paytable', 'help', 'reels', 'restart'])
+  el('#' + name).onclick = () => {
+    audio.click()
+    panel(name)
+  }
+document.addEventListener('click', (e) => {
+  const node = (e.target as Element).closest<HTMLElement>('button')
+  if (e.target === modal()) {
+    const b = modal().getBoundingClientRect()
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+      modal().close()
+  }
+  if (!node) return
+  if (node.dataset.card !== undefined && !busy && ready && chooseCard(game, Number(node.dataset.card))) {
+    modal().close()
+    choosing = null
+    percent = 0
+    save()
+    stage.preview(-1)
+    stage.sync(game, true)
+    renderIdle()
+    audio.chord(4)
+    toast('Level ' + levelOf(game) + ' · ' + node.querySelector('strong')!.textContent, 'level', 'Rules')
+    return
+  }
+  if (node.id === 'review-board') modal().close()
+  if (node.dataset.guide !== undefined) {
+    openDialog(
+      'Paytable',
+      paytable(game, Number(node.dataset.guide), Number(node.dataset.tier ?? 1)),
+      'prizes',
+    )
+    modal().querySelector<HTMLButtonElement>('.power[aria-pressed=true]')?.focus({ preventScroll: true })
+  }
+  if (node.dataset.page) {
+    many('.pay-nav button').forEach((b) => b.setAttribute('aria-pressed', String(b === node)))
+    many('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== node.dataset.page))
+    modal().scrollTop = 0
+  }
+  if (node.closest('.power-guide')) changeExample(node, game)
+  if (node.dataset.open) panel(node.dataset.open)
+  if (node.id === 'close' || node.id === 'cancel') modal().close()
+  if (node.dataset.wheel) {
+    changeHold(Number(node.dataset.wheel))
+    modal().close()
+  }
+  if (node.id === 'confirm') {
+    choosing = null
+    percent = 0
+    epoch++
+    stage.skip()
+    busy = false
+    game = randomRun()
+    game.sound = audio.enabled
+    modal().close()
+    stage.preview(-1)
+    stage.sync(game)
+    el('#paytable').classList.remove('hot')
+    startIntro()
+    toast('New run started.')
+  }
+})
+function startIntro() {
+  ready = false
+  act()
+  stage.intro(() => {
+    ready = true
+    renderIdle()
+    if (pending(game) && !modal().open) panel('level')
+  })
+}
+async function start() {
+  const cabinet = el('main')
+  cabinet.inert = true
+  render(game, ready, busy, percent)
+  await stage.init()
+  startIntro()
+  cabinet.inert = false
+  if (location.hash.startsWith('#rules/')) void showGuide(location.hash.slice(7))
+}
+void start().catch((error) => {
+  console.error(error)
+  openDialog(
+    'Graphics unavailable',
+    '<p>Enable WebGL and hardware acceleration in your browser, then reload to play.</p>',
+    'confirm',
+  )
+})

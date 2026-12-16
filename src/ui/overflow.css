@@ -1,0 +1,410 @@
+/* Keep the reels in place as the warning appears, changes or clears. */
+.risk-slot {
+  height: 5.4cqw;
+}
+#risk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 4.1cqw;
+  padding: 0.55cqw 1.2cqw;
+  border: 1px solid #fc8259;
+  border-radius: 1cqw;
+  background:
+    linear-gradient(108deg, #af283b 22%, transparent 22.1%),
+    radial-gradient(ellipse at 43% 0%, color-mix(in srgb, var(--fruit) 18%, transparent), transparent 49%),
+    linear-gradient(135deg, #461130, #211132 68%, #481632);
+  box-shadow:
+    inset 0 0 1cqw #ff574138,
+    0 0.22cqw 0 #380725,
+    0 0 1.06cqw #ff4d3852;
+  color: #fff4ea;
+  font:
+    700 1.21cqw/1.2 Arial,
+    sans-serif;
+  text-shadow: 0 0.12em 0.14em #360725;
+}
+#risk strong,
+#risk span,
+#risk b {
+  display: flex;
+  align-items: center;
+  gap: 0.48em;
+}
+#risk strong {
+  width: 22%;
+  font-weight: 1000;
+  font-size: 1.19cqw;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+}
+#risk strong .icon {
+  fill: #ffe276;
+  color: #ffe276;
+  font-size: 1.3em;
+  filter: drop-shadow(0 0 5px #ff8e26);
+}
+#risk .fruit {
+  width: 2.68cqw;
+  filter: drop-shadow(0 0.15em 0.16em #05011e);
+}
+#risk em {
+  font-style: normal;
+}
+#risk em.reduced,
+#risk.pouring b {
+  color: #81ffce;
+}
+main:has(#risk.pouring) .hazard {
+  display: none;
+}
+#risk b {
+  color: #ffd9a3;
+  font-size: 1.06cqw;
+}
+#risk span + span {
+  color: #ffcca0;
+  font-size: 1.12cqw;
+}
+#risk.forced {
+  border-color: #ffce6b;
+  background: linear-gradient(112deg, #9b1441, #510c34 31%, #351433 64%, #833119);
+}
+#risk.forced strong {
+  color: #fff3ac;
+  width: auto;
+}
+.hazard {
+  display: none;
+  position: absolute;
+  top: 0.14cqw;
+  left: -0.38cqw;
+  padding: 0.07em 0.27em;
+  border-radius: 0.4em;
+  border: 1px solid #ffbc79;
+  background: linear-gradient(#bd303a, #780c31);
+  font:
+    900 0.89cqw/1.15 Arial,
+    sans-serif;
+  color: #fff;
+  text-shadow: 0 1px 2px #4c051c;
+}
+.tank.hot .hazard {
+  display: block;
+}
+.tank.hot .glass {
+  outline: 1px solid #ff9768;
+  box-shadow: 0 0 calc(0.5cqw + var(--pressure) * 0.75cqw) #ff5831cc;
+}
+.reservoir {
+  position: absolute;
+  right: 0;
+  bottom: -0.16em;
+  font-size: var(--diameter);
+  width: 1em;
+  height: 1em;
+  padding: 0.075em;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff, #bba8f1 22%, #59407f 49%, #281751 68%, #bda7f5);
+  box-shadow: 0 0 0 0.045em #090420, 0 0.07em 0.12em #05011e;
+}
+.bulb {
+  display: block;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(at 50% 80%, color-mix(in srgb, var(--juice) 32%, #130d31), #10082b 75%);
+}
+.bulb:after,
+.liquid,
+.liquid:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.bulb:after {
+  border-radius: 50%;
+  transform: rotate(-35deg);
+  background:
+    radial-gradient(ellipse 20% 9% at 45% 17%, #fff 5%, #fffc 49%, transparent 85%),
+    radial-gradient(circle at 70% 22%, white 3%, transparent 5%),
+    radial-gradient(ellipse 28% 7% at 50% 88%, #fff9, transparent),
+    radial-gradient(circle, transparent 47%, #23084f55 62%, #fff6 68%, #170832 71%);
+}
+.liquid {
+  transform: translateY(calc(100% - var(--level)));
+}
+.liquid:before {
+  inset: 0 -50% -10%;
+  border-radius: 50% 40% 0 0 / 8% 7% 0 0;
+  background:
+    radial-gradient(circle at 46% 20%, white 1%, transparent 2.5%),
+    radial-gradient(circle at 60% 36%, #fffc 1%, transparent 3%),
+    linear-gradient(#fff, var(--juice) 6%, color-mix(in srgb, var(--juice) 72%, #480927) 75%, var(--juice));
+  box-shadow: inset 0 0.024em #fff9;
+}
+.tank.hot .reservoir {
+  background: linear-gradient(145deg, #fff9cb 10%, #ff9a4f 35%, #c12e30 65%, #ffcf7e);
+  box-shadow: 0 0 0 0.035em #8e183f, 0 0 calc(0.18em + var(--pressure) * 0.24em) #ff4935;
+}
+/* The bulb clips both sprites at the rim. Their tapered ends meet inside the glass. */
+.crack {
+  display: none;
+  position: absolute;
+  inset: -3% -3% 7% 7%;
+  background: url('../assets/tank-crack.webp') center / 100% 100% no-repeat;
+  --origin: 85% 15%;
+}
+.crack + .crack {
+  inset: 6% 6% 11% 11%;
+  background-image: url('../assets/tank-split.webp');
+  --origin: 6% 94%;
+}
+.tank.critical .crack {
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liquid {
+    transition: transform 1.8s cubic-bezier(0.25, 0.55, 0.35, 1);
+    @starting-style {
+      transform: translateY(100%);
+    }
+  }
+  .liquid:before {
+    animation: ripple calc(2.4s - var(--pressure) * 1.75s) ease-in-out infinite alternate;
+    animation-delay: calc(var(--index) * -0.37s);
+  }
+  @keyframes ripple {
+    from { transform: translateX(-10%) rotate(-5deg); }
+    to { transform: translateX(10%) rotate(5deg); }
+  }
+  .tank.hot .hazard {
+    animation: danger-light calc(2s - var(--pressure) * 1.4s) ease-in-out infinite alternate;
+  }
+  .tank.critical .crack {
+    animation: fracture 180ms ease-out 0.8s backwards;
+  }
+  .tank.critical .crack + .crack {
+    animation-delay: calc(1.55s - var(--pressure) * 0.45s);
+  }
+  @keyframes danger-light {
+    to {
+      box-shadow: 0 0 0.72em #ff5728;
+      filter: brightness(1.33);
+    }
+  }
+  @keyframes fracture {
+    from { clip-path: circle(0 at var(--origin)); }
+    to { clip-path: circle(135% at var(--origin)); }
+  }
+}
+main.overflow-mode #machine {
+  box-shadow:
+    0 0 0 0.3cqw #fb3d49,
+    0 0 2cqw 0.38cqw #ff2943,
+    inset 0 0 0 0.36cqw #ffc274;
+  background: linear-gradient(150deg, #da3943, #6d1342 40%, #4a0f35 80%, #a11c38);
+}
+.overflow-mode #legendary h2 {
+  background: linear-gradient(#cb383d, #910e2d);
+  font-size: 1.32cqw;
+}
+.overflow-mode #bet-note {
+  font-size: 1.05cqw;
+}
+#fixed-stake {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.32em;
+  font-size: 1.08cqw;
+  font-weight: bold;
+}
+#fixed-stake b {
+  color: #ff999b;
+}
+#fixed-stake strong {
+  color: #92ffbd;
+}
+.overflow-alert {
+  text-align: center;
+  max-width: 510px;
+}
+dialog.overflow-alert {
+  border-color: #ffae64;
+  box-shadow:
+    0 0 0 4px #761644,
+    0 0 64px #ff3a2780;
+  background: linear-gradient(160deg, #661836, #230e35 60%);
+}
+.overflow-alert .window-head {
+  background: linear-gradient(#cc3931, #8f112c);
+  border-color: #ffb758;
+}
+.overflow-alert .window-head h2 {
+  color: #ffe49e;
+  font-size: 1.33em;
+}
+.overflow-alert h3 {
+  color: #ffe48b;
+  margin: 0 0 0.54em;
+  font-size: 1.28em;
+  justify-content: center;
+}
+.eruption {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin: -0.5em 0 0.54em;
+  isolation: isolate;
+}
+.eruption:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(from 25deg, #ffcb4b7a 0deg 5deg, transparent 6deg 17deg);
+  mask-image: radial-gradient(closest-side, black 30%, transparent);
+  z-index: -1;
+}
+.eruption .fruit {
+  width: 6em;
+  filter: drop-shadow(0 0 0.85em var(--juice)) drop-shadow(0 0.3em 0.2em #200222);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .overflow-alert[open] .eruption .fruit {
+    animation: reveal-fruit 0.47s cubic-bezier(0.15, 1.52, 0.38, 1);
+  }
+  @keyframes reveal-fruit {
+    from {
+      opacity: 0;
+      transform: scale(0.3) rotate(-17deg);
+    }
+  }
+}
+.stakes {
+  display: flex;
+  gap: 0.65em;
+  margin: 1.1em 0;
+}
+.stakes > div {
+  flex: 1;
+  background: #240a27;
+  color: #ffaba5;
+  padding: 0.62em 0.08em;
+  font-weight: 700;
+  border-radius: 0.72em;
+  border: 1px solid #fb6383;
+}
+.stakes > div + div {
+  background: #0b2836;
+  color: #75ffdb;
+  border-color: #30d3b1;
+}
+.stakes b {
+  display: block;
+  color: inherit;
+  font-size: 1.55em;
+  margin-top: 0.17em;
+  overflow-wrap: anywhere;
+}
+.overflow-alert .primary {
+  width: 100%;
+  margin-top: 0.64em;
+}
+.risk-list {
+  margin: 0.94em 0;
+  background: #110d28;
+  border-radius: 0.7em;
+  padding: 0.6em;
+}
+.risk-list > div {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 0.75fr;
+  text-align: right;
+  gap: 0.28em;
+  padding: 0.52em 0;
+  font-variant-numeric: tabular-nums;
+}
+.risk-list > div + div {
+  border-top: 1px solid #342a50;
+}
+.risk-list > div :first-child {
+  text-align: left;
+}
+.risk-list > div strong {
+  color: #ff9b76;
+  overflow-wrap: anywhere;
+}
+.thresholds {
+  display: flex;
+  gap: 0.5em;
+  justify-content: space-between;
+  margin-bottom: 1em;
+  font-size: 0.95em;
+}
+.thresholds span {
+  text-align: center;
+  color: #e5ddff;
+}
+.thresholds b {
+  display: block;
+  margin-top: 0.3em;
+  color: #ffb270;
+}
+@media (max-width: 799px), (max-aspect-ratio: 11/10) {
+  .risk-slot {
+    height: 14.6cqw;
+  }
+  #risk {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.8cqw;
+    padding: 1.28cqw 2cqw;
+    height: 12.2cqw;
+    border-radius: 2cqw;
+    font-size: 2.88cqw;
+    background: linear-gradient(125deg, #99173b, #351132 70%);
+  }
+  #risk strong {
+    font-size: 2.92cqw;
+    width: auto;
+    gap: 0.25em;
+  }
+  #risk .fruit {
+    width: 4.7cqw;
+  }
+  #risk b,
+  #risk span + span {
+    font-size: 2.66cqw;
+  }
+  #risk b,
+  #risk span:first-of-type {
+    justify-self: end;
+  }
+  .hazard {
+    font-size: 2.41cqw;
+    top: -0.87cqw;
+    left: 0.03cqw;
+  }
+  .reservoir {
+    right: 8%;
+    bottom: -0.21em;
+  }
+  .tank.hot.forecast .spend {
+    top: 5.7cqw;
+  }
+  .overflow-mode #legendary h2 {
+    font-size: 3.26cqw;
+  }
+  .overflow-mode #bet-note,
+  #fixed-stake {
+    font-size: 2.68cqw;
+  }
+  .risk-list {
+    font-size: 0.92em;
+  }
+}

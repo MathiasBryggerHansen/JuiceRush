@@ -1,0 +1,39 @@
+.signature {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  translate: -50% -50%;
+  filter: drop-shadow(0 3px 2px #100424cc) drop-shadow(0 0 0.22em var(--glow));
+}
+.signature i {
+  background-size: 200% 300%;
+  background-repeat: no-repeat;
+  width: 4.65em;
+  aspect-ratio: 1.5;
+}
+.signature b {
+  position: relative;
+  z-index: 1;
+  font:
+    italic 1000 1.18em/1 Arial,
+    sans-serif;
+  color: white;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.16em #281046;
+  text-shadow:
+    0 0.09em var(--glow),
+    0 0.16em #22043b;
+  letter-spacing: -0.055em;
+  margin-right: -0.2em;
+  transform: rotate(-9deg);
+  white-space: nowrap;
+}
+.power-fruit {
+  position: absolute;
+  translate: -50% -50%;
+  filter: drop-shadow(0 0 5px var(--juice));
+  background-repeat: no-repeat;
+  aspect-ratio: 1;
+}

@@ -1,0 +1,24 @@
+{
+  "name": "juice-rush",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:browser": "npm run build && node tests/browser.mjs && node tests/legendary.mjs && node tests/withdraw.mjs && node tests/render.mjs && node tests/powers.mjs && node tests/progression.mjs && node tests/guide.mjs",
+    "balance": "node tests/balance.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.13.0",
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.9"
+  }
+}
