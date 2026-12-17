@@ -14,7 +14,7 @@ import {
   type JuiceMode,
   decline,
   combinations,
-  createGame,
+  createRun,
   RULES,
   hold,
   juiceWheel,
@@ -34,9 +34,12 @@ import { onChallengeOffered } from './render/world'
 import { el, layout, many } from './ui/layout'
 import { breakdown, inspect, modal, openDialog, paytable } from './ui/panels'
 import './ui/mobile.css'
+import './ui/progression.css'
+import { changeGuide } from './ui/coach'
+import { boostDetails, wheelDetails } from './ui/perks'
 
 const KEY = 'juice-rush.v1'
-const randomRun = () => createGame(crypto.getRandomValues(new Uint32Array(1))[0])
+const randomRun = () => createRun(crypto.getRandomValues(new Uint32Array(1))[0])
 let game = randomRun()
 let busy = false,
   ready = false
@@ -105,6 +108,7 @@ async function showGuide(page: string) {
 }
 function panel(name: string) {
   if (name === 'level') levelPanel(game)
+  if (name === 'boosts') openDialog('Task boosts', boostDetails(game), 'details')
   if (['paytable', 'lives', 'payouts', 'legendary'].includes(name)) {
     el('#paytable').classList.remove('hot')
     openDialog('Paytable', paytable(game), 'prizes')
@@ -288,7 +292,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Space') {
-    if (e.target === el('#run-level')) return
+    if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #run-level')) return
     if (e.target === el('#lives') || e.target === el('#reels') || e.target === el('#help') || e.target === el('#task-help')) return
     if (!busy && (choosing || e.target === el('#juice') || e.target === el('#withdraw'))) return
     if ((percent || game.last?.offer?.overflow) && !busy) return
@@ -318,7 +322,7 @@ function previewControl(action: 'lock' | 'line', i: number) {
     clearTimeout(touchPreview)
     stage.preview(i)
   }
-  if (action === 'lock') previewFlavor(game, i)
+  if (action === 'lock') previewFlavor(percent || game.last?.offer?.overflow ? { ...game, boosts: undefined } : game, i)
   if (!choosing) previewOdds(game, action, i)
 }
 holds.forEach((b, i) => {
@@ -389,6 +393,16 @@ document.addEventListener('click', (e) => {
       modal().close()
   }
   if (!node) return
+  if (node.dataset.reward !== undefined) openDialog('Task reward', boostDetails(game, Number(node.dataset.reward)), 'details')
+  if (node.dataset.perk !== undefined && !busy) {
+    const i = Number(node.dataset.perk)
+    openDialog('Wheel ' + (i + 1), wheelDetails(game, i), 'details')
+  }
+  if (['tips', 'dismiss', 'reset-guide'].includes(node.id)) {
+    changeGuide(node.id === 'tips' ? 'toggle' : node.id === 'dismiss' ? 'dismiss' : 'reset')
+    if (node.id === 'reset-guide') modal().close()
+    if (!busy) renderIdle()
+  }
   if (node.dataset.card !== undefined && !busy && ready && chooseCard(game, Number(node.dataset.card))) {
     modal().close()
     choosing = null

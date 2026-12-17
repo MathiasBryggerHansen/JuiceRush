@@ -1,4 +1,5 @@
 import './locks.css'
+import { perkBadge, perkLabel } from './perks'
 import {
   canPreviewJuice,
   canWithdraw,
@@ -63,6 +64,16 @@ export function renderLocks(
     if (!choosing || (committing && i !== focus)) return
     return draining ? withdrawPreview(g, i) : lockPreview(g, i, percent)
   })
+  const playing = percent || overflow ? { ...g, boosts: undefined } : g
+  many('#perks button').forEach((button, i) => {
+    const w = g.wheels[i]
+    const next = draining && plans[i]?.transfers.length ? plans[i]!.wheel : undefined
+    button.disabled = busy
+    button.classList.toggle('proposed', !!next)
+    button.innerHTML = perkBadge(next ?? w, i)
+    button.title = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w) + (next ? ' → ' + perkLabel(next) : '')
+    button.setAttribute('aria-label', button.title)
+  })
   const plan = plans[focus]
   const spin = el('#spin')
   spin.classList.toggle('dry-warning', draining)
@@ -114,7 +125,8 @@ export function renderLocks(
         collectionFruits(f, tier)
           .map((id) => FRUITS[id])
           .join(', ')
-    if (pump?.discount && f !== 1) details += `, ${pump.discount}% Orange discount`
+    const rate = f === 1 ? pump?.baseDiscount : pump?.discount
+    if (rate) details += `, ${rate}% Pump discount`
     if (short) details += `, need ${short} more juice for tier ${tier + 1}`
     if (t)
       details += draining
@@ -162,7 +174,8 @@ export function renderLocks(
             : `${FRUITS[t.fruit]} −${amount(t.amount)} to gain ${t.gained} tier${t.gained === 1 ? '' : 's'}`,
         )
       : []
-    const flavor = !target && !wait ? sum(kiwiFlavor(g, [i]).income) : 0
+    if (draining && plan?.transfers.length) hint.push('After Drain · ' + perkLabel(plan.wheel))
+    const flavor = !target && !wait ? sum(kiwiFlavor(playing, [i]).income) : 0
     b.classList.toggle('has-flavor', !!flavor)
     if (flavor) hint.push('Kiwi Flavor +' + flavor + ' juice when locked')
     b.title = [label, ...hint].join(' · ')
@@ -181,7 +194,7 @@ export function renderLocks(
     tank.querySelector('.spend')!.textContent = delta ? (delta > 0 ? '+' : '−') + amount(Math.abs(delta)) : ''
     renderBalance(tank, g.juice[f],g)
   })
-  if (!busy && !choosing) previewFlavor(g)
+  if (!busy && !choosing) previewFlavor(playing)
   return projected
 }
 

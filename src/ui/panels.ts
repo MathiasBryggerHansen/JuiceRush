@@ -1,4 +1,6 @@
 import { rulesFor, modifier } from '../engine/levels'
+import { boosts } from '../engine/effects'
+import { perkLabel } from './perks'
 import { triggerRates, type Gamble } from '../engine/legendary'
 import {
   FRUITS,
@@ -116,8 +118,8 @@ export function breakdown(g: Game) {
   const r = g.last
   if (!r) return '<p>Spin to see your payouts, fees, bonuses and task rewards here.</p>'
   const b = r.gamble
-  const payment = b ? `Staked ${exact(b.stake)} ${FRUITS[b.fruit]} juice` : `Paid ${tankAmounts(r.cost)}`
-  return `<div class="notice"><b>Spin ${g.stats.spins} · ${r.combo}× combo</b><div>${payment}</div>${r.legacyJuice ? '<small>This spin was played before juice amounts were halved.</small>' : ''}${r.absorbed.some(Boolean) ? `<div>Absorbed ${tankAmounts(r.absorbed)}</div>` : ''}${r.withdrawn ? `<div>Drained ${tankAmounts(r.withdrawn)}</div>` : ''}<div>Won ${tankAmounts(r.rewards)}</div>${r.flavor ? `<div>Includes Kiwi Flavor before payment · ${tankAmounts(r.flavor)}</div>` : ''}${r.refill ? `<div>Juice Press ${tankAmounts(r.refill)}</div>` : ''}</div>
+  const payment = r.free ? 'On the house · Free spin' : b ? `Staked ${exact(b.stake)} ${FRUITS[b.fruit]} juice` : `Paid ${tankAmounts(r.cost)}`
+  return `<div class="notice"><b>Spin ${g.stats.spins} · ${r.combo}× combo</b><div>${payment}</div>${r.boosts ? '<div>Boosts · ' + r.boosts.map(f => boosts[f]).join(' + ') + '</div>' : ''}${r.legacyJuice ? '<small>This spin was played before juice amounts were halved.</small>' : ''}${r.absorbed.some(Boolean) ? `<div>Absorbed ${tankAmounts(r.absorbed)}</div>` : ''}${r.withdrawn ? `<div>Drained ${tankAmounts(r.withdrawn)}</div>` : ''}<div>Won ${tankAmounts(r.rewards)}</div>${r.flavor ? `<div>Includes Kiwi Flavor before payment · ${tankAmounts(r.flavor)}</div>` : ''}${r.refill ? `<div>Juice Press ${tankAmounts(r.refill)}</div>` : ''}</div>
   ${
     b
       ? `<div class="notice"><b>${gambleSummary(b)}</b>
@@ -134,6 +136,7 @@ export function breakdown(g: Game) {
         ) => `<article><b style="color:${colors[h.fruit]}">${hitName(h)}</b> ${h.tier ? `· ${h.tier} upgrade tier${h.tier === 1 ? '' : 's'}` : ''}
     ${h.wilds?.length ? `<p>Wild Cherry → ${FRUITS[h.fruit]} on wheel${h.wilds.length > 1 ? 's' : ''} ${h.wilds.map((i) => i + 1).join(', ')}</p>` : ''}
     ${h.zest ? `<p>Zest ×${h.zest} on this zigzag</p>` : ''}
+    ${h.multiplier ? `<p>Wheel and task effects ×${h.multiplier} included</p>` : ''}
     ${h.royal ? `<p>Royal Fortune ×${h.royal} included</p>` : ''}
     ${h.echo ? `<p>${amount(h.gross - h.echo)} base + ${amount(h.echo)} from grape retriggers</p>` : ''}
     <p>${h.blocked ? 'HELD — MUST IMPROVE' : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${drop(h.fruit)} ${amount(h.paid)}`}</p>
@@ -143,7 +146,7 @@ export function breakdown(g: Game) {
       .join('') || '<p>No matching streaks.</p>'
   }
   ${r.offer?.overflow ? `<p>Overflow · ${exact(r.offer.overflow)} ${FRUITS[r.offer.fruit]} reserved for the next challenge.</p>` : ''}
-  ${r.completed.map((t) => `<p>Completed · ${taskName(t)} +${drop(t.fruit)}${t.reward}${t.bonus ? ' · Bonus ' + tankAmounts(t.bonus) : ''}</p>`).join('')}
+  ${r.completed.map((t) => `<p>Completed · ${taskName(t)}${t.special ? ' · Earned ' + boosts[t.fruit] : ''} +${drop(t.fruit)}${t.reward}${t.bonus ? ' · Bonus ' + tankAmounts(t.bonus) : ''}</p>`).join('')}
   ${r.expired.map((t) => `<p>Expired · ${taskName(t)}</p>`).join('')}
   <button class="primary" data-open="paytable">Paytable</button>`
 }
@@ -155,7 +158,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     k = slot(w, row),
     f = w.strip[k]
   const tier = w.tiers[k],
-    discount = f === 1 ? 0 : plan.discount,
+    discount = f === 1 ? plan.baseDiscount : plan.discount,
     next = upgradeCost(tier, discount, r)
   const destination = plan.transfers.find((t) => t.fruit === f)
   const dry = w.dry?.[k]
@@ -181,9 +184,10 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     <p>${drop(f)} ${dry ? 'Inactive · costs 0' : r.cost[f] + ' juice per line'}</p></div></div>
     <div class="growth" style="--juice:${colors[f]}">
       <div><b>${dry ? 'Shrivelled · Tier 0' : tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>Next · ${amount(next)} ${drop(f)}</span></div>
-      ${discount ? `<small class="saving">Orange · ${discount}% off Pump</small>` : ''}
+      ${discount ? `<small class="saving">${plan.baseDiscount ? 'Total' : 'Orange'} · ${discount}% off Pump</small>` : ''}
       ${dry ? '' : `<small>Drain <b>+${exact(withdrawalValue(f, tier, w.prices?.[k], r))} ${FRUITS[f]}</b> from this fruit.</small>`}
       <small>${hint()}</small>
+      ${w.passive ? `<small>Wheel · ${perkLabel(w)}</small>` : ''}
     </div>
     ${dry ? '' : `<p><b>${UPGRADES[f]}</b> · ${powers[f]}</p><p>${tier ? '' : 'At Tier 1 · '}${effect(f, tier || 1, r)}</p>`}
     <button class="guide-link" data-guide="${f}" data-tier="${tier || 1}">See ${FRUITS[f]} examples →</button>

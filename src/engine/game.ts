@@ -1,3 +1,4 @@
+import { boost, specialTask, strength, thresholds, type Passive } from './effects'
 import { FRUITS, RULES, levelLength, modifier, pending, rulesFor } from './levels'
 export { FRUITS, RULES } from './levels'
 import { challenge, makeOffer, collectionChance, type Offer, type Gamble } from './legendary'
@@ -15,6 +16,7 @@ export const UPGRADES = [
 ]
 export const WILD_ORDER = [0, 1, 2, 4, 5]
 export interface Wheel {
+  passive?: Passive
   strip: number[]
   stop: number
   // Tiers follow physical strip positions, including hidden fruit.
@@ -26,6 +28,7 @@ export interface Wheel {
   cooldown: boolean
 }
 export interface Task {
+  special?: true
   kind: 'collect' | 'include' | 'match'
   fruit: number
   goal: number
@@ -50,12 +53,15 @@ export interface Hit {
   wilds?: number[]
   royal?: number
   zest?: number
+  multiplier?: number
 }
 export interface Result {
+  free?: true
+  boosts?: number[]
   // The previous spin's receipt stays in the units used when it was played.
   legacyJuice?: true
   hits: Hit[]
-  landed?: { fruit: number; tier: number }[][]
+  landed?: { fruit: number; tier: number; wild?: number }[][]
   combo: number
   cost: number[]
   flavor?: number[]
@@ -70,6 +76,8 @@ export interface Result {
   gamble?: Gamble
 }
 export interface Game {
+  freeSpins?: number
+  boosts?: number[]
   version: 4
   levelSpins: number
   cards: string[][]
@@ -153,6 +161,14 @@ export function createGame(seed: number): Game {
   return g
 }
 
+// Keep the regular board constructor available for balance studies and fixtures.
+export function createRun(seed: number) {
+  const g = createGame(seed)
+  g.freeSpins = 3
+  g.tasks[0].special = true
+  return g
+}
+
 export function slot(w: Wheel, row: number) {
   return (((w.stop + row) % w.strip.length) + w.strip.length) % w.strip.length
 }
@@ -184,7 +200,14 @@ export function collectionSources(g: Game) {
 export function collectionCounts(g: Game) {
   return collectionSources(g).map((cells) => cells.length)
 }
+// Only Collect takes fractional credits. Stakes and Use always count real crossings.
+export function collectCredit(g: Game, sources: Cell[]) {
+  const tenths = sum(sources.map(({ wheel }) => 10 + strength(g.wheels[wheel], 2) / 10))
+  return tenths * (boost(g, 2) ? 2 : 1) / 10
+}
+
 export function cost(g: Game, lines = g.lines) {
+  if (g.freeSpins) return empty()
   return counts(g, lines).map((count, f) => count * rulesFor(g).cost[f])
 }
 export function affordable(g: Game, lines = g.lines) {
@@ -244,6 +267,7 @@ export function hold(g: Game, index: number) {
 }
 
 export interface Transfer {
+  discount?: number
   wheel: number
   row: number
   fruit: number
@@ -316,6 +340,13 @@ export function withdrawPreview(g: Game, index: number) {
       transfers.push({ wheel: index, row, fruit, amount, gained: -tier, saved: 0 })
     }
   }
+  if (transfers.length) {
+    const tiers = -sum(transfers.map(t => t.gained))
+    wheel.passive = {
+      tier: Math.max(wheel.passive?.tier ?? 0, thresholds.filter(n => n <= tiers).length),
+      fruits: transfers.map(t => t.fruit),
+    }
+  }
   return { wheel, juice, transfers, ready }
 }
 
@@ -344,7 +375,8 @@ export function lockPreview(g: Game, index: number, percent = 0) {
   const orangeSavings = [0, 0, 0]
   // Freeze the discount before pouring so row order never changes a price.
   const r = rulesFor(g)
-  const discount = wheelDiscount(w, r)
+  const baseDiscount = Math.min(r.discountLimit, strength(w, 1) + (!g.last?.offer && boost(g, 1) ? 50 : 0))
+  const discount = Math.min(r.discountLimit, baseDiscount + wheelDiscount(w, r))
   // Only spinning needs three playable lines. Reserve the selected crossings
   // per colour so a shortage in one tank can't block a different fruit.
   const ready = canPreviewJuice(g) && (!percent || !!stakeSize(g, percent))
@@ -359,9 +391,9 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       if (seen.has(fruit)) continue
       seen.add(fruit)
       const extra =
-        dry(row) && !percent ? r.cost[fruit] * g.lines.filter((l) => LINES[l][index] === row).length : 0
+        dry(row) && !percent && !g.freeSpins ? r.cost[fruit] * g.lines.filter((l) => LINES[l][index] === row).length : 0
       const budget = juice[fruit] - ticket[fruit] - extra
-      const rate = fruit === 1 ? 0 : discount
+      const rate = fruit === 1 ? baseDiscount : discount
       let amount = 0,
         saved = 0
       while (upgradeCost(wheel.tiers[k], rate, r) <= budget) {
@@ -377,15 +409,15 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       if (wheel.dry) wheel.dry[k] = false
       saved -= amount
       // Only the destination tier is purchased. Skipped tiers are a separate saving.
-      if (rate) orangeSavings[row] = tierCost(wheel.tiers[k] - 1, r) - amount
+      if (rate > baseDiscount) orangeSavings[row] = upgradeCost(wheel.tiers[k] - 1, baseDiscount, r) - amount
       if (rate || r.firstTier !== RULES.firstTier) wheel.prices ??= wheel.strip.map(() => 0)
       if (wheel.prices) wheel.prices[k] = rate || r.firstTier !== RULES.firstTier ? amount : 0
       ticket[fruit] += extra
       juice[fruit] -= amount
-      transfers.push({ wheel: index, row, fruit, amount, gained: wheel.tiers[k] - w.tiers[k], saved })
+      transfers.push({ wheel: index, row, fruit, amount, gained: wheel.tiers[k] - w.tiers[k], saved, ...(baseDiscount ? { discount: rate } : {}) })
     }
   }
-  return { wheel, juice, transfers, ticket, ready, shortfalls, discount, orangeSavings }
+  return { wheel, juice, transfers, ticket, ready, shortfalls, discount, baseDiscount, orangeSavings }
 }
 
 export function juiceWheel(g: Game, index: number, percent = 0): Transfer[] {
@@ -434,6 +466,15 @@ export function kiwiFlavor(g: Game, locks = g.locks) {
       return cells.length ? [{ wheel, row, cells, amount }] : []
     }),
   )
+  // A Kiwi wheel pays each live position once, independently of paylines.
+  for (const wheel of locks) {
+    const w = g.wheels[wheel]
+    const amount = strength(w, 4) + Number(boost(g, 4))
+    if (!amount) continue
+    const cells = visibleRows.map(row => ({ wheel, row, fruit: activeSymbol(w, row) })).filter(c => c.fruit >= 0)
+    for (const cell of cells) income[cell.fruit] += amount
+    if (cells.length) sources.push({ wheel, row: 1, amount, cells })
+  }
   return { sources, income }
 }
 
@@ -471,7 +512,7 @@ export function matchPowers(g: Game, h: Hit) {
 }
 
 function winValue(h: Hit, r: typeof RULES) {
-  return r.base[h.fruit] * r.streak[h.length] * (h.zest ?? 1) * (h.royal ?? 1)
+  return r.base[h.fruit] * r.streak[h.length] * (h.zest ?? 1) * (h.royal ?? 1) * (h.multiplier ?? 1)
 }
 
 export function canMimic(tier: number, fruit: number) {
@@ -481,8 +522,13 @@ export function canMimic(tier: number, fruit: number) {
 
 // A line can be selected after the reels stop. Remember every visible cell,
 // including its tier before any upgrades for the next spin.
-export function landedBoard(wheels: Wheel[]) {
-  return wheels.map((w) => visibleRows.map((row) => ({ fruit: activeSymbol(w, row), tier: tierAt(w, row) })))
+export function landedBoard(wheels: Wheel[], allWild = false) {
+  return wheels.map(w => visibleRows.map(row => {
+    const fruit = activeSymbol(w, row)
+    const tier = tierAt(w, row)
+    const wild = allWild ? 5 : Math.min(5, tier + strength(w, 3))
+    return fruit === 3 && wild > tier ? { fruit, tier, wild } : { fruit, tier }
+  }))
 }
 
 // Pick the highest-paying non-overlapping set on each line. Only the ends
@@ -491,27 +537,32 @@ function lineHits(g: Game, line: number) {
   const rows = LINES[line]
   const path = g.wheels.map((w, i) => activeSymbol(w, rows[i]))
   const tiers = g.wheels.map((w, i) => tierAt(w, rows[i]))
+  const wild = g.wheels.map((w, i) => boost(g, 3) ? 5 : tiers[i] + strength(w, 3))
+  const rates = g.wheels.map(w => strength(w, 5) + (line >= 3 ? strength(w, 0) : 0))
+  const factor = (boost(g, 5) ? 2 : 1) * (line >= 3 && boost(g, 0) ? 3 : 1)
   const best = Array.from({ length: path.length + 1 }, () => ({ value: 0, hits: [] as Hit[] }))
   for (let start = path.length - 3; start >= 0; start--) {
     best[start] = best[start + 1]
     const first = path[start]
     if (first < 0) continue
-    const choices = first === 3 ? [3, ...WILD_ORDER.slice(0, tiers[start])] : [first]
+    const choices = first === 3 ? [3, ...WILD_ORDER.slice(0, wild[start])] : [first]
     for (const fruit of choices) {
       if (fruit !== 3 && path[start - 1] === fruit && first === fruit) continue
       const wilds: number[] = []
+      let bonus = 0
       let tier = 0,
         held = true,
         previousTier = 0,
         existed = true
       for (let i = start; i < path.length; i++) {
         if (path[i] === fruit) tier = cap(tier + tiers[i])
-        else if (path[i] === 3 && canMimic(tiers[i], fruit)) wilds.push(i)
+        else if (path[i] === 3 && canMimic(wild[i], fruit)) wilds.push(i)
         else break
+        bonus += rates[i]
         held &&= g.locks.includes(i)
         const previous = g.last?.landed?.[i][rows[i]]
         if (previous?.fruit === fruit) previousTier = cap(previousTier + previous.tier)
-        else if (previous?.fruit !== 3 || !canMimic(previous.tier, fruit)) existed = false
+        else if (previous?.fruit !== 3 || !canMimic(previous.wild ?? previous.tier, fruit)) existed = false
         const length = i - start + 1
         if (
           length < 3 ||
@@ -535,6 +586,7 @@ function lineHits(g: Game, line: number) {
           bonus: empty(),
         }
         if (wilds.length) h.wilds = [...wilds]
+        if (bonus || factor !== 1) h.multiplier = (100 + bonus) * factor / 100
         const { zest, royal } = matchPowers(g, h)
         if (zest > 1) h.zest = zest
         if (royal > 1) h.royal = royal
@@ -589,7 +641,7 @@ function payCompletion(res: Result, fruit: number, payout: number, bonus: number
 function advance(g: Game, res: Result, visible: number[], collected: number[]) {
   g.tasks.forEach((t, index) => {
     const f = t.fruit
-    if (t.kind === 'collect') t.progress += collected[f]
+    if (t.kind === 'collect') t.progress = Math.round((t.progress + collected[f]) * 10) / 10
     if (t.kind === 'include') t.progress = visible[f]
     if (t.kind === 'match')
       t.progress = Math.max(
@@ -616,6 +668,7 @@ function advance(g: Game, res: Result, visible: number[], collected: number[]) {
     }
     fresh.reward = Math.round(fresh.reward * modifier(g, 'reward'))
     fresh.left += modifier(g, 'time')
+    if (specialTask(g, index)) fresh.special = true
     g.tasks[index] = fresh
   })
 }
@@ -648,7 +701,7 @@ export function overflowRisks(g: Game) {
       ticket: ticket[fruit],
       stake: balance - ticket[fruit] - RULES.start[fruit],
     }))
-    .filter((t) => t.rate && t.stake > 0)
+    .filter((t) => !g.freeSpins && t.rate && t.stake > 0)
     .sort((a, b) => b.balance - a.balance)
   const risks = tanks.map((t) => {
     const chance = (safe * t.rate) / 100
@@ -704,7 +757,10 @@ export function spin(g: Game, percent?: number): Result | null {
   if (betting ? !bet || bet.chance <= 0 || bet.chance >= 1 : !affordable(g)) return null
   const risks = betting ? [] : overflowRisks(g).risks
   const visible = counts(g)
-  const ticketCollection = collectionCounts(g)
+  const free = g.freeSpins ?? 0
+  const ticketCollection = collectionSources(g).map(cells => collectCredit(g, cells))
+  // Challenge spins keep the earned effects for the next regular turn.
+  const playing = bet && g.boosts ? { ...g, boosts: undefined } : g
   const ticket = spinTicket(g, percent)
   const absorbed = empty()
   for (const t of g.pours) absorbed[t.fruit] = cap(absorbed[t.fruit] + t.amount)
@@ -718,7 +774,7 @@ export function spin(g: Game, percent?: number): Result | null {
     expired: [],
     total: 0,
   }
-  const bank = spinBalances(g)
+  const bank = spinBalances(playing)
   const flavor = bank.map((n, f) => n - g.juice[f])
   if (flavor.some(Boolean)) res.flavor = flavor
   g.juice = bank.map((x, f) => x - ticket[f])
@@ -732,8 +788,8 @@ export function spin(g: Game, percent?: number): Result | null {
     w.cooldown = g.locks.includes(i)
     if (!w.cooldown) w.stop = draw(g, w.strip.length)
   })
-  Object.assign(res, scoreBoard(g, res.cost))
-  res.landed = landedBoard(g.wheels)
+  Object.assign(res, scoreBoard(playing, res.cost))
+  res.landed = landedBoard(g.wheels, boost(playing, 3))
   const live = res.hits.filter((h) => !h.blocked)
   if (live.length) g.recent = live
   if (bet && offer) {
@@ -749,7 +805,17 @@ export function spin(g: Game, percent?: number): Result | null {
       res.gamble.bonus = bonus
       payCompletion(res, fruit, payout, bonus)
     }
-  } else advance(g, res, visible, ticketCollection)
+  } else if (free) {
+    res.free = true
+    if (g.freeSpins === 1) delete g.freeSpins
+    else g.freeSpins = free - 1
+  } else {
+    if (g.boosts) res.boosts = g.boosts
+    advance(g, res, visible, ticketCollection)
+    const earned = res.completed.filter(t => t.special).map(t => t.fruit)
+    if (earned.length) g.boosts = earned
+    else delete g.boosts
+  }
   g.juice = g.juice.map((x, f) => cap(x + res.rewards[f]))
   // Flavor is already banked. Include it once in the receipt and protect it
   // from Overflow just like other earnings on this spin.
@@ -759,7 +825,7 @@ export function spin(g: Game, percent?: number): Result | null {
   g.stats.best = Math.max(g.stats.best, res.total)
   g.stats.spins++
   g.locks = []
-  if (!bet) {
+  if (!bet && !free) {
     // Resolve only one challenge. New winnings never enter the advertised stake.
     for (const { fruit, rate, stake } of risks) {
       if (draw(g, 100) >= rate) continue
@@ -778,7 +844,7 @@ export function spin(g: Game, percent?: number): Result | null {
   g.last = res
   // An empty tank after a lock would otherwise require a second click on
   // most turns. Never press away an offer or bypass a playable line choice.
-  if (!res.offer && res.absorbed.some(Boolean) && stranded(g)) {
+  if (!free && !res.offer && res.absorbed.some(Boolean) && stranded(g)) {
     const bank = g.juice
     // Give the player the chance to lock a Kiwi before spending a life.
     if (stranded({ ...g, locks: availableLocks(g) }) && press(g))
@@ -786,7 +852,7 @@ export function spin(g: Game, percent?: number): Result | null {
   }
   // With the final copy drained there is no way to earn this colour through
   // play. Fund one revival and up to three crossings, without reviving it.
-  if (res.withdrawn) {
+  if (!free && res.withdrawn) {
     for (const [f, returned] of res.withdrawn.entries()) {
       if (!returned) continue
       const shortfall = rulesFor(g).firstTier + 3 * rulesFor(g).cost[f] - g.juice[f]

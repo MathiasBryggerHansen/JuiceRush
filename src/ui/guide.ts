@@ -62,13 +62,14 @@ function spinExample(g: Game, step: number) {
 
 function overview(g: Game) {
   const s = g.stats
-  return `<p class="rule-lead">Each spin costs juice. Refill your six tanks by completing tasks and matching fruit.</p>
+  return `<p class="rule-lead">Start with three free spins. Then spend juice on tickets and refill your tanks with matches and tasks.</p>
     <div class="rule-tour">
       <div class="rule-steps" role="group" aria-label="Example spin">${steps.map(([title, text], i) =>
         `<button data-step="${i}" aria-pressed="${i === 0}"><b>${i + 1}</b><span><strong>${title}</strong><span>${text}</span></span></button>`
       ).join('')}</div>
       <div class="rule-scene" aria-live="polite">${spinExample(g, 0)}</div>
     </div>
+    <div class="rule-links"><button id="reset-guide">Restart in-game guide</button></div>
     <h3>Explore the rules</h3>
     <div class="rule-index">${Object.entries(topics).map(([id, [title, subtitle, art]]) =>
       `<a href="#rules/${id}"><span class="rule-art">${art}</span><span><strong>${title}</strong><small>${subtitle}</small></span></a>`
@@ -87,7 +88,8 @@ function kiwiExample(g: Game, n: number) {
 }
 function taskRules(g: Game) {
   const r = rulesFor(g)
-  return `<p class="rule-lead"><b>Collect</b> and <b>Use</b> count the fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks where they stop.</p>
+  return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump still spends juice. Tasks and challenges start on spin four.</p>' : ''}
+    <p class="rule-lead"><b>Collect</b> and <b>Use</b> count the fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks where they stop.</p>
     <div class="rule-split">
       <div class="rule-example">
         <h4>${pic(4)} Collect 8 Kiwis</h4>
@@ -102,6 +104,7 @@ function taskRules(g: Game) {
         <h4>Match · after the spin</h4><p>Land a winning streak on one chosen line. <b>Best</b> shows your longest streak for this task. Separate pairs can’t add up to four.</p>
       </div>
     </div>
+    <p>Gold lightning marks a special task. Its boost applies to your next regular turn, including preparation. Earn several together to combine them. Challenges pause boosts. Decline an offer to use a Pump boost. ${open('boosts','See all six boosts')}</p>
     ${question('What do Next, the stripes and the clock mean?', `<p><b>Next</b> and the stripes preview progress for the lines you’ve selected. A <b>×2</b> or <b>×3</b> marker shows where two or three lines share a fruit. Changing lines is free.</p><p>The clock shows how many regular spins you have left. You can finish on the last one. ${link('challenges')} pause all three timers.</p><p>Collect and Use pay before the wheels move. Match pays after they stop. Completed and expired tasks are replaced immediately. Expired tasks pay nothing. New tasks start counting on the next regular spin.</p>`)}
     ${question('Do baskets, wilds and dry fruit count?', `<p>Each line through a Grape basket adds one of every fruit inside to Collect. Use counts only the Grape. A Wild Cherry can fill a Match, but counts as Cherry for Collect and Use. Dry fruit never counts.</p><button data-guide="2">Try a Fruit Basket →</button>`)}
     ${question('Which tanks get bonus juice?', `<p>Completing a task pays the main prize plus the drops shown. Lemon, Orange and Grape tasks help one other tank, Cherry and Kiwi help two, and Blueberry helps three.</p><p>The lowest other balances after payment get the bonus, before winnings. Ties follow tank order. Several tasks can help the same tank.</p><p>Rarer fruit gets less bonus juice. For example, a Grape task can give +${r.taskBonus[3]} Cherry or +${r.taskBonus[5]} Blueberry, depending on which tank is lowest.</p><h4>Bonus by receiving tank · Level ${levelOf(g)}</h4>${fruitValues(r.taskBonus, '+')}`)}
@@ -140,6 +143,10 @@ function topicBody(g: Game, page: Topic) {
         <div>${pic(1, 0, true)}<h4>Drain</h4><p>Take juice from every live fruit on one wheel, including duplicates. Each becomes dry until you Pump it.</p></div>
       </div>
       <p>Use Pump and Drain once each per turn, in either order. Preview the amounts, then confirm under one wheel. Cancel with × or Escape. Your locks stay in place.</p>
+      <h4>Wheel tiers and effects</h4>
+      <p>Drain installs one effect per live fruit. Duplicates stack. Tap a badge to compare your current effects with the next Drain. Only the effects change on a weaker Drain.</p>
+      <p>Reach tiers 1–5 by sacrificing at least <b>0, 2, 4, 7 or 10</b> combined fruit tiers in one Drain. Your highest wheel tier stays. Multiply each bonus below by the wheel tier.</p>
+      <p>Lemon adds 10% to zigzag wins through this wheel. Orange takes 5% off Pump here (75% cap across all discounts). Grape adds 10% to Collect credit here. Cherry adds one Wild tier here, up to 5. Kiwi pays 1 juice per live fruit here when locked. Blueberry adds 5% to wins through this wheel.</p>
       ${question('How does Pump choose what to buy?', `<p>Each tank sets aside its own spin cost or stake. Pump can still work with fewer than three lines selected. For duplicates, it tries the top dry copy first, otherwise the top live one. Reviving a copy also reserves its new crossings.</p>
         <p>The arrows show the destination tier. A shortfall tells you how much more juice you need. The strongest existing Orange discounts other fruit on that wheel.</p>`)}
       ${question('Why skip a tier?', `<p>You pay only for the destination tier. Before discounts, going from Tier 1 straight to Tier 4 costs ${amount(tierCost(3, r))} juice. You save ${amount(tierCost(1, r) + tierCost(2, r))} by skipping the two separate purchases.</p>`)}

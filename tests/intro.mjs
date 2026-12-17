@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview, runnerImport } from 'vite'
+import { mkdir } from 'node:fs/promises'
+
+const {
+  module: { createGame },
+} = await runnerImport('./src/engine/game.ts')
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 } })
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.setDefaultTimeout(12000)
+const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')))
+const shot = (name) => page.screenshot({ path: '.artifacts/intro-' + name + '.png' })
+const ready = () => page.waitForSelector('#spin:enabled')
+const reload = async () => {
+  await page.reload()
+  await ready()
+}
+const finish = async () => {
+  if (await page.locator('#skip').isVisible()) await page.click('#skip')
+  await ready()
+}
+try {
+  await mkdir('.artifacts', { recursive: true })
+  await page.goto(server.resolvedUrls.local[0])
+  await ready()
+  const g = await read()
+  assert.equal(g.freeSpins, 3)
+  await shot('opening')
+  await page.click('#tips')
+  await reload()
+  assert.equal(await page.locator('#coach').isVisible(), false)
+  await page.click('#tips')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await shot('phone')
+  for (let i = 0; i < 3; i++) {
+    await page.click('#spin')
+    await finish()
+    const after = await read()
+    assert.equal(after.freeSpins ?? 0, 2 - i)
+    assert.deepEqual(after.tasks, g.tasks)
+    assert.equal(after.last.free, true)
+    assert(!after.last.offer)
+    assert(after.last.cost.every((n) => n === 0))
+    if (i === 0) await reload()
+  }
+  assert.equal(await page.locator('.task').count(), 3)
+  await shot('paid')
+  await page.click('.task-boost')
+  await page.waitForSelector('#modal[open]')
+  await page.click('#close')
+  await page.click('#withdraw')
+  await page.waitForSelector('#perks .proposed')
+  await shot('drain')
+  await page.click('#perks button:first-child')
+  assert.match(await page.innerText('#modal'), /After Drain/)
+  await page.click('#close')
+  await page.click('.hold[data-i="0"]')
+  await finish()
+  assert.equal((await read()).wheels[0].passive.tier, 1)
+  await reload()
+  assert.equal(await page.locator('#perks b').count(), 1)
+  await shot('wheel')
+  const fixture = createGame(124)
+  fixture.tasks[0].special = true
+  fixture.tasks[0].progress = 9
+  fixture.wheels.forEach((w, i) => {
+    w.passive = { tier: 3, fruits: [2, 1, i % 6] }
+  })
+  await page.evaluate((game) => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), fixture)
+  await reload()
+  await page.click('#spin')
+  await finish()
+  assert.deepEqual((await read()).boosts, [3])
+  await reload()
+  await page.waitForSelector('#task-help.boosted')
+  await shot('boost')
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [1366, 768],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(200)
+    await shot('boost-' + width)
+    assert(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight + 1,
+      ),
+    )
+  }
+  await page.click('#help')
+  await page.click('#reset-guide')
+  assert.equal(await page.locator('#tips').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(errors, [])
+  console.log('Free spins, saved guide, wheel preview, Drain, special tasks and mobile layout passed.')
+} finally {
+  if (errors.length) console.error(errors)
+  await browser.close()
+  await server.close()
+}

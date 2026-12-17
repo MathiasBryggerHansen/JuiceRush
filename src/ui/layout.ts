@@ -82,7 +82,7 @@ export function layout() {
         <button id="restart" title="Restart run" aria-label="Restart run">${icon('restart')}</button>
       </nav>
     </header>
-    <div class="risk-slot"><button id="risk" hidden data-open="risk"></button></div>
+    <div class="risk-slot"><aside id="coach" hidden aria-live="polite"></aside><button id="risk" hidden data-open="risk"></button></div>
     <div id="console">
       <section class="panel" id="tanks"><h2>${icon('drop')} Juice tanks</h2>
       <div class="stack">${FRUITS.map(
@@ -105,6 +105,7 @@ export function layout() {
       <section id="machine" aria-label="Slot machine">
         <div id="game-over" role="status"><img src="${gameOverArt}" alt="GAME OVER!" draggable="false"></div>
         <div id="board">${columns.map((i) => `<div class="reel">${[0, 1, 2].map((r) => `<button data-i="${i}" data-r="${r}" class="cell"></button>`).join('')}</div>`).join('')}</div>
+        <div id="perks">${columns.map(i => `<button data-perk="${i}" aria-haspopup="dialog"></button>`).join('')}</div>
         <div id="holds">${columns.map((i) => `<button class="hold" data-i="${i}"></button>`).join('')}</div>
       </section>
       <section class="panel" id="tasks">
@@ -131,7 +132,7 @@ export function layout() {
       </section>
       <button class="action" id="spin"></button>
     </div>
-    <footer><button id="help">${icon('info')} How to play</button><em></em><button id="reels" aria-haspopup="dialog">${icon('map')} Reel map</button><em></em><span>${icon('mouse')} Inspect fruit</span><em></em><span><kbd>Space</kbd> Spin</span>
+    <footer><button id="tips"></button><button id="help">${icon('info')} How to play</button><button id="reels" aria-haspopup="dialog">${icon('map')} Reel map</button><em></em><span>${icon('mouse')} Inspect fruit</span><em></em><span><kbd>Space</kbd> Spin</span>
     </footer>
   </main>
   <div id="stage" aria-hidden="true"></div>

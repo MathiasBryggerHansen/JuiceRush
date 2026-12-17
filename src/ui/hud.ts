@@ -5,7 +5,8 @@ import { renderLocks } from './locks'
 import { previewCollection, renderLegendary, showCrossings } from './legendary'
 import {
   affordable,
-  collectionCounts,
+  collectionSources,
+  collectCredit,
   completionBonus,
   cost,
   counts,
@@ -23,6 +24,9 @@ import {
 } from '../engine/game'
 import { colors } from '../render/fruit'
 import { amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
+import { house, renderCoach } from './coach'
+import { boosts } from '../engine/effects'
+import { boostTitle } from './perks'
 import { taskName } from './panels'
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -51,7 +55,10 @@ export function showResult(r: Result) {
     if (h.blocked) summary.push(`${NAMES[h.line]} held, must improve`)
     if (h.fee) summary.push(`All-held fee ${h.fee} ${FRUITS[h.fruit]}`)
   }
-  for (const t of r.completed) summary.push(`${FRUITS[t.fruit]} task complete, +${t.reward}`)
+  for (const t of r.completed) {
+    summary.push(`${FRUITS[t.fruit]} task complete, +${t.reward}`)
+    if (t.special) summary.push('Next turn · ' + boosts[t.fruit])
+  }
   for (const t of r.expired) summary.push(`${FRUITS[t.fruit]} task expired`)
   if (r.refill) summary.push(`Juice Press refilled ${sum(r.refill)} juice`)
   if (r.gamble) {
@@ -72,7 +79,7 @@ export function renderSound(playing: boolean) {
 export function taskCard(t: Task, bonus: number[], ticket?: { count: number; extra: number; busy: boolean }) {
   const { count = 0, extra = 0, busy = false } = ticket ?? {}
   const banked = t.kind === 'include' ? 0 : t.progress
-  const planned = t.kind === 'match' ? 0 : count + banked
+  const planned = t.kind === 'match' ? 0 : Math.round((count + banked) * 10) / 10
   const label = { collect: 'Total', include: 'Last', match: 'Best' }[t.kind]
   const next = t.kind === 'include' ? `${count}/${t.goal}` : `+${count}`
   const preview =
@@ -82,10 +89,10 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
       ? 'Longest winning streak'
       : t.kind === 'include'
         ? 'Count each selected line through this fruit before the reels move. Reach the goal in one spin.'
-        : `Each selected line through this fruit counts once when you press Spin. Progress carries over.${extra ? ' Includes +' + extra + ' from Fruit Basket.' : ''}`
+        : `Each selected line through this fruit counts once when you press Spin. Progress carries over.${extra ? ' Includes +' + extra + ' from baskets or boosts.' : ''}`
   return `
     <div class="task" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
-    <h4>${taskName(t)}</h4>
+    <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Next turn · ${boosts[t.fruit]}" aria-label="Next turn · ${boosts[t.fruit]}">${icon('bolt')}</button>` : ''}${taskName(t)}</h4>
     <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
     <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
     <div class="task-rewards">
@@ -151,14 +158,14 @@ export function render(
   renderLegendary(g, ready, busy, percent)
   const projected = renderLocks(g, busy, percent, choosing, wheel)
   const visible = counts(projected)
-  const collected = collectionCounts(projected)
+  const collected = collectionSources(projected).map(cells => collectCredit(projected, cells))
   const ticket = cost(projected)
-  const bank = spinBalances(projected)
+  const bank = spinBalances(percent || g.last?.offer?.overflow ? { ...projected, boosts: undefined } : projected)
   const remaining = bank.map((n, f) => n - ticket[f])
   if (el('#legendary').hidden) {
     const targets = g.tasks.filter((t) => t.kind === 'collect').map((t) => t.fruit)
     const used = g.tasks.filter((t) => t.kind === 'include').map((t) => t.fruit)
-    showCrossings(projected, targets, undefined, busy, used)
+    showCrossings(projected, g.freeSpins ? [] : targets, undefined, busy, g.freeSpins ? [] : used)
   } else if (g.last?.offer) {
     if (projected !== g) previewCollection(projected, g.last.offer)
     // A stake only affects the primary tank, which never gets a bonus.
@@ -166,7 +173,13 @@ export function render(
     el('#legend-bonus').innerHTML =
       `Win bonus ${bonusDrops(bonus)}${bonus.filter(Boolean).length > 1 ? ' each' : ''}`
   }
-  el('#tasks .stack').innerHTML = g.tasks
+  const heading = el('#task-help')
+  heading.innerHTML = g.boosts?.length ? boostTitle(g.boosts)
+    : icon('tasks') + (g.freeSpins ? ' Free spins ' : ' Active tasks ') + icon('info')
+  heading.dataset.open = g.boosts?.length ? 'boosts' : 'tasks'
+  heading.title = g.boosts?.length ? 'This turn · ' + g.boosts.map(f => boosts[f]).join(' + ') : 'How Collect, Use and Match work'
+  heading.classList.toggle('boosted', !!g.boosts?.length)
+  el('#tasks .stack').innerHTML = g.freeSpins ? house(g.freeSpins) : g.tasks
     .map((t) => {
       const count = (t.kind === 'collect' ? collected : visible)[t.fruit]
       const extra = count - visible[t.fruit]
@@ -179,13 +192,15 @@ export function render(
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
   el('#cost h3').textContent =
-    projected === g ? 'Spin cost' : choosing === 'withdraw' ? 'Cost after drain' : 'Cost after pump'
+    g.freeSpins ? 'On the house' : projected === g ? 'Spin cost' : choosing === 'withdraw' ? 'Cost after drain' : 'Cost after pump'
   el('#cost>div').innerHTML = ticket
     .map(
       (n, f) => `<span style="--juice:${colors[f]}" class="${n > bank[f] ? 'short' : ''}"
     title="${FRUITS[f]} · ${rulesFor(g).cost[f]} per crossing · ${n} required, ${bank[f]} available${bank[f] > projected.juice[f] ? ' including Kiwi Flavor' : ''}" aria-label="${FRUITS[f]} ${n}">${drop(f)}${n}</span>`,
     )
     .join('')
+  if (g.freeSpins && !busy && !choosing && !pick) spinButton.innerHTML = '<span>Free spin</span>'
+  spinButton.classList.toggle('free-spin', !!g.freeSpins && !choosing)
   if (choosing) spinButton.disabled = true
   if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
     spinButton.disabled = !ready || !!choosing
@@ -200,5 +215,6 @@ export function render(
     // Both transfers would take over the reels and interrupt the opening.
     for (const button of many('#juice, #withdraw')) button.disabled = true
   }
+  renderCoach(g, ready, busy, choosing)
   skipButton.hidden = !busy
 }

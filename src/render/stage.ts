@@ -2,6 +2,7 @@ import { Application, BlurFilter, Container, Graphics, Sprite, Texture } from 'p
 import gsap from 'gsap'
 import {
   collectionSources,
+  collectCredit,
   completionBonus,
   kiwiFlavor,
   matchPowers,
@@ -855,7 +856,7 @@ export class Stage {
         ? sources[t.fruit].filter(({ wheel, row }) => symbol(g.wheels[wheel], row) === t.fruit)
         : sources[t.fruit]
       const start = use ? 0 : t.progress
-      const total = start + cells.length
+      const total = use ? cells.length : Math.round((start + collectCredit(g, cells)) * 10) / 10
       const arrival = cells.length ? duration : 0
       const track = cards[i].querySelector<HTMLElement>('.track')!
       const bar = track.querySelector('i')!
@@ -1002,7 +1003,7 @@ export class Stage {
           if (n) credit(f, n, center(this.bounds(bonuses[index++])), at + 0.1)
         })
       }
-      const flavorEnd = this.flavor(before, tl)
+      const flavorEnd = this.flavor(bet ? { ...before, boosts: undefined } : before, tl)
       if (flavorEnd)
         tl.call(
           () => {
@@ -1020,7 +1021,7 @@ export class Stage {
       const ticketAt = flavorEnd ? flavorEnd + 0.14 : 0
       if (ticketAt) tl.call(pay, [], ticketAt)
       else pay()
-      let spinAt = bet ? ticketAt : this.collectTicket(before, tl, ticketAt, replaceTask)
+      let spinAt = bet || result.free ? ticketAt : this.collectTicket(before, tl, ticketAt, replaceTask)
       for (const t of result.completed) {
         if (t.kind === 'match') continue
         rewardTask(t, spinAt)

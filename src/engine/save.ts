@@ -55,10 +55,14 @@ function validBonus(f: number, bonus: number[] | undefined, amount: number | num
       bonus.filter(Boolean).length === RULES.bonusTypes[f])
   )
 }
+const validBoosts = (xs?: number[]) => xs === undefined ||
+  (Array.isArray(xs) && xs.length <= 3 && xs.every(fruit) && new Set(xs).size === xs.length)
 const task = (t: Task) =>
+  (t.special === undefined || t.special === true) &&
   ['collect', 'include', 'match'].includes(t.kind) &&
   fruit(t.fruit) &&
-  [t.goal, t.progress, t.left, t.reward].every(uint) &&
+  [t.goal, t.left, t.reward].every(uint) &&
+  uint(t.kind === 'collect' ? t.progress * 10 : t.progress) &&
   t.goal > 0
 function validStake(g: Game, r: Result) {
   const { offer, gamble } = r
@@ -122,6 +126,7 @@ function validStake(g: Game, r: Result) {
 const recordedZest = new Set([...RULES.zest, 5, 8].flatMap((n) => [n, 2 * n - 1]))
 const hit = (h: Hit) =>
   fruit(h.fruit) &&
+  (h.multiplier === undefined || (Number.isFinite(h.multiplier) && h.multiplier >= 1)) &&
   [h.start, h.length, h.tier, h.line, h.gross, h.echo, h.fee, h.paid].every(uint) &&
   h.line < 5 &&
   h.length >= 3 &&
@@ -207,6 +212,8 @@ export function restore(raw: string | null): Game | null {
       r = g.last
     if (
       g.version !== 4 ||
+      (g.freeSpins !== undefined && (!uint(g.freeSpins) || !g.freeSpins || g.freeSpins + s.spins !== 3 || g.cards.length || r?.offer || g.boosts)) ||
+      !validBoosts(g.boosts) ||
       !flag(g.sound) ||
       !list(g.juice, 6) ||
       (g.withdrawn !== undefined && !list(g.withdrawn, 6)) ||
@@ -229,6 +236,9 @@ export function restore(raw: string | null): Game | null {
             (Array.isArray(w.dry) &&
               w.dry.length === w.strip.length &&
               w.dry.every((dry, k) => flag(dry) && (!dry || w.tiers[k] === 0)))) &&
+          (w.passive === undefined || (uint(w.passive.tier) && w.passive.tier >= 1 && w.passive.tier <= 5 &&
+            Array.isArray(w.passive.fruits) && w.passive.fruits.length >= 1 &&
+            w.passive.fruits.length <= 3 && w.passive.fruits.every(fruit))) &&
           flag(w.cooldown),
       ) ||
       !Array.isArray(g.locks) ||
@@ -242,6 +252,7 @@ export function restore(raw: string | null): Game | null {
           uint(t.row) &&
           t.row < 3 &&
           uint(t.amount) &&
+          (t.discount === undefined || (uint(t.discount) && t.discount <= RULES.discountLimit)) &&
           t.amount > 0 &&
           uint(t.saved) &&
           uint(t.gained) &&
@@ -265,6 +276,7 @@ export function restore(raw: string | null): Game | null {
       (r !== null &&
         !(
           (r.legacyJuice === undefined || r.legacyJuice === true) &&
+          validBoosts(r.boosts) && (r.free === undefined || r.free === true) &&
           r.hits.every(hit) &&
           (r.landed === undefined ||
             (Array.isArray(r.landed) &&
@@ -273,7 +285,8 @@ export function restore(raw: string | null): Game | null {
                 (rows) =>
                   Array.isArray(rows) &&
                   rows.length === 3 &&
-                  rows.every((cell) => (cell.fruit === -1 || fruit(cell.fruit)) && uint(cell.tier)),
+                  rows.every((cell) => (cell.fruit === -1 || fruit(cell.fruit)) && uint(cell.tier) &&
+                    (cell.wild === undefined || uint(cell.wild))),
               ))) &&
           list(r.cost, 6) &&
           (r.flavor === undefined || list(r.flavor, 6)) &&

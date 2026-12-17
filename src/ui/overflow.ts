@@ -109,7 +109,7 @@ export function riskDetails(g: Game) {
       <h3>${FRUITS[f]} Overflow · ${o.multiplier}×</h3>
       <p>One mandatory spin. Land <b>${FRUITS[f]} ×${o.goal}</b> and <b>${FRUITS[o.other]} ×${o.otherGoal}</b> across three paylines. Locked fruit already counts.</p>
       <div class="stakes"><div>Miss loses<b>−${exact(o.overflow)}</b></div><div>Win returns<b>${exact(bet.payout)}</b></div></div>
-      <p>Win bonus ${bonusDrops(completionBonus(spinBalances(g), f, true))} · Each marked tank gets ${RULES.legendaryBonus} juice.</p>
+      <p>Win bonus ${bonusDrops(completionBonus(spinBalances({ ...g, boosts: undefined }), f, true))} · Each marked tank gets ${RULES.legendaryBonus} juice.</p>
       <p>Your stake of <b>${exact(o.overflow)} ${FRUITS[f]} juice</b> is already set aside. You keep <b>${exact(g.juice[f])}</b> either way. The return includes the stake. No extra spin cost.</p>
       <button class="primary" id="cancel">Choose locks &amp; lines</button>`
   }

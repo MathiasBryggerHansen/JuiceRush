@@ -34,6 +34,10 @@ npm run dev
 
 Open the URL Vite prints. The browser stores one run per origin under `juice-rush.v1`. Returning to the same host and port restores the run. The circular arrow in the top right restarts after confirmation and preserves the sound preference.
 
+Every new run starts with **three spins on the house**. Keep the winnings and spend no juice on tickets. Pump still spends juice. These spins count toward the first level, but tasks, challenges and Overflow start with spin four. Reloading resumes the countdown. Existing runs continue where they left off.
+
+**Guide on/off** in the footer toggles contextual hints without changing the rules. Hints start enabled for first-time players. The browser remembers the setting and lessons separately from the run. Use **How to play → Restart in-game guide** to replay the hints without losing progress.
+
 Open **How to play** in the footer for an interactive spin and nine linked topics. Select **Active tasks** above the task cards to try the Kiwi example. Change how many lines pass through one Kiwi to compare the cost with the progress earned. Examples use your current level prices and leave your run untouched. To link directly to the task explanation, append `#rules/tasks` to the game URL.
 
 - Hover over a line to trace it, or tap to select and preview. Three lines must be active to spin. A fourth replaces the oldest selection. At Level 1 each live fruit costs 1 juice per selected line. Three lines cost 21 juice when all fruit are live. A dry crossing is free.
@@ -50,6 +54,23 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 - Each run starts with **three Juice Press lives**. Tap the strawberries above **Active Tasks** to open **Paytable → Lives**. Each refill dries up one strawberry. Reloading preserves the count, including presses used in older saves.
 - **Swap lines** finds an affordable selection for review. If all ten selections are unaffordable, **Juice Press** spends one life to refill low tanks without spending a spin. After a spin with a juiced wheel, the Press runs automatically if no ticket is affordable even with available Kiwi locks and no Legendary offer is pending. **Last Win** lists automatic refills separately.
 - With no lives left, you can still spend your remaining juice and drain fruit. When no ticket is affordable even with available Kiwi locks and a Drain, **GAME OVER!** appears over the dimmed reels. **New run** pulses pink and asks for confirmation before resetting your progress and restoring all three lives. Reduced motion keeps the glow steady.
+
+## Wheel tiers and task boosts
+
+Drain installs the effects of every live fruit it dries. Repeated ingredients stack. The combined fruit tiers sacrificed **in that Drain** set the minimum wheel tier. Sacrifice 0, 2, 4, 7 or 10 tiers to reach wheel tiers 1 through 5. A wheel always keeps its highest tier, even when a later Drain replaces its effects with fresh fruit. Tap the badge above Lock to compare the current wheel to the next Drain. During Drain preview the gold badges show the proposed replacement. Pump and Lock leave wheel effects intact.
+
+The first Cherry task and about one in four replacement tasks carry a gold bolt. Tap the bolt to inspect all six boosts. A completed special task grants its usual juice and a boost for the **following regular turn**, including preparation. Earn several together to combine them. Challenge rolls pause boosts. Decline a pending offer to use the Pump discount. The active task heading and Last Win show boosts.
+
+| Fruit | Wheel bonus per copy per wheel tier | One-turn task boost |
+| --- | --- | --- |
+| Lemon | +10% to zigzag wins through this wheel | Triple zigzag wins |
+| Orange | 5% off Pump here, including Oranges | 50% off Pump |
+| Grape | +10% Collect progress here, including baskets | Double Collect progress |
+| Cherry | +1 Wild tier to Cherries here, up to 5 | All live Cherries can copy every other fruit |
+| Kiwi | Lock to earn 1 juice per live fruit here, in its own tank | Every lock earns 1 juice per live fruit |
+| Blueberry | +5% to wins through this wheel | Double match wins |
+
+Wheel win bonuses add across the streak, then task multipliers apply. Physical fruit tiers still determine challenge stakes and powers. Combined Pump discounts cap at 75%. Drain refunds use actual prices paid. Collect carries fractional progress to tenths. Use and challenge targets count whole crossings.
 
 ## Levels
 

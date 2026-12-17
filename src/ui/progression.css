@@ -1,0 +1,287 @@
+#coach:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+  padding: 0.42em 0.6em 0.42em 1em;
+  border: 1px solid #68eeff;
+  border-radius: 1em;
+  background: linear-gradient(120deg, #132754, #30205b);
+  box-shadow:
+    0 0.2em 0.8em #080724ad,
+    inset 0 0 0.7em #00d9ff29;
+  font:
+    700 1.22cqw/1.2 Arial,
+    sans-serif;
+  text-wrap: balance;
+}
+#coach button {
+  flex: none;
+  color: var(--cyan);
+  padding: 0.25em;
+}
+#coach button svg {
+  display: block;
+}
+#tips {
+  color: #eee0ff;
+  padding: 0.32em 0.7em;
+  border: 1px solid #927bbf;
+  border-radius: 2em;
+}
+#tips[aria-pressed='true'] {
+  color: var(--cyan);
+  border-color: #53edff;
+  background: #09214d;
+}
+.coached {
+  outline: 2px solid #85faff;
+  outline-offset: 2px;
+  border-radius: 0.6em;
+}
+#console #spin.free-spin:not(.alt) span {
+  font-size: 2.55cqw;
+}
+#tasks .stack:has(.house) {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+}
+.house {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1.2em;
+  padding: 0 0.8em;
+  font-size: 1.15cqw;
+  width: 100%;
+  background: radial-gradient(ellipse at 50% 40%, #973bd755, transparent 70%);
+}
+.house strong {
+  font:
+    italic 1000 1.36em Arial,
+    sans-serif;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 0.12em #942764;
+}
+.house b {
+  font-size: 1.24em;
+  color: var(--cyan);
+}
+.house span {
+  line-height: 1.25;
+  color: #dfd3ff;
+  text-wrap: balance;
+}
+.house .mobile-tip {
+  display: none;
+}
+.house > div {
+  display: flex;
+  gap: 0.7em;
+  padding-top: 0.6em;
+}
+.house i {
+  position: relative;
+  display: block;
+  width: 2.5em;
+  height: 3.3em;
+  background: linear-gradient(100deg, #a4eaff33, transparent 45%, #a4eaff33);
+  border: 0.15em solid #88ddff;
+  border-radius: 0.35em 0.35em 0.8em 0.8em;
+  transform: rotate(-9deg);
+  opacity: 0.4;
+}
+.house i:nth-child(2) {
+  transform: translateY(-0.45em);
+}
+.house i:last-child {
+  transform: rotate(9deg);
+}
+.house i.full {
+  opacity: 1;
+  box-shadow: 0 0 0.8em #fa38cc66;
+}
+.house i.full:before {
+  content: '';
+  position: absolute;
+  inset: 18% 6% 5%;
+  border-radius: 0.2em 0.2em 0.5em 0.5em;
+  background: linear-gradient(#ffeb82, #ff7c15 32%, #ff196b 75%, #ce097c);
+}
+.house i:after {
+  content: '';
+  position: absolute;
+  width: 0.28em;
+  height: 1.75em;
+  right: 0.24em;
+  top: -0.83em;
+  transform: rotate(19deg);
+  background: repeating-linear-gradient(45deg, #fff 0 0.18em, #ff5ab8 0.2em 0.4em);
+  border-radius: 0.2em;
+}
+#perks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 0.5cqw;
+  flex: none;
+}
+#perks button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12em;
+  height: 1.85cqw;
+  color: #a89cce;
+  background: #130b30;
+  border-radius: 1em;
+  margin: 0 0.24cqw;
+  font-size: 1.05cqw;
+}
+#perks button:has(b) {
+  box-shadow: inset 0 0 0 1px #906acc;
+}
+#perks button.proposed {
+  box-shadow: inset 0 0 0 1px #ffb152;
+  background: #471935;
+}
+#perks button b {
+  color: #ffe06a;
+  font-style: italic;
+  margin-right: 0.12em;
+}
+#perks button .fruit {
+  width: 1.32em;
+}
+#machine #holds {
+  margin-top: 0.45cqw;
+}
+#modal .perk-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 0.6em 0;
+}
+#modal .perk-row .fruit {
+  width: 1.7em;
+  flex: none;
+}
+#tasks #task-help.boosted {
+  font-size: 0.8em;
+}
+#task-help.boosted,
+.task-boost,
+#tasks .bolt {
+  color: var(--gold);
+}
+.task-boost {
+  padding: 0 0.15em;
+  vertical-align: baseline;
+  background: #5a315e;
+  border-radius: 50%;
+  margin-right: 0.25em;
+}
+.task-boost svg,
+#task-help .bolt {
+  fill: var(--gold);
+  width: 1em;
+  height: 1em;
+}
+.legend-win #coach,
+#coach:has(+ #risk:not([hidden])) {
+  display: none;
+}
+/* Share the original control strip so previewing never moves a symbol. */
+@media (orientation: landscape) {
+  #perks { margin-top: .33cqw; }
+  #perks button { height: 1.53cqw; font-size: .99cqw; }
+  #machine #holds { margin-top: .21cqw; height: 2.28cqw; }
+}
+@media (orientation: portrait) {
+  #coach:not([hidden]) {
+    font-size: 2.75cqw;
+    padding: 0.42em 0.55em;
+    gap: 0.24em;
+    line-height: 1.13;
+  }
+  main:has(.house) #coach {
+    display: none;
+  }
+  .house:has(.mobile-tip:not(:empty)) span:not(.mobile-tip) {
+    display: none;
+  }
+  .house .mobile-tip:not(:empty) {
+    display: block;
+  }
+  main:not(:has(.house)):has(#coach:not([hidden])) header .title-art {
+    visibility: hidden;
+  }
+  main:not(:has(.house)):has(#coach:not([hidden])) #paytable {
+    width: 10cqw;
+  }
+  main:not(:has(.house)):has(#coach:not([hidden])) #paytable span {
+    display: none;
+  }
+  #console #spin.free-spin:not(.alt) span {
+    font-size: 6cqw;
+  }
+  #perks {
+    margin-top: 1cqw;
+  }
+  #perks button {
+    height: 4.7cqw;
+    font-size: 2.12cqw;
+    gap: 0;
+  }
+  #machine #holds {
+    margin-top: 0.8cqw;
+  }
+  .house {
+    font-size: 2.7cqw;
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    gap: 0.2em;
+    align-content: center;
+  }
+  .house > div {
+    grid-area: 1/1/4;
+    justify-content: center;
+  }
+  .house span {
+    font-size: 1.04em;
+  }
+  .house strong,
+  .house b {
+    font-size: 1.1em;
+  }
+  .task:has(.task-boost) h4 {
+    font-size: 2.85cqw;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  footer {
+    gap: 0.62cqw;
+  }
+  main:has(#coach:not([hidden])) .title-art {
+    visibility: hidden;
+  }
+  main:has(#coach:not([hidden])) .risk-slot {
+    top: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    max-height: var(--header-height);
+  }
+  #coach:not([hidden]) {
+    font-size: 1.05cqw;
+    line-height: 1.08;
+    gap: 0.3em;
+    padding: 0.35em 0.5em;
+  }
+}
