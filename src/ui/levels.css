@@ -1,7 +1,7 @@
 #run-level {
   position: absolute;
   left: 0;
-  top: 8.45cqw;
+  top: calc(50% + 2.3cqw);
   width: 26.8cqw;
   height: 3.05cqw;
   display: flex;
@@ -236,7 +236,7 @@
     }
   }
 }
-@media (max-width: 799px), (max-aspect-ratio: 11/10) {
+@media (orientation: portrait) {
   main header {
     height: 40cqw;
   }

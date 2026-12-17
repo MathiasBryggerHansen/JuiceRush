@@ -3,6 +3,8 @@ import gsap from 'gsap'
 import './powers.css'
 import lettering from '../assets/fruit-powers.webp'
 import { colors, fruitStyle } from '../render/fruit'
+import { bonusDrops, icon } from '../ui/layout'
+import { FRUITS, type Result } from '../engine/game'
 import { aberration, shader } from './shaders'
 
 export type Point = { x: number; y: number }
@@ -186,17 +188,35 @@ export class Effects {
       })
     }
   }
-  popup(p: Point, text: string, color: string, maxWidth?: number) {
+  combo(p: Point, multiplier: number, size: number, reduced: boolean) {
+    const label = this.overlay('combo', p, `font-size:${size * 0.39}px`)
+    label.textContent = `${multiplier}× COMBO!`
+    this.animate(label, reduced ? [{ opacity: 1 }] : [
+      { scale: '0.65', opacity: 0 },
+      { scale: '1.12', opacity: 1, offset: 0.15 },
+      { scale: '1', offset: 0.26 },
+      { opacity: 1, offset: 0.78 },
+      { opacity: 0 },
+    ], 1050)
+  }
+
+  taskPayout(box: Point & { width: number; height: number }, task: Result['completed'][number], reduced: boolean) {
+    const card = this.overlay('task-payout', box, `width:${box.width}px;height:${box.height}px`)
+    card.innerHTML = `${icon('check')}<strong>+${task.reward} ${FRUITS[task.fruit]}</strong>${task.bonus ? bonusDrops(task.bonus) : ''}`
+    this.animate(card, reduced ? [{ opacity: 1 }] : [
+      { opacity: 0 },
+      { opacity: 1, offset: 0.1 },
+      { opacity: 1, offset: 0.72 },
+      { opacity: 0 },
+    ], 900)
+  }
+
+  popup(p: Point, text: string, color: string) {
     const span = document.createElement('span')
     span.textContent = text
     span.style.setProperty('--juice', color)
-    if (maxWidth) span.classList.add('task-payout')
     this.host.append(span)
     this.popups.add(span)
-    if (maxWidth && span.offsetWidth > maxWidth) {
-      const fontSize = parseFloat(getComputedStyle(span).fontSize)
-      span.style.fontSize = Math.max(12, (fontSize * maxWidth) / span.offsetWidth) + 'px'
-    }
     const m = span.offsetWidth * 0.53
     span.style.left = Math.min(this.host.clientWidth - m, Math.max(m, p.x)) + 'px'
     span.style.top = p.y + 'px'

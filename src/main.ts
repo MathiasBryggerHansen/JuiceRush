@@ -1,5 +1,5 @@
 import { levelPanel } from './ui/levels'
-import { chooseCard, levelOf, pending, levelLength } from './engine/levels'
+import { chooseCard, pending, levelLength } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
 import './ui/panels.css'
@@ -15,27 +15,24 @@ import {
   decline,
   combinations,
   createGame,
-  FRUITS,
   RULES,
   hold,
   juiceWheel,
   livesLeft,
-  NAMES,
   press,
   spin,
   stranded,
-  sum,
   toggleLine,
 } from './engine/game'
 import { restore, serialize } from './engine/save'
 import { previewRisk, renderBalance, riskDetails } from './ui/overflow'
 import { beginPour, beginWithdrawal, renderLocks, previewFlavor } from './ui/locks'
-import { render, renderSound } from './ui/hud'
+import { highlightLines, render, renderSound, showResult } from './ui/hud'
 import { changeExample } from './ui/powers'
 import { Stage } from './render/stage'
 import { onChallengeOffered } from './render/world'
-import { amount, bonusDrops, el, layout, lifeCount, many } from './ui/layout'
-import { breakdown, gambleSummary, inspect, modal, openDialog, paytable } from './ui/panels'
+import { el, layout, many } from './ui/layout'
+import { breakdown, inspect, modal, openDialog, paytable } from './ui/panels'
 import './ui/mobile.css'
 
 const KEY = 'juice-rush.v1'
@@ -45,21 +42,16 @@ let busy = false,
   ready = false
 let percent = 0
 let choosing: JuiceMode = null
-let timeout = 0
 let warned = false
-function toast(message: string, action = '', label = '') {
-  const box = el('#toast')
-  box.innerHTML = message + (action ? `<button data-open="${action}">${label}</button>` : '')
-  box.classList.add('open')
-  clearTimeout(timeout)
-  timeout = window.setTimeout(() => box.classList.remove('open'), 3500)
-}
 function save() {
   try {
     localStorage.setItem(KEY, serialize(game))
   } catch {
-    if (!warned) toast('Storage unavailable. This run will last until you reload.')
+    if (warned) return
     warned = true
+    const warning = el('#save-warning')
+    warning.hidden = false
+    window.setTimeout(() => (warning.hidden = true), 6000)
   }
 }
 layout()
@@ -95,7 +87,6 @@ function chooseJuice(mode: JuiceMode) {
   if (mode === 'withdraw' && !canWithdraw(game)) return
   choosing = mode === choosing ? null : mode
   stage.preview(-1)
-  el('#toast').classList.remove('open')
   audio.click(!!choosing)
   renderIdle()
 }
@@ -105,7 +96,6 @@ el('#withdraw').onclick = () => chooseJuice('withdraw')
 function changeHold(i: number) {
   if (busy || !hold(game, i)) return
   choosing = null
-  el('#toast').classList.remove('open')
   audio.click(game.locks.includes(i))
   act()
 }
@@ -114,7 +104,6 @@ async function showGuide(page: string) {
   if (!modal().open) guide.showGuide(game, page)
 }
 function panel(name: string) {
-  el('#toast').classList.remove('open')
   if (name === 'level') levelPanel(game)
   if (['paytable', 'lives', 'payouts', 'legendary'].includes(name)) {
     el('#paytable').classList.remove('hot')
@@ -159,7 +148,6 @@ async function pour(i: number) {
   el<HTMLButtonElement>('#reels').disabled = true
   controls.inert = gauges.inert = true
   controls.classList.add('juicing')
-  el('#toast').classList.remove('open')
   skipButton.hidden = false
   audio.unlock()
   try {
@@ -199,14 +187,11 @@ async function commit() {
     audio.glug()
     stage.sync(game, true)
     act()
-    toast(`Juice Press refilled your low tanks · ${lifeCount(livesLeft(game))}`)
+    el('#spin-result').textContent = 'Juice Press refilled your low tanks.'
     return
   }
   if (!forced && !percent && !livesLeft(game) && stranded(game)) return panel('empty')
-  if (game.lines.length !== 3) {
-    toast('Pick three paylines to spin.')
-    return
-  }
+  if (game.lines.length !== 3) return
   if (!forced && !percent && !affordable(game)) {
     const choices = combinations.filter((lines) => affordable(game, lines))
     game.lines = [
@@ -217,7 +202,8 @@ async function commit() {
     ]
     act()
     audio.click()
-    toast('Affordable paylines selected. Review the cost before spinning.')
+    highlightLines()
+    el('#spin-result').textContent = 'Affordable paylines selected. Review the cost before spinning.'
     return
   }
   const before = structuredClone(game)
@@ -227,7 +213,7 @@ async function commit() {
   save()
   // Commit a full deterministic outcome before any presentation work.
   busy = true
-  el('#toast').classList.remove('open')
+  el('#spin-result').textContent = ''
   el('#paytable').classList.remove('hot')
   render(before, ready, busy, percent)
   const landed = [...before.locks]
@@ -254,45 +240,26 @@ async function commit() {
     audio.music.play('legendary')
   }
   if (big) el('#paytable').classList.add('hot')
-  const notices = [
-    ...r.hits.filter((h) => h.blocked).map((h) => NAMES[h.line] + ' · HELD — MUST IMPROVE'),
-    ...r.hits.filter((h) => h.fee).map((h) => `All-held fee −${amount(h.fee)} ${FRUITS[h.fruit]}`),
-    ...r.expired.map((t) => `${FRUITS[t.fruit]} task expired`),
-    ...r.completed.map(
-      (t) =>
-        `${FRUITS[t.fruit]} task complete +${t.reward}${t.bonus ? ' · Bonus ' + bonusDrops(t.bonus) : ''}`,
-    ),
-  ]
-  if (r.refill) notices.unshift(`Juice Press · +${amount(sum(r.refill))} auto-refill`)
-  if (r.total) notices.unshift(`${r.combo > 1 ? r.combo + '× combo · ' : ''}+${amount(r.total)} juice`)
+  showResult(r)
   if (pending(game)) {
     audio.chord(4)
     panel('level')
     return
   }
-  if (r.gamble) toast(gambleSummary(r.gamble), 'last', 'Details')
-  else if (r.offer?.overflow) {
+  if (r.offer?.overflow) {
     audio.chord(3)
     panel('risk')
-  } else if (r.offer) {
-    audio.chord(4)
-    toast(
-      (r.offer.royal ? 'Royal challenge' : 'Legendary challenge') + ' unlocked · ' + FRUITS[r.offer.fruit],
-    )
-  } else if (notices.length)
-    toast(notices.join(' · '), big ? 'paytable' : 'last', big ? 'Paytable' : 'Details')
+  } else if (r.offer) audio.chord(4)
 }
 
 el('#accept').onclick = () => {
   if (busy || !game.last?.offer || game.last.offer.overflow) return
-  el('#toast').classList.remove('open')
   percent = RULES.stakePercent
   audio.click()
   act()
 }
 el('#decline').onclick = () => {
   if (busy || game.last?.offer?.overflow) return
-  el('#toast').classList.remove('open')
   percent = 0
   decline(game)
   audio.music.play('waiting')
@@ -397,6 +364,7 @@ lines.forEach((b, i) => {
       }, 950)
     }
     act()
+    highlightLines()
   }
 })
 spinButton.onclick = () => void commit()
@@ -430,7 +398,6 @@ document.addEventListener('click', (e) => {
     stage.sync(game, true)
     renderIdle()
     audio.chord(4)
-    toast('Level ' + levelOf(game) + ' · ' + node.querySelector('strong')!.textContent, 'level', 'Rules')
     return
   }
   if (node.id === 'review-board') modal().close()
@@ -467,7 +434,7 @@ document.addEventListener('click', (e) => {
     stage.sync(game)
     el('#paytable').classList.remove('hot')
     startIntro()
-    toast('New run started.')
+    el('#spin-result').textContent = ''
   }
 })
 function startIntro() {

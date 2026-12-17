@@ -69,7 +69,7 @@ export function layout() {
       <button id="run-level" aria-haspopup="dialog" data-open="level"></button>
       <section id="score">
         <div>${icon('spin')}<span>Spins</span><strong id="spins">0</strong></div>
-        <button id="last" title="View spin breakdown">${icon('trophy')}<span>Last win</span><strong id="won">0</strong></button>
+        <button id="last" title="View spin breakdown" aria-haspopup="dialog">${icon('trophy')}<span>Last win</span><strong id="won">0</strong></button>
       </section>
       <div class="title-art">
         <img class="logo" src="${marquee}" alt="Juice Rush" draggable="false" fetchpriority="high">

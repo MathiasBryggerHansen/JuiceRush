@@ -1,3 +1,135 @@
+/* Short windows pair the footer with navigation and reserve the logo space for warnings. */
+@media (orientation: landscape) and (max-height: 570px) {
+  main {
+    position: relative;
+    --header-height: clamp(9.4cqw, 100svh - 46cqw, 12.3cqw);
+  }
+  header {
+    height: var(--header-height);
+    padding-bottom: 3.6cqw;
+  }
+  header .title-art {
+    width: min(35cqw, 64svh);
+    left: 50%;
+    translate: -50% 0;
+  }
+  #run-level,
+  footer {
+    top: calc(var(--header-height) / 2 + 0.45cqw);
+  }
+  footer {
+    position: absolute;
+    right: 0;
+    height: 3.05cqw;
+  }
+  footer > :nth-child(n + 4) {
+    display: none;
+  }
+  footer button {
+    font-size: 1.12cqw;
+    height: 100%;
+  }
+  .risk-slot {
+    position: absolute;
+    width: 43cqw;
+    left: 28.5cqw;
+    top: calc(var(--header-height) / 2);
+    transform: translateY(-50%);
+    height: 6cqw;
+  }
+  main:not(.legend-win):has(#risk:not([hidden])) .title-art {
+    visibility: hidden;
+  }
+  #risk {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    height: 100%;
+    background: linear-gradient(125deg, #99173b, #351132 70%);
+  }
+  #risk strong {
+    width: auto;
+  }
+  #risk .fruit {
+    width: 2cqw;
+  }
+  #risk b,
+  #risk span:first-of-type {
+    justify-self: end;
+  }
+  .legend-win .title-art {
+    width: 22cqw;
+    top: 28%;
+  }
+  .legend-win #win-payout {
+    margin-top: 3.6cqw;
+    height: 3cqw;
+    font-size: 1.25cqw;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  header {
+    height: 6cqw;
+    padding-bottom: 2.7cqw;
+  }
+  header .title-art {
+    width: 21cqw;
+  }
+  #score,
+  nav button {
+    height: 2.5cqw;
+  }
+  #run-level,
+  footer {
+    top: 3.2cqw;
+    height: 2.15cqw;
+  }
+  .risk-slot {
+    top: 2.8cqw;
+    height: 5cqw;
+  }
+  #risk {
+    padding-block: 0.1cqw;
+  }
+  #console {
+    grid-template-rows: var(--machine-height, 34.6cqw) 3.95cqw;
+    row-gap: 1.2cqw;
+  }
+  #deck {
+    padding: 0.25cqw 1cqw;
+  }
+  #deck > div,
+  #soak button {
+    flex-direction: row;
+    align-items: center;
+  }
+  #deck h3 {
+    font-size: 0.95cqw;
+    flex-direction: column;
+    gap: 0;
+  }
+  #deck > div > div {
+    width: 78%;
+  }
+  #cost span {
+    font-size: 1cqw;
+  }
+  #spin > span {
+    font-size: 2.6cqw;
+  }
+}
+
+/* Keep the former 360px stacked layout's board when the side panels move beside it. */
+@media (orientation: landscape) and (max-width: 630px) {
+  #console {
+    grid-template-columns: minmax(0, 1fr) clamp(61%, 331.2px + 4.88cqw, 66%) minmax(0, 1fr);
+    --machine-height: clamp(34.6cqw, 152.7px + 9.25cqw, 37.4cqw);
+  }
+  .stack {
+    padding-inline: 0.45cqw;
+  }
+}
+
 /* Size the cabinet against the visible area between the browser controls and safe insets. */
 @media (orientation: portrait) {
   #game {
@@ -5,10 +137,6 @@
     height: 100dvh;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);
-  }
-  #popups,
-  #stage {
-    overflow: clip;
   }
   #skip {
     bottom: calc(env(safe-area-inset-bottom) + 1cqw);

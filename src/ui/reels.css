@@ -13,16 +13,17 @@ dialog.reel-map {
   display: flex;
   padding: 4px;
   background: #100926;
-  margin: 10px 10px 0;
+  margin: 7px 10px 0;
   border-radius: 13px;
   gap: 3px;
 }
 .reel-map .filters button {
   flex: 1 0 auto;
-  padding: 10px 5px;
+  padding: 8px 5px;
   color: #cfc4ed;
   font-weight: bold;
   font-size: 13px;
+  line-height: 15px;
   border: 1px solid transparent;
   border-radius: 10px;
 }
@@ -165,7 +166,7 @@ dialog.reel-map {
   color: #ded5f5;
   font-weight: bold;
   font-size: 12px;
-  height: 39px;
+  height: 35px;
 }
 .reel-map aside span,
 .reel-map .readout {
@@ -203,24 +204,80 @@ dialog.reel-map {
   gap: 2px;
 }
 @media (max-height: 690px) {
-  .reel-map .window-head {
-    padding-block: 5px;
+  dialog.reel-map .window-head {
+    padding-block: 2px;
   }
   .reel-map .filters {
-    margin-top: 5px;
+    margin-top: 4px;
   }
   .reel-map .filters button {
-    padding-block: 7px;
+    padding-block: 5px;
   }
   .reel-map aside {
-    height: 32px;
+    height: 28px;
   }
   .reel-map .readout {
-    height: 46px;
+    height: 42px;
+  }
+  .reel-map .readout .art {
+    width: 36px;
+    height: 36px;
   }
   .reel-map #map {
-    --head: 24px;
+    --head: 22px;
     --h: clamp(25px, calc((100svh - 210px) / 15), 32px);
+  }
+}
+/* On low, wide screens, read each wheel from left to right. */
+@media (max-height: 565px) and (min-width: 460px) {
+  dialog.reel-map {
+    width: min(95vw, 700px);
+  }
+  .reel-map .body {
+    display: grid;
+    grid-template-columns: 45% 55%;
+  }
+  .reel-map .filters,
+  .reel-map #map {
+    grid-column: 1 / -1;
+  }
+  .reel-map #map {
+    --h: clamp(25px, (100svh - 178px) / 7, min(5.3vw, 37px));
+    grid-template-columns: 1fr;
+    margin-block: 6px;
+  }
+  .reel-map .wheel {
+    display: grid;
+    grid-template-columns: var(--head) 1fr;
+    align-items: center;
+  }
+  .reel-map .strip {
+    display: grid;
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+    margin: 1.5px 0;
+  }
+  .reel-map #map:after {
+    inset: -2px auto -2px calc(var(--head) + (100% - var(--head)) * 0.4 - 2px);
+    width: calc((100% - var(--head)) / 5);
+    height: auto;
+  }
+  .reel-map aside {
+    height: auto;
+  }
+}
+@media (max-height: 355px) and (min-width: 460px) {
+  .reel-map #map {
+    margin-block: 3px;
+  }
+  .reel-map .strip {
+    margin: 0;
+  }
+  .reel-map .readout {
+    height: 36px;
+  }
+  .reel-map .readout .art {
+    width: 34px;
+    height: 34px;
   }
 }
 @media (max-width: 350px) {
@@ -232,5 +289,50 @@ dialog.reel-map {
     font-size: 10px;
     width: 13px;
     height: 13px;
+  }
+}
+/* On small portrait screens, share the top bar with the filters and
+   replace the key with the selected fruit's details. */
+@media (width < 460px) and (max-height: 565px) {
+  dialog.reel-map .window-head {
+    padding: 2px 4px;
+    justify-content: end;
+  }
+  .reel-map .window-head h2,
+  .reel-map .readout:not(:has(.art)),
+  .reel-map aside:has(+ .readout .art) {
+    display: none;
+  }
+  .reel-map .filters {
+    position: absolute;
+    z-index: 3;
+    inset: 2px 42px auto 4px;
+    margin: 0;
+    padding: 3px;
+  }
+  .reel-map .filters button {
+    padding-inline: 1px;
+  }
+  .reel-map .rules-return {
+    margin-right: auto;
+  }
+  .reel-map:has(.rules-return) .filters {
+    left: 58px;
+  }
+  .reel-map #map {
+    --head: 18px;
+  }
+  .reel-map .readout,
+  .reel-map aside {
+    height: min(42px, 100svh - 452px);
+  }
+  .reel-map .readout .art {
+    width: 26px;
+    height: 26px;
+  }
+  .reel-map .readout div {
+    gap: 0;
+    font-size: 11px;
+    line-height: 12px;
   }
 }

@@ -991,12 +991,7 @@ export class Stage {
             this.lights.play('win', 0.91)
             this.fx.burst(primary, t.fruit, this.size * 0.55, 12)
             this.audio.glug()
-            this.fx.popup(
-              center(box),
-              `TASK +${t.reward} ${FRUITS[t.fruit].toUpperCase()}!`,
-              colors[t.fruit],
-              box.width,
-            )
+            this.fx.taskPayout(box, t, this.reduceMotion.matches)
           },
           [],
           at,
@@ -1104,8 +1099,21 @@ export class Stage {
           spinAt,
         )
       }
-      tl.call(onReveal, [], spinAt + stop)
-      let cursor = spinAt + stop + (bet?.won ? 0 : 0.05)
+      const reveal = spinAt + stop
+      tl.call(onReveal, [], reveal)
+      const expiryEnd = reveal + (result.expired.length ? 0.65 : 0)
+      for (const t of result.expired) {
+        const index = before.tasks.findIndex((task) => task.fruit === t.fruit)
+        const card = cards[index]
+        tl.call(() => {
+          card.classList.add('expired')
+          card.querySelector('.counter')!.textContent = 'Expired'
+        }, [], reveal)
+        if (!this.reduceMotion.matches)
+          tl.to(card, { opacity: 0, duration: 0.18, ease: 'power1.in' }, expiryEnd - 0.18)
+        tl.call(() => replaceTask(index), [], expiryEnd)
+      }
+      let cursor = reveal + (bet?.won ? 0 : 0.05)
       if (bet) {
         const mid = this.pos(3, 1)
         if (bet.won) {
@@ -1125,6 +1133,12 @@ export class Stage {
           )
           cursor += 1.15
         }
+      }
+      if (result.combo > 1) {
+        tl.call(() => {
+          const top = { x: this.x + 3.5 * this.width, y: this.y - this.size * 0.16 }
+          this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
+        }, [], cursor)
       }
       for (const hit of result.hits) {
         const { line, start, length, fruit: f, blocked } = hit
@@ -1185,7 +1199,7 @@ export class Stage {
       for (const t of result.completed) {
         if (t.kind !== 'match') continue
         const index = before.tasks.findIndex((task) => task.fruit === t.fruit)
-        tl.call(() => replaceTask(index), [], spinAt + stop)
+        tl.call(() => replaceTask(index), [], reveal)
         rewardTask(t, cursor)
         cursor += 0.91
       }
@@ -1205,7 +1219,8 @@ export class Stage {
         )
         cursor += 1.25
       }
-      tl.call(done, [], cursor + (result.total ? 0.35 : 0.02))
+      const end = cursor + (result.total ? 0.35 : 0.02)
+      tl.call(done, [], Math.max(end, expiryEnd))
     })
   }
 }

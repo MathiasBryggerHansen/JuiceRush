@@ -88,18 +88,38 @@ try {
   await shot('reel-map-upgrades')
   await page.tap('[data-filter=dry]')
   assert.equal(await page.locator('.slot:not(.fade)').count(), 7)
-  for (const [width, height] of [
+  // The selected fruit's artwork must fit as well as the empty readout.
+  await page.tap('.slot.dry')
+  for (const [width, height, boardWidth, boardHeight] of [
+    [320, 480],
+    [320, 568],
     [320, 640],
     [360, 740],
     [390, 844],
+    [568, 320, 331.2, 152.7],
+    [844, 390, 454.7, 205.4],
+    [780, 720, 331.2, 152.7],
+    [1024, 500, 477, 215.5],
+    [960, 540, 477, 215.5],
+    [1000, 600, 501.7, 226.6],
+    [1366, 768, 642.2, 290.1],
     [1280, 800],
   ]) {
     await page.setViewportSize({ width, height })
-    assert(
-      await page
-        .locator('.reel-map')
-        .evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),
-    )
+    const fits = await page.evaluate(() => {
+      const inside = (el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth
+      return inside(document.documentElement) && inside(document.querySelector('.reel-map')) &&
+        ['#spin', '#reels', '#run-level', '#close', '.readout'].every((selector) => {
+          const box = document.querySelector(selector).getBoundingClientRect()
+          return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight
+        })
+    })
+    assert(fits, `Game and reel map must fit at ${width}×${height}`)
+    if (boardWidth) {
+      const board = await page.locator('#board').boundingBox()
+      assert(board.width >= boardWidth - 0.1 && board.height >= boardHeight - 0.1,
+        `Reels shrank at ${width}×${height}`)
+    }
   }
   await page.click('#close')
   assert.deepEqual(await read(), g)

@@ -10,17 +10,57 @@ import {
   cost,
   counts,
   FRUITS,
+  NAMES,
+  sum,
   gameOver,
   spinBalances,
   livesLeft,
   stranded,
   type Game,
   type JuiceMode,
+  type Result,
   type Task,
 } from '../engine/game'
 import { colors } from '../render/fruit'
 import { amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
 import { taskName } from './panels'
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+export function highlightLines() {
+  if (reducedMotion.matches) return
+  for (const node of many('.line[aria-pressed=true], #cost > div')) {
+    node.animate(
+      [{ filter: 'brightness(1.7) drop-shadow(0 0 4px #42f9ff)' }, { filter: 'none' }],
+      { duration: 480, easing: 'ease-out' },
+    )
+  }
+}
+
+export function showResult(r: Result) {
+  if (r.total && !reducedMotion.matches) {
+    el('#won').animate(
+      [{ scale: '1' }, { scale: '1.22', color: '#fff', textShadow: '0 0 .6em gold', offset: 0.3 }, { scale: '1' }],
+      { duration: 540, easing: 'ease-out' },
+    )
+  }
+  // Announce the same outcome to players who can't see the reel and task effects.
+  const summary = [`${amount(r.total)} juice won`]
+  if (r.combo > 1) summary.push(`${r.combo}× combo`)
+  for (const h of r.hits) {
+    if (h.blocked) summary.push(`${NAMES[h.line]} held, must improve`)
+    if (h.fee) summary.push(`All-held fee ${h.fee} ${FRUITS[h.fruit]}`)
+  }
+  for (const t of r.completed) summary.push(`${FRUITS[t.fruit]} task complete, +${t.reward}`)
+  for (const t of r.expired) summary.push(`${FRUITS[t.fruit]} task expired`)
+  if (r.refill) summary.push(`Juice Press refilled ${sum(r.refill)} juice`)
+  if (r.gamble) {
+    const b = r.gamble
+    summary.push(`Challenge ${b.won ? 'won, +' + b.payout : 'missed, lost ' + b.stake} ${FRUITS[b.fruit]}`)
+  }
+  if (r.offer) summary.push(`${r.offer.royal ? 'Royal' : 'Legendary'} challenge unlocked for ${FRUITS[r.offer.fruit]}`)
+  el('#spin-result').textContent = summary.join('. ')
+}
 
 export function renderSound(playing: boolean) {
   const soundButton = el('#sound')

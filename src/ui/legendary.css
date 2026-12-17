@@ -339,7 +339,7 @@
     transform: scale(1.2);
   }
 }
-@media (max-width: 799px), (max-aspect-ratio: 11/10) {
+@media (orientation: portrait) {
   .legend-win #win-art {
     top: 5%;
   }
