@@ -70,7 +70,7 @@ The first Cherry task and about one in four replacement tasks carry a gold bolt.
 | Kiwi | Lock to earn 1 juice per live fruit here, in its own tank | Every lock earns 1 juice per live fruit |
 | Blueberry | +5% to wins through this wheel | Double match wins |
 
-Wheel win bonuses add across the streak, then task multipliers apply. Physical fruit tiers still determine challenge stakes and powers. Combined Pump discounts cap at 75%. Drain refunds use actual prices paid. Collect carries fractional progress to tenths. Use and challenge targets count whole crossings.
+Wheel win bonuses add across the streak, then task multipliers apply. Physical fruit tiers still determine challenge stakes and powers. Combined Pump discounts cap at 75%. Drain refunds use actual prices paid. Each spin rounds Collect progress for each fruit to the nearest whole number after wheel bonuses and Double Collect apply. Use and challenge targets count whole crossings.
 
 ## Levels
 

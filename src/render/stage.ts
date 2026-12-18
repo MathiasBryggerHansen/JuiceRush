@@ -856,7 +856,7 @@ export class Stage {
         ? sources[t.fruit].filter(({ wheel, row }) => symbol(g.wheels[wheel], row) === t.fruit)
         : sources[t.fruit]
       const start = use ? 0 : t.progress
-      const total = use ? cells.length : Math.round((start + collectCredit(g, cells)) * 10) / 10
+      const total = use ? cells.length : start + collectCredit(g, cells)
       const arrival = cells.length ? duration : 0
       const track = cards[i].querySelector<HTMLElement>('.track')!
       const bar = track.querySelector('i')!

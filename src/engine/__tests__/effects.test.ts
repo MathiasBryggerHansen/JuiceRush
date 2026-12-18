@@ -103,16 +103,28 @@ describe('wheel progression', () => {
     expect(kiwiFlavor(g).income).toEqual([0, 3, 0, 3, 0, 0])
     expect(spin(g)!.flavor).toEqual([0, 3, 0, 3, 0, 0])
   })
-  it('awards fractional Collect credit without changing Use, price or challenge counts', () => {
+  it('rounds Collect after Double Collect without changing Use, price or challenge counts', () => {
     const g = createGame(123)
     g.wheels[0].passive = { tier: 3, fruits: [2] }
     g.boosts = [2]
     expect(collectionCounts(g)[3]).toBe(4)
     expect(cost(g)[3]).toBe(4)
     spin(g)
-    expect(g.tasks[0].progress).toBe(8.6)
+    expect(g.tasks[0].progress).toBe(9)
     expect(g.tasks[1].progress).toBe(4)
     expect(restore(serialize(g))).toEqual(g)
+  })
+  it.each([[2, 4], [3, 5]])('combines wheel bonuses before rounding 4.%i plus 0.2', (tier, expected) => {
+    const g = createGame(123)
+    g.wheels[0].passive = { tier, fruits: [2] }
+    g.wheels[2].passive = { tier: 2, fruits: [2] }
+    spin(g)
+    expect(g.tasks[0].progress).toBe(expected)
+  })
+  it('rounds legacy Collect progress when restoring a run', () => {
+    const g = createGame(123)
+    g.tasks[0].progress = 8.6
+    expect(restore(serialize(g))?.tasks[0].progress).toBe(9)
   })
   it('applies local Wild tiers, line bonuses and task multipliers only where eligible', () => {
     const g = createGame(12)

@@ -79,7 +79,7 @@ export function renderSound(playing: boolean) {
 export function taskCard(t: Task, bonus: number[], ticket?: { count: number; extra: number; busy: boolean }) {
   const { count = 0, extra = 0, busy = false } = ticket ?? {}
   const banked = t.kind === 'include' ? 0 : t.progress
-  const planned = t.kind === 'match' ? 0 : Math.round((count + banked) * 10) / 10
+  const planned = t.kind === 'match' ? 0 : count + banked
   const label = { collect: 'Total', include: 'Last', match: 'Best' }[t.kind]
   const next = t.kind === 'include' ? `${count}/${t.goal}` : `+${count}`
   const preview =

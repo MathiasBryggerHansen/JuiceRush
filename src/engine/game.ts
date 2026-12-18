@@ -200,10 +200,10 @@ export function collectionSources(g: Game) {
 export function collectionCounts(g: Game) {
   return collectionSources(g).map((cells) => cells.length)
 }
-// Only Collect takes fractional credits. Stakes and Use always count real crossings.
+// Round once per fruit after all wheel bonuses and Double Collect apply.
 export function collectCredit(g: Game, sources: Cell[]) {
-  const tenths = sum(sources.map(({ wheel }) => 10 + strength(g.wheels[wheel], 2) / 10))
-  return tenths * (boost(g, 2) ? 2 : 1) / 10
+  const total = sum(sources.map(({ wheel }) => 100 + strength(g.wheels[wheel], 2)))
+  return Math.round(total * (boost(g, 2) ? 2 : 1) / 100)
 }
 
 export function cost(g: Game, lines = g.lines) {
@@ -641,7 +641,7 @@ function payCompletion(res: Result, fruit: number, payout: number, bonus: number
 function advance(g: Game, res: Result, visible: number[], collected: number[]) {
   g.tasks.forEach((t, index) => {
     const f = t.fruit
-    if (t.kind === 'collect') t.progress = Math.round((t.progress + collected[f]) * 10) / 10
+    if (t.kind === 'collect') t.progress += collected[f]
     if (t.kind === 'include') t.progress = visible[f]
     if (t.kind === 'match')
       t.progress = Math.max(

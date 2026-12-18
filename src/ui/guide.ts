@@ -99,7 +99,7 @@ function taskRules(g: Game) {
         <div class="rule-result" aria-live="polite">${kiwiExample(g, 2)}</div>
       </div>
       <div class="rule-list">
-        <h4>Collect · across spins</h4><p>Each selected line through the target fruit adds 1 to your <b>Total</b>. Two lines through one Kiwi give +2. You keep that progress even without a match.</p>
+        <h4>Collect · across spins</h4><p>Each selected line through the target fruit adds 1 to your <b>Total</b>. Two lines through one Kiwi give +2. Each spin’s gain rounds to the nearest whole fruit after all bonuses. You keep that progress even without a match.</p>
         <h4>Use · one spin</h4><p>Reach the whole target in one go. For “Use 6 Grapes”, four now and two later won’t work. <b>Last</b> shows the previous count.</p>
         <h4>Match · after the spin</h4><p>Land a winning streak on one chosen line. <b>Best</b> shows your longest streak for this task. Separate pairs can’t add up to four.</p>
       </div>

@@ -62,7 +62,7 @@ const task = (t: Task) =>
   ['collect', 'include', 'match'].includes(t.kind) &&
   fruit(t.fruit) &&
   [t.goal, t.left, t.reward].every(uint) &&
-  uint(t.kind === 'collect' ? t.progress * 10 : t.progress) &&
+  (uint(t.progress) || (t.kind === 'collect' && typeof t.progress === 'number' && uint(t.progress * 10))) &&
   t.goal > 0
 function validStake(g: Game, r: Result) {
   const { offer, gamble } = r
@@ -312,6 +312,10 @@ export function restore(raw: string | null): Game | null {
         ))
     )
       return null
+    // Older runs stored Collect progress in tenths, including the last spin's tasks.
+    for (const t of [...g.tasks, ...(r?.completed ?? []), ...(r?.expired ?? [])]) {
+      if (t.kind === 'collect') t.progress = Math.round(t.progress)
+    }
     // Keep the original bank for full-tank bets so later Drain income stays safe.
     // Reopen smaller legacy bets for consent before increasing their stake.
     if (g.wager?.percent === 100) g.wager.percent = RULES.stakePercent
