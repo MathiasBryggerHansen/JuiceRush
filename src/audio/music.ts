@@ -1,7 +1,7 @@
 import voiceUrl from '../assets/juicerush.wav'
 import { challengeDuration, drumBar, victoryBeat } from './timing'
 
-const clips = import.meta.glob<string>('../assets/jackpot/*.mp3', {
+const clips = import.meta.glob<string>('../assets/jackpot/**/*.mp3', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -21,6 +21,7 @@ const levels = {
 type Cue = keyof typeof levels
 type Build = 'rhythm' | 'spin' | 'rise' | 'drums'
 type Theme = Exclude<Cue, Build>
+const trackCues = ['waiting', 'start', 'spin', 'rise', 'bonus', 'legendary'] as const
 
 // Downbeats within each clip. Keep the recorded tail beyond the landing.
 const downbeat = { rhythm: 3.614, spin: 3.665, rise: 3.611, drums: 203168 / 44100 }
@@ -64,6 +65,8 @@ export class Music {
   private voice?: AudioBufferSourceNode
   private introId = 0
   private readonly recording?: Promise<AudioBuffer | undefined>
+  private readonly decoder?: OfflineAudioContext
+  private track = 0
   private buffers = new Map<Cue, AudioBuffer>()
   private longDrums?: AudioBuffer
   private release?: () => void
@@ -73,7 +76,7 @@ export class Music {
   constructor() {
     // Prepare the music alongside the artwork, before the first Spin gesture.
     if (!window.OfflineAudioContext) return
-    const decoder = new OfflineAudioContext(2, 1, 44100)
+    const decoder = (this.decoder = new OfflineAudioContext(2, 1, 44100))
     this.recording = fetch(voiceUrl)
       .then((response) => response.arrayBuffer())
       .then((bytes) => decoder.decodeAudioData(bytes))
@@ -81,18 +84,48 @@ export class Music {
         console.warn('Title voice unavailable')
         return undefined
       })
-    for (const name of Object.keys(levels) as Cue[]) {
-      fetch(clips[`../assets/jackpot/${name}.mp3`])
-        .then((response) => response.arrayBuffer())
-        .then((bytes) => decoder.decodeAudioData(bytes))
-        .then((buffer) => {
-          if (name === 'drums') this.longDrums = extendDrums(decoder, buffer)
-          this.buffers.set(name, buffer)
-          if (this.theme === name) this.startTheme()
-          if (this.rolling?.name === name) this.startBuild()
-        })
-        .catch(() => console.warn(`Music cue unavailable: ${name}`))
+    // The title percussion and both sides of the challenge splice are shared.
+    for (const name of ['rhythm', 'drums', 'victory'] as const) void this.load(name)
+  }
+
+  setLevel(level: number) {
+    const track = Math.min(5, Math.ceil(level / 2))
+    if (track === this.track) return
+    // Leave the previous loop playing until the new one can take over.
+    if (this.theme) this.play('waiting')
+    this.track = track
+    this.alternate = false
+    this.openingEnds = Infinity
+    for (const name of trackCues) {
+      this.buffers.delete(name)
+      void this.load(name, track)
     }
+  }
+
+  private async load(name: Cue, track = 0) {
+    const decoder = this.decoder
+    if (!decoder) return
+    const folder = track > 1 ? track + '/' : ''
+    const decode = async (path: string) => {
+      const response = await fetch(clips[`../assets/jackpot/${path}${name}.mp3`])
+      if (!response.ok) throw Error(response.statusText)
+      return decoder.decodeAudioData(await response.arrayBuffer())
+    }
+    let buffer: AudioBuffer
+    try {
+      buffer = await (folder ? decode(folder).catch(() => decode('')) : decode(''))
+    } catch {
+      console.warn(`Music cue unavailable: ${name}`)
+      return
+    }
+    if ((track && track !== this.track) || this.buffers.has(name)) return
+    if (name === 'drums') this.longDrums = extendDrums(decoder, buffer)
+    this.buffers.set(name, buffer)
+    if (this.theme === name) {
+      this.release?.()
+      this.startTheme({ attack: this.release ? 0.12 : undefined })
+    }
+    if (this.rolling?.name === name) this.startBuild()
   }
 
   connect(ctx: AudioContext, master: GainNode) {
@@ -208,7 +241,7 @@ export class Music {
       return
     }
     // The bonus has a long recorded decay. For victory, blend its final
-    // bar into the matching A minor bar of the loop, on the audio clock.
+    // bar into bar six of the current loop, on the audio clock.
     const join = origin + { start: buffer.duration - 0.92, bonus: 4.47, victory: 12 * victoryBeat }[name]
     const theme = this.sound(name, {
       ...playback,

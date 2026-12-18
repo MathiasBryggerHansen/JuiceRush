@@ -168,7 +168,11 @@ Music starts automatically with the game. If your browser blocks autoplay, the s
 
 The title highlights follow the spoken words in [juicerush.wav](src/assets/juicerush.wav) at the original playback speed. The music dips under the voice. The speaker button controls the voice, music and effects.
 
-The stereo clips in `src/assets/jackpot/` are excerpts from the supplied *Jackpot 80s.mp3*. Times below are seconds into the original recording.
+Levels 1–2 use the original *Jackpot 80s*. Levels 3–4, 5–6 and 7–8 use tracks 2, 3 and 4 respectively. Level 9 and all later levels use track 5, even when the scenery cycles. Choosing a card at a music change blends into the new loop. Reloading a run selects its current arrangement.
+
+The game loads only the current track's six excerpts plus the shared opening percussion, challenge drum roll and victory music. The cuts in `src/assets/jackpot/2/` through `5/` use each recording's own tempo. The second spin build leads directly into the eight-bar waiting loop. Both builds keep their landing in the same place relative to the final reel.
+
+Times below are seconds into the original *Jackpot 80s.mp3* for levels 1–2.
 
 | Clip | Source range | Trigger |
 | --- | --- | --- |

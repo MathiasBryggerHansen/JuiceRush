@@ -1,5 +1,5 @@
 import { levelPanel } from './ui/levels'
-import { chooseCard, pending, levelLength } from './engine/levels'
+import { chooseCard, pending, levelLength, levelOf } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
 import './ui/panels.css'
@@ -66,6 +66,7 @@ try {
   warned = false
 }
 const audio = new Synth(game.sound, () => renderSound(audio.playing))
+audio.music.setLevel(levelOf(game))
 const tanks = many('.tank')
 const stage = new Stage(audio, game, (f, n) => renderBalance(tanks[f], n, game))
 const spinButton = el<HTMLButtonElement>('#spin')
@@ -405,6 +406,7 @@ document.addEventListener('click', (e) => {
   }
   if (node.dataset.card !== undefined && !busy && ready && chooseCard(game, Number(node.dataset.card))) {
     modal().close()
+    audio.music.setLevel(levelOf(game))
     choosing = null
     percent = 0
     save()
@@ -443,6 +445,7 @@ document.addEventListener('click', (e) => {
     busy = false
     game = randomRun()
     game.sound = audio.enabled
+    audio.music.setLevel(levelOf(game))
     modal().close()
     stage.preview(-1)
     stage.sync(game)
