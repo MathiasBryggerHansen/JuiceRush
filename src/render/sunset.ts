@@ -1,6 +1,6 @@
 import { weather } from './world'
 import starlight from '../assets/starlight.webp'
-import { heartbeat } from '../fx/marquee'
+import { heartbeat, type LightWave } from '../fx/marquee'
 
 // Coordinates in the original paintings. Follow the painted stars and fill
 // the pockets of open sky between the palms, title and controls.
@@ -80,7 +80,7 @@ export class Sunset {
     beam.style.transform = `translate(${(x - 0.5) * 90}%, ${(y - 0.5) * 84}%)`
   }
 
-  update(delta: number, reduced: boolean, power: number, legendary: boolean, victory?: number) {
+  update(delta: number, reduced: boolean, power: number, legendary: boolean, victory?: number, drum?: number, front?: LightWave) {
     const winning = victory !== undefined
     const target = winning ? 1 : Math.min(1, power)
     const step = 1 - Math.exp(-delta * (target > this.energy ? 12 : 4))
@@ -88,22 +88,24 @@ export class Sunset {
     // Let the sky settle after a cue. Idle bulbs still light the title.
     if (!target && this.energy < 0.001) this.energy = 0
     this.time += delta * 2.15 * this.energy
+    // Let the same beat drive the sky and gold particles without speeding up the weather.
     const glow = winning ? 0.29 + heartbeat(victory) * 0.71
+      : drum !== undefined ? 0.36 + 0.28 * drum
       : legendary ? 0.45 + 0.12 * Math.sin(this.time * 1.6)
       : power * 0.16
     if (reduced) this.warmth = legendary ? 0.45 : 0
-    else if (winning) this.warmth = glow
+    else if (winning || drum !== undefined) this.warmth = glow
     else this.warmth += (glow - this.warmth) * (1 - Math.exp(-delta * 9))
     if (!reduced && Math.abs(glow - this.warmth) < 0.001) this.warmth = glow
-    weather(reduced, legendary || winning ? this.warmth : 0, victory)
+    weather(reduced, legendary || winning ? this.warmth : 0, victory, front)
     this.amber.style.opacity = String(this.warmth)
     this.reflections.hidden = reduced || winning || !power
-    if (this.energy || !this.still) this.twinkle()
+    if (this.energy || !this.still) this.twinkle(front)
     this.still = !this.energy
     return this.warmth
   }
 
-  private twinkle() {
+  private twinkle(front?: LightWave) {
     if (!this.warm || this.ctx.canvas.style.visibility === 'hidden') return
     const { ctx, energy, time } = this
     const { width, height } = ctx.canvas
@@ -112,11 +114,14 @@ export class Sunset {
     const ratio = Math.max(width / sourceWidth, height / (0.45 * (mobile ? 1846 : 941)))
     const offset = (width - sourceWidth * ratio) / 2
     const scale = ratio * (mobile ? 1.55 : 1)
+    const resolution = Math.min(2, devicePixelRatio)
     ctx.clearRect(0, 0, width, height)
     this.stars.forEach(([x, y], i) => {
       const phase = i * 2.4 + time * (1.7 + (i % 7) * 0.33)
-      const flare = (0.5 + 0.5 * Math.sin(phase)) ** 3
-      const size = scale * (0.65 + (i % 5) * 0.14) * (15 + 24 * flare + energy * (12 + 29 * flare))
+      const shimmer = (0.5 + 0.5 * Math.sin(phase)) ** 3
+      const pulse = front?.at((offset + x * ratio) / resolution, y * ratio / resolution) ?? 0
+      const flare = shimmer + (1 - shimmer) * pulse
+      const size = scale * (0.65 + (i % 5) * 0.14) * (15 + 24 * flare + energy * (12 + 29 * flare) + 24 * pulse)
       const left = offset + x * ratio - size / 2
       const top = y * ratio - size / 2
       const split = size * (0.02 + 0.038 * energy) * Math.sin(phase * 0.61)

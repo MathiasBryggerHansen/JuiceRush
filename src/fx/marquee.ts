@@ -34,6 +34,24 @@ export function drumPulse(elapsed: number) {
   return beatPulse(elapsed - challengeDuration)
 }
 
+type Frame = { x: number; y: number; width: number; height: number }
+export function lightWave(frame: Frame, time: number, strength: number, wide: boolean) {
+  const phase = wrap(time / victoryBeat)
+  const reach = Math.max(frame.width * 0.42, frame.y * 1.25) * (wide ? 1.32 : 1)
+  const radius = phase * reach
+  const intensity = strength * (1 - phase ** 3)
+  // Sample the same moving band at the location of each star and particle.
+  const at = (x: number, y: number) => {
+    const dx = Math.max(0, frame.x - x, x - frame.x - frame.width)
+    const dy = Math.max(0, frame.y - y, y - frame.y - frame.height)
+    const gap = (Math.sqrt(dx * dx + dy * dy) - radius) / (reach * 0.19)
+    return intensity * Math.max(0, 1 - gap * gap) ** 2
+  }
+  return { frame, radius, intensity, at }
+}
+
+export type LightWave = ReturnType<typeof lightWave>
+
 // Victory starts on the downbeat. Accent every other beat.
 export function heartbeat(seconds: number) {
   return beatPulse(seconds) * (Math.round(seconds / victoryBeat) % 2 ? 0.78 : 1)

@@ -1,5 +1,20 @@
 import { expect, it } from 'vitest'
-import { beatPeriod, heartbeat, introDuration, lampRow, lampBeat, titleSweep, wave } from './marquee'
+import { beatPeriod, heartbeat, introDuration, lampRow, lampBeat, lightWave, titleSweep, wave } from './marquee'
+
+it('carries each beat from the cabinet to nearby stars, then the distant scenery', () => {
+  const frame = { x: 200, y: 200, width: 600, height: 350 }
+  const start = lightWave(frame, 0, 1, false)
+  const near = lightWave(frame, beatPeriod / 8, 1, false)
+  const far = lightWave(frame, beatPeriod / 4, 1, false)
+  expect(start.at(500, 200)).toBe(1)
+  expect(start.at(500, 137)).toBe(0)
+  expect(near.at(500, 137)).toBeGreaterThan(0.9)
+  expect(near.at(500, 74)).toBe(0)
+  expect(far.at(500, 74)).toBeGreaterThan(0.8)
+  expect(far.at(74, 300)).toBeCloseTo(far.at(500, 74))
+  expect(lightWave(frame, beatPeriod / 4, 1, true).radius).toBeGreaterThan(far.radius)
+  expect(lightWave(frame, beatPeriod / 2, 1, false).radius).toBe(0)
+})
 
 it('answers each strong Legendary beat with a softer beat, then rests', () => {
   expect(heartbeat(0)).toBeCloseTo(1)

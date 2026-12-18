@@ -183,7 +183,7 @@ The stereo clips in `src/assets/jackpot/` are excerpts from the supplied *Jackpo
 
 Spin music starts with the wheels. Regular spins take 3.6 seconds from reel launch to final landing. Locks redistribute the stops across the moving wheels. With every wheel locked, the game goes straight to the reveal. Ticket collection and task payouts have their own timing.
 
-Legendary, Royal and Overflow spins normally take 4.6 seconds. All wheels launch as quickly as on a regular spin. The wheels brake more gradually as the targets get closer. The cabinet lights and challenge border pulse on the drum beat.
+Legendary, Royal and Overflow spins normally take 4.6 seconds. All wheels launch as quickly as on a regular spin. The wheels brake more gradually as the targets get closer. The cabinet lights, challenge border and sky glow pulse on the drum beat. Each beat sends a wave of light out from the cabinet, catching stars and particles as it passes. On Ember Coast it lights the volcano and its plume. The wave reaches farther during the extra bar and victory music. The scenery keeps moving at its usual pace.
 
 If the last moving wheel can still decide the challenge and you need just one fruit or one of each target, the drum roll adds one bar, bringing the spin to 6.391 seconds. The motor winds down, the blur clears and three clicks mark the final fruit crossings. Only locked and already revealed fruit count toward this decision. A close miss and a close win get the same treatment. Reduced motion keeps the regular spin timing and steady lights.
 

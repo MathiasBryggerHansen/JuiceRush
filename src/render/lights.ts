@@ -2,7 +2,7 @@ import { Container, Sprite, Texture } from 'pixi.js'
 import bulbArt from '../assets/bulb.webp'
 import rimArt from '../assets/marquee-rim.webp'
 import type { Effects } from '../fx/effects'
-import { beatPeriod, drumPulse, lampBeat, lampRow, titleSweep, wrap } from '../fx/marquee'
+import { beatPeriod, drumPulse, lampBeat, lampRow, lightWave, titleSweep, wrap } from '../fx/marquee'
 import { challengeDuration } from '../audio/timing'
 import { Sunset } from './sunset'
 
@@ -261,10 +261,21 @@ export class Lights {
     const overflow = this.cabinet.classList.contains('overflow-mode')
     const progress = this.duration ? this.age / this.duration : 0
     const fade = Math.max(0, Math.min(1, (this.duration - this.age) / 0.25))
-    const pulse = this.cue === 'challenge' ? drumPulse(this.age) * (0.25 + 0.75 * this.tension) : 0
+    const strength = 0.25 + 0.75 * this.tension
+    const pulse = this.cue === 'challenge' ? drumPulse(this.age) * strength : 0
+    const waveTime = this.victoryTime ?? (this.cue === 'challenge' ? this.age - challengeDuration : undefined)
+    const front = !reduced && waveTime !== undefined && this.rows.length
+      ? lightWave(this.rows[0].frame, waveTime, this.victoryTime === undefined ? strength : 1, waveTime >= 0)
+      : undefined
     if (this.cue === 'challenge') this.panel.style.setProperty('--drum-glow', String(0.35 + 0.65 * pulse))
     for (const row of this.rows) {
       const { inner, lamps, path, frame, trail, star, size } = row
+      if (!inner) {
+        const bloom = front ? front.intensity * Math.max(0, 1 - front.radius / (size * 15)) : 0
+        const diameter = size * (2.8 + 2.4 * bloom)
+        if (lamps[0].halo.width !== diameter)
+          for (const { halo } of lamps) halo.width = halo.height = diameter
+      }
       if (this.victoryTime !== undefined && !reduced) {
         const time = this.victoryTime
         const swap = Math.floor(time / beatPeriod) % 2 === Number(inner)
@@ -359,7 +370,9 @@ export class Lights {
       star.position.copyFrom(trail[0].position)
       star.alpha = power
     }
-    const warmth = this.sunset.update(delta, reduced, effectPower, legendary, this.victoryTime)
+    const warmth = this.sunset.update(
+      delta, reduced, effectPower, legendary, this.victoryTime, this.cue === 'challenge' ? pulse : undefined, front,
+    )
     if (this.victoryTime === undefined) this.reflectLamps(reduced, warmth)
   }
 }

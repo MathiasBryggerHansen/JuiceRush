@@ -1,4 +1,5 @@
 import drops from '../assets/falls-drops.webp'
+import type { LightWave } from '../fx/marquee'
 
 const sheets = import.meta.glob('../assets/particles-*.webp', { eager: true, import: 'default' })
 const sheet = new Image()
@@ -30,6 +31,7 @@ export function drawParticles(
   time: number,
   surge: number,
   elapsed: number,
+  light?: LightWave,
 ) {
   if (!sheet.complete || !sheet.naturalWidth) return
   // Both rows have matching silhouettes. Follow victory beats immediately
@@ -92,8 +94,13 @@ export function drawParticles(
     const phase = (start + time * speed) % 1
     const falling = world === 1 || world === 2 || world === 6
     const progress = world === 2 ? phase * (0.78 + 0.22 * phase) : falling ? phase : 1 - phase
-    const left = x * w + dx - size / 2
-    const top = progress * (h + size) - size
+    const cx = x * w + dx
+    const cy = progress * (h + size) - size / 2
+    const flash = light?.at(cx, cy) ?? 0
+    size *= 1 + flash * (world === 2 ? 0.35 : 0.85)
+    opacity += flash * 0.4
+    const left = cx - size / 2
+    const top = cy - size / 2
     if (angle) {
       ctx.save()
       ctx.translate(left + size / 2, top + size / 2)

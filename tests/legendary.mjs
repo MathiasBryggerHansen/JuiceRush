@@ -166,8 +166,11 @@ try {
     window.flashes = []
     const panel = document.querySelector('#legendary')
     new MutationObserver(() => {
-      if (Number(panel.style.getPropertyValue('--drum-glow')) > 0.9)
-        window.flashes.push(window.audioClock.currentTime)
+      const border = Number(panel.style.getPropertyValue('--drum-glow'))
+      if (border > 0.9) window.flashes.push({
+        time: window.audioClock.currentTime,
+        sky: Number(document.querySelector('#sunset .amber').style.opacity),
+      })
     }).observe(panel, { attributes: true, attributeFilter: ['style'] })
     window.glowingWheels = new Set()
     const record = () => {
@@ -201,9 +204,10 @@ try {
   const downbeat = drums.when + 4.607 + 1.791 - drums.offset
   assert(Math.abs(downbeat - drums.when - 6.391) < 0.01)
   const flashes = await page.evaluate(() => window.flashes)
-  assert(flashes.some(t => t > drums.when + 4.6), 'The extra bar should pulse')
-  for (const t of flashes) {
-    const beats = (downbeat - t) / (7.164 / 16)
+  assert(flashes.some(f => f.time > drums.when + 4.6), 'The extra bar should pulse')
+  for (const { time, sky } of flashes) {
+    assert(sky > 0.59, 'Sky and particle highlights should peak with the panel')
+    const beats = (downbeat - time) / (7.164 / 16)
     assert(Math.abs(beats - Math.round(beats)) < 0.22, 'Glow should peak with the drums')
   }
   const reveal = victory.when - victory.offset

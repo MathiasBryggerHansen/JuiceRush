@@ -1,5 +1,5 @@
 import palms from '../assets/tropic-dusk.webp'
-import { beatPeriod } from '../fx/marquee'
+import { beatPeriod, type LightWave } from '../fx/marquee'
 import { drawParticles, loadParticles } from './particles'
 const art = import.meta.glob('../assets/world-*.webp', { eager: true, import: 'default' }) as Record<
   string,
@@ -51,6 +51,7 @@ export function setWorld(next: number) {
   world = scene(next).n
   challengeStart = -Infinity
   loadParticles(world)
+  paintLight()
   // Keep the star canvas sized for the next scene, even behind volcanic smoke.
   sky.querySelector('canvas')!.style.visibility = world === 3 ? 'hidden' : ''
   canvas.style.mixBlendMode = world === 3 ? 'screen' : ''
@@ -68,6 +69,7 @@ let nextFrame = 0
 let frame: number | undefined
 let surge = 0
 let celebrationTime: number | undefined
+let light: LightWave | undefined
 let challengeStart = -Infinity
 
 // Only a newly revealed offer gets a burst, even if the player reloads mid-challenge.
@@ -76,10 +78,11 @@ export function onChallengeOffered() {
 }
 
 // The cabinet supplies the light level. The weather has its own 30 Hz clock.
-export function weather(reduced: boolean, light: number, victory?: number) {
-  surge = light
+export function weather(reduced: boolean, warmth: number, victory?: number, front?: LightWave) {
+  surge = warmth
+  light = front
   celebrationTime = victory
-  if (reduced || !light || victory !== undefined) challengeStart = -Infinity
+  if (reduced || !warmth || victory !== undefined) challengeStart = -Infinity
   canvas.hidden = reduced
   if (reduced) {
     if (frame !== undefined) cancelAnimationFrame(frame)
@@ -130,7 +133,8 @@ function paint(now: number) {
       ctx.fillRect(dx, y * h, w, 1)
     }
   }
-  drawParticles(ctx, world, w, h, time, surge, elapsed)
+  if (light) drawWave(light)
+  drawParticles(ctx, world, w, h, time, surge, elapsed, light)
   if (surge > 0) drawGlow(w, h, surge)
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
@@ -147,20 +151,56 @@ gradient.addColorStop(1, '#ff174400')
 glowCtx.fillStyle = gradient
 glowCtx.fillRect(0, 0, 256, 256)
 
+// A gold core picks up the local sky colour as it spreads. Keep the wash
+// behind the controls and reuse one texture for all four edges.
+const spill = document.createElement('canvas')
+spill.width = spill.height = 256
+function paintLight() {
+  const tint = ['#ff7728', '#42dfff', '#ff4614', '#ff68c7', '#ff98de', '#39ffbc', '#53baff', '#ce7aff', '#ff6045'][world - 1]
+  const c = spill.getContext('2d')!
+  const g = c.createRadialGradient(128, 128, 0, 128, 128, 128)
+  g.addColorStop(0, '#ffdb72')
+  g.addColorStop(0.35, tint + 'b0')
+  g.addColorStop(1, tint + '00')
+  c.clearRect(0, 0, 256, 256)
+  c.fillStyle = g
+  c.fillRect(0, 0, 256, 256)
+}
+
+function drawWave({ frame, radius, intensity }: LightWave) {
+  const { x, y, width, height } = frame
+  const depth = width * 0.065 + radius * 0.24
+  const span = width * 0.37 + radius * 0.65
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = 0.42 * intensity
+  for (const dir of [-1, 1]) {
+    const edgeX = x + width / 2 + dir * (width / 2 + radius)
+    const edgeY = y + height / 2 + dir * (height / 2 + radius)
+    for (const side of [-1, 1]) {
+      ctx.drawImage(spill, x + width * (0.5 + side * 0.23) - span, edgeY - depth, 2 * span, 2 * depth)
+      ctx.drawImage(spill, edgeX - depth, y + height * (0.5 + side * 0.23) - span, 2 * depth, 2 * span)
+    }
+  }
+  ctx.restore()
+}
+
 function drawEruption(w: number, h: number) {
   // Anchor the vent to each painting using the same top-centered crop as CSS.
   const mobile = image.naturalHeight > image.naturalWidth
   const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight)
+  const ventX = (w - image.naturalWidth * scale) / 2 + (mobile ? 744 : 1438) * scale
+  const ventY = (mobile ? 269 : 192) * scale
   ctx.save()
-  ctx.translate((w - image.naturalWidth * scale) / 2, 0)
+  ctx.translate(ventX, ventY)
   ctx.scale(scale, scale)
-  ctx.translate(mobile ? 744 : 1438, mobile ? 269 : 192)
   ctx.globalCompositeOperation = 'lighter'
 
   // The vent flares first, then its light travels up and across the ash plume.
   const pulse = (delay: number) => (0.5 + 0.5 * Math.cos((time - delay) * 2.2)) ** 3
   const heat = (x: number, y: number, rx: number, ry: number, strength: number) => {
-    ctx.globalAlpha = Math.min(1, strength * (1 + surge * 0.6))
+    const flash = light?.at(ventX + x * scale, ventY + y * scale) ?? 0
+    ctx.globalAlpha = Math.min(1, strength * (1 + surge * 0.6) + flash * 0.32)
     ctx.drawImage(glow, x - rx, y - ry, rx * 2, ry * 2)
   }
   const flare = pulse(0)
