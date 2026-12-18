@@ -181,7 +181,11 @@ The stereo clips in `src/assets/jackpot/` are excerpts from the supplied *Jackpo
 | drums | 174.636–179.600 | Legendary or Overflow spin |
 | victory | 179.243–186.407 | Successful challenge reveal |
 
-Spin music starts with the wheels. During the opening, an extra percussion track plays under the melody. Later spins use full-band builds. Shorter spins start partway through the clip so the downbeat lands with the last moving wheel. Skip fades the build.
+Spin music starts with the wheels. Regular spins take 3.6 seconds from reel launch to final landing. Locks redistribute the stops across the moving wheels. With every wheel locked, the game goes straight to the reveal. Ticket collection and task payouts have their own timing.
+
+Legendary, Royal and Overflow spins take 4.6 seconds. As the wheels slow, the motor winds down, the blur clears and the cabinet lights pulse. Three distinct clicks mark the final fruit crossings. Wins and misses use the same timing. Reduced motion keeps the regular spin timing and steady lights.
+
+During the opening, an extra percussion track plays under the melody. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build.
 
 On a Legendary win, the drum roll and victory music share one downbeat. The lights pulse every two beats for the first two bars. The waiting loop fades in during the final bar, or during the recorded decay of a regular bonus. Edit the mix in `src/audio/music.ts` and the shared victory tempo in `src/audio/timing.ts`.
 

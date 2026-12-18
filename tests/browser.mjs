@@ -346,7 +346,7 @@ try {
   const music = await page.evaluate(() => window.music)
   assert(music[0].duration > 16, 'Expected the full opening theme')
   const build = music.at(-1)
-  assert(build.duration < 4.1 && build.duration - build.offset >= 3.636, 'Music must cover the entire spin')
+  assert(build.duration < 4.1 && build.duration - build.offset >= 3.6, 'Music must cover the entire spin')
   assert(build.delay <= 0.01, 'The spin track should start immediately')
   await page.waitForTimeout(305)
   await shot('reels')
@@ -430,6 +430,17 @@ try {
   assert(themes[0].delay <= 0.01)
   assert.equal((await read()).stats.spins, 0)
   assert((await read()).wheels.every((w) => w.tiers.every((t) => !t)))
+  // Only wheel one moves. Its opening percussion should still reach the same downbeat.
+  const solo = createGame(129)
+  for (let i = 1; i < 7; i++) hold(solo, i)
+  await load(solo)
+  await click('#spin')
+  await page.waitForFunction(() => window.rolling === 1)
+  const rhythm = await page.evaluate(() => window.music.at(-1))
+  assert(Math.abs(3.614 - rhythm.offset - 3.6) < 0.01)
+  await click('#skip')
+  await done()
+  await page.waitForFunction(() => window.rolling === 0)
   // Start with a paying row that has no prior win. Repeat from an unheld
   // outcome to check the fee and the blocked path independently of cooldown.
   const kept = createGame(129)

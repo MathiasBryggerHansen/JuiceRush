@@ -1,4 +1,4 @@
-import { ramp, slotsPerSecond } from '../fx/reel'
+import { type ReelMotion, slotsPerSecond } from '../fx/reel'
 
 // One seamless second of a spinning mechanism. The motor, ratchet and
 // cabinet vibration all follow the same slightly uneven rotation.
@@ -36,7 +36,7 @@ export function roll(
   bus: GainNode,
   buffer: AudioBuffer,
   i: number,
-  duration: number,
+  motion: ReelMotion,
   count: number,
 ) {
   const now = ctx.currentTime
@@ -47,14 +47,18 @@ export function roll(
   pan.pan.value = (i - 3) * 0.18
   const volume = ctx.createGain()
   source.connect(volume).connect(pan).connect(bus)
-  // Offset each wheel slightly so the individual teeth don't strike in unison.
-  const rate = 1 + (i - 3) * 0.0007
-  source.playbackRate.setValueAtTime(0.42, now)
-  source.playbackRate.linearRampToValueAtTime(rate, now + ramp)
-  source.playbackRate.setValueAtTime(rate, now + duration - ramp)
-  source.playbackRate.linearRampToValueAtTime(0.45, now + duration)
+  const { duration, speed, peakRate, ticks } = motion
+  const rates = Float32Array.from({ length: 129 }, (_, j) =>
+    Math.max(0.18, peakRate * speed(duration * j / 128)))
+  source.playbackRate.setValueCurveAtTime(rates, now, duration)
+  const level = 0.59 / Math.sqrt(count)
   volume.gain.setValueAtTime(0, now)
-  volume.gain.linearRampToValueAtTime(0.59 / Math.sqrt(count), now + 0.11)
+  volume.gain.linearRampToValueAtTime(level, now + 0.11)
+  // Hand off to discrete, full-pitch clicks as the last fruits pass.
+  if (ticks.length) {
+    volume.gain.setValueAtTime(level, now + ticks[0] - 0.25)
+    volume.gain.linearRampToValueAtTime(0, now + ticks[0])
+  }
   source.start(now, i * 0.334)
   // Bound the loop even when a background tab suspends the animation clock.
   volume.gain.setTargetAtTime(0, now + duration, 0.012)

@@ -1,6 +1,7 @@
 import { reelBuffer, roll } from './reel'
 import { Music } from './music'
 import { victoryBeat } from './timing'
+import type { ReelMotion } from '../fx/reel'
 
 // Short enveloped voices, with a compressor so dense cascades stay comfortable.
 export class Synth {
@@ -111,10 +112,14 @@ export class Synth {
     this.tick(0.32, 2850, 0.068)
     this.tone(318, 196, 0.13, 0.15, 'triangle', 0.068)
   }
-  spinReel(i: number, duration: number, count: number) {
+  spinReel(i: number, motion: ReelMotion, count: number) {
     if (!this.ctx) return
     this.mechanism ??= reelBuffer(this.ctx)
-    this.wheels.set(i, roll(this.ctx, this.bus!, this.mechanism, i, duration, count))
+    this.wheels.set(i, roll(this.ctx, this.bus!, this.mechanism, i, motion, count))
+  }
+  ratchet(i: number) {
+    this.tick(0.34, 1850)
+    this.tone(380, 165, 0.09, 0.14, 'triangle', 0, (i - 3) * 0.18)
   }
   stopReels() {
     this.wheels.forEach((release) => release())

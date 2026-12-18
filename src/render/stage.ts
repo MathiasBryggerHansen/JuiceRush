@@ -301,7 +301,7 @@ export class Stage {
       s.texture = dry ? this.textures.dry[f] : this.textures.tiers[artTier(tier)][f]
       s.position.set(p.x, p.y)
       const scale = this.size / Math.max(s.texture.width, s.texture.height)
-      s.scale.set(scale, scale * (moving ? 1.12 : 1))
+      s.scale.set(scale, scale * (moving ? 1 + 0.14 * reel.blur.uniforms.uForce : 1))
       s.visible = moving || (j > 0 && j < 4)
       if (s.filters?.length) s.filters = []
       if (j > 0 && j < 4) this.upgrades.set(s, f, dry || moving ? 0 : tier)
@@ -1029,8 +1029,8 @@ export class Stage {
       }
       const baskets = this.challengeBaskets(after, before.locks)
       if (baskets?.last === -1) tl.call(baskets.show, [], spinAt)
-      const last = before.wheels.map((_, i) => before.locks.includes(i)).lastIndexOf(false)
-      const delay = bet && !this.reduceMotion.matches ? 0.48 : 0
+      const challenge = !!bet && !this.reduceMotion.matches
+      let order = 0
       let stop = 0.12
       if (moving) tl.call(() => this.audio.lever(), [], spinAt)
       this.reels.forEach((reel, i) => {
@@ -1039,8 +1039,15 @@ export class Stage {
         const destination = after.wheels[i]
         const length = w.strip.length
         const offset = (w.stop - destination.stop + length) % length
-        const { duration: t, distance, ease, land } = reelMotion(i, offset, length, last === i ? delay : 0)
+        const motion = reelMotion(order++, moving, offset, length, challenge)
+        const { duration: t, distance, ease, land, ticks } = motion
         stop = land
+        ticks.forEach((time, j) => {
+          tl.call(() => {
+            this.audio.ratchet(i)
+            if (j === ticks.length - 1) this.lights.pulse(0.75)
+          }, [], spinAt + time)
+        })
         tl.to(
           reel,
           {
@@ -1048,12 +1055,12 @@ export class Stage {
             duration: t,
             ease,
             onStart: () => {
-              this.audio.spinReel(i, t, moving)
+              this.audio.spinReel(i, motion, moving)
               reel.group.filters = [reel.blur.filter]
             },
             onUpdate: () => {
-              const left = distance - reel.d
-              reel.blur.uniforms.uForce = Math.min(0.85, left * 0.28, reel.d * 0.47)
+              const speed = motion.speed(tl.time() - spinAt)
+              reel.blur.uniforms.uForce = 0.85 * speed ** 1.5
               this.paint(i, w, true)
             },
           },
@@ -1063,7 +1070,6 @@ export class Stage {
           () => {
             reel.group.filters = []
             reel.blur.uniforms.uForce = 0
-            this.audio.stop(i)
           },
           [],
           spinAt + t,
@@ -1083,6 +1089,8 @@ export class Stage {
             onComplete: () => {
               reel.d = 0
               this.paint(i, destination)
+              this.audio.stop(i)
+              if (challenge) this.lights.pulse(0.2 + 0.8 * (land / stop) ** 2)
               onLand(i)
               if (baskets?.last === i) baskets.show()
             },
@@ -1093,7 +1101,7 @@ export class Stage {
       if (moving) {
         tl.call(
           () => {
-            this.lights.play('spin', stop)
+            this.lights.play(challenge ? 'challenge' : 'spin', stop)
             this.audio.music.build(stop, !!bet)
           },
           [],

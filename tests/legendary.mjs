@@ -192,6 +192,7 @@ try {
   await checkMusic(7.164)
   const [drums, victory, loop] = await page.evaluate(() => window.music.slice(-3))
   const downbeat = drums.when + 4.607 - drums.offset
+  assert(Math.abs(downbeat - drums.when - 4.6) < 0.01)
   const reveal = victory.when - victory.offset
   assert(Math.abs(reveal - downbeat) < 1 / 44100, 'Victory should continue the same drum hit')
   assert(loop.loop && Math.abs(loop.duration - 14.383) < 0.06)
@@ -241,6 +242,13 @@ try {
   assert.deepEqual((await read()).juice, favorable.juice)
   await page.waitForTimeout(900)
   await shot('favorable')
+  // The rightmost five reels are locked. The two remaining reels get the full drum roll.
+  await click('#spin')
+  await checkMusic(4.964)
+  const shortBoard = await page.evaluate(() => window.music.at(-1))
+  assert(Math.abs(4.607 - shortBoard.offset - 4.6) < 0.01)
+  await click('#skip')
+  await done()
   await page.setViewportSize({ width: 390, height: 844 })
   await load(winSetup)
   await click('#spin')

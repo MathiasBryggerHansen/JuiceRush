@@ -5,7 +5,7 @@ import type { Effects } from '../fx/effects'
 import { beatPeriod, lampBeat, lampRow, titleSweep, wrap } from '../fx/marquee'
 import { Sunset } from './sunset'
 
-type Cue = 'idle' | 'intro' | 'spin' | 'pour' | 'drain' | 'win'
+type Cue = 'idle' | 'intro' | 'spin' | 'challenge' | 'pour' | 'drain' | 'win'
 type Box = { x: number; y: number; width: number; height: number }
 const gold = 0xffae38
 const ice = 0x37deff
@@ -81,6 +81,7 @@ export class Lights {
   private cue: Cue = 'idle'
   private duration = 0
   private age = 0
+  private pulseStrength = 0
   private clock = 0
   private cabinet = document.querySelector('main')!
   private sunset = new Sunset()
@@ -143,6 +144,10 @@ export class Lights {
     this.cue = cue
     this.duration = duration
     this.age = 0
+  }
+
+  pulse(strength: number) {
+    this.pulseStrength = strength
   }
 
   startTitle(clock: () => number) {
@@ -241,6 +246,7 @@ export class Lights {
   update(delta: number, reduced: boolean, effectPower: number) {
     this.clock += delta
     this.age += delta
+    this.pulseStrength = reduced ? 0 : this.pulseStrength * Math.exp(-delta * 7)
     if (this.cue !== 'idle' && (reduced || this.age >= this.duration)) this.play('idle')
     if (this.titleClock) {
       const seconds = reduced ? Infinity : this.titleClock()
@@ -285,6 +291,11 @@ export class Lights {
           head = direction * this.age * (inner ? 0.35 : 0.49) * (1 + progress * 0.6)
           power = (0.46 + 0.54 * progress) * fade
           break
+        case 'challenge':
+          // Slow both rows down with the last reel, leaving the glow on each stop.
+          head = direction * this.age * (inner ? 0.56 : 0.78) * (1 - 0.47 * progress ** 1.12)
+          power = (0.46 + 0.54 * progress) * fade
+          break
         case 'pour':
           head = 0.75 + direction * progress ** 1.6 * (inner ? 1.5 : 2.5)
           color = inner ? 0x56ffae : ice
@@ -310,13 +321,13 @@ export class Lights {
         // Keep the scenery moving between Legendary cues without adding reel trails.
         const reflection = legendary && power < 0.54 ? { ...row.beam, power: 0.54 } : row.beam
         this.sunset.reflect(inner, reflection)
-        effectPower = Math.max(effectPower, reflection.power, this.cue === 'spin' ? 0.85 : 0)
+        effectPower = Math.max(effectPower, reflection.power, this.cue === 'spin' || this.cue === 'challenge' ? 0.85 : 0)
       }
       for (const { turn, lens, halo } of lamps) {
         const distance = (head - turn) * direction
         const wave = 0.5 + 0.5 * Math.cos(distance * repeats * Math.PI * 2)
         const tail = Math.max(0, 1 - wrap(distance + 0.008) * 7) ** 2
-        const level = reduced ? 0.65 : 0.23 + 0.55 * wave + power * (0.25 * wave + tail)
+        const level = reduced ? 0.65 : 0.23 + 0.55 * wave + power * (0.25 * wave + tail) + 0.5 * this.pulseStrength
         lens.texture = texture
         halo.tint = color
         lens.alpha = Math.min(1, 0.36 + level)
