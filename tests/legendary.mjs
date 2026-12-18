@@ -163,6 +163,12 @@ try {
   }
   await page.evaluate(() => {
     window.steps = []
+    window.flashes = []
+    const panel = document.querySelector('#legendary')
+    new MutationObserver(() => {
+      if (Number(panel.style.getPropertyValue('--drum-glow')) > 0.9)
+        window.flashes.push(window.audioClock.currentTime)
+    }).observe(panel, { attributes: true, attributeFilter: ['style'] })
     window.glowingWheels = new Set()
     const record = () => {
       for (const cell of document.querySelectorAll('.cell.secured')) {
@@ -185,14 +191,21 @@ try {
   assert(await page.locator('#decline').isDisabled())
   assert(await page.locator('#decline').isHidden())
   await page.waitForTimeout(990)
-  await checkMusic(4.964)
+  await checkMusic(6.755)
+  assert(await page.locator('#legendary.drums').isVisible())
   assert.equal(await page.evaluate(() => window.music.some((cue) => Math.abs(cue.duration - 7.164) < 0.06)), false)
   await shot('rolling')
   await page.waitForSelector('#win-art')
   await checkMusic(7.164)
   const [drums, victory, loop] = await page.evaluate(() => window.music.slice(-3))
-  const downbeat = drums.when + 4.607 - drums.offset
-  assert(Math.abs(downbeat - drums.when - 4.6) < 0.01)
+  const downbeat = drums.when + 4.607 + 1.791 - drums.offset
+  assert(Math.abs(downbeat - drums.when - 6.391) < 0.01)
+  const flashes = await page.evaluate(() => window.flashes)
+  assert(flashes.some(t => t > drums.when + 4.6), 'The extra bar should pulse')
+  for (const t of flashes) {
+    const beats = (downbeat - t) / (7.164 / 16)
+    assert(Math.abs(beats - Math.round(beats)) < 0.22, 'Glow should peak with the drums')
+  }
   const reveal = victory.when - victory.offset
   assert(Math.abs(reveal - downbeat) < 1 / 44100, 'Victory should continue the same drum hit')
   assert(loop.loop && Math.abs(loop.duration - 14.383) < 0.06)
@@ -242,13 +255,15 @@ try {
   assert.deepEqual((await read()).juice, favorable.juice)
   await page.waitForTimeout(900)
   await shot('favorable')
-  // The rightmost five reels are locked. The two remaining reels get the full drum roll.
+  // One Lemon short at the last reel. A miss gets the same extra bar as a win.
   await click('#spin')
-  await checkMusic(4.964)
+  await checkMusic(6.755)
   const shortBoard = await page.evaluate(() => window.music.at(-1))
-  assert(Math.abs(4.607 - shortBoard.offset - 4.6) < 0.01)
+  assert.equal((await read()).last.gamble.won, false)
+  assert(Math.abs(4.607 + 1.791 - shortBoard.offset - 6.391) < 0.01)
   await click('#skip')
   await done()
+  assert.equal(await page.locator('#legendary.drums').count(), 0)
   await page.setViewportSize({ width: 390, height: 844 })
   await load(winSetup)
   await click('#spin')
@@ -265,6 +280,15 @@ try {
   assert.deepEqual(await read(), g)
   const m = createGame(21)
   spin(m)
+  // Two Lemons short going into the final reel. Keep the standard 4.6 seconds.
+  await load(m)
+  await click('#accept')
+  await click('#spin')
+  await checkMusic(4.964)
+  const standard = await page.evaluate(() => window.music.at(-1))
+  assert(Math.abs(4.607 - standard.offset - 4.6) < 0.01)
+  await click('#skip')
+  await done()
   await load(m)
   await shot('mobile')
   await click('#decline')
@@ -295,6 +319,8 @@ try {
   assert(still.every((difference) => difference < 2), 'Expected stationary lamps, got ' + still)
   await click('#accept')
   await click('#spin')
+  await checkMusic(4.964)
+  assert.equal(await page.locator('#legendary.drums').count(), 0)
   await click('#skip')
   await done()
   spin(m, 80)

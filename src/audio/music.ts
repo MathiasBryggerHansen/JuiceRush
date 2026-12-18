@@ -1,5 +1,5 @@
 import voiceUrl from '../assets/juicerush.wav'
-import { victoryBeat } from './timing'
+import { challengeDuration, drumBar, victoryBeat } from './timing'
 
 const clips = import.meta.glob<string>('../assets/jackpot/*.mp3', {
   eager: true,
@@ -26,7 +26,29 @@ type Theme = Exclude<Cue, Build>
 const downbeat = { rhythm: 3.614, spin: 3.665, rise: 3.611, drums: 203168 / 44100 }
 const spliceFade = 0.022
 
+// Repeat four beats between snare hits, after the penultimate reel lands.
+// The original attack, final fill and transition to victory stay intact.
+function extendDrums(ctx: OfflineAudioContext, drums: AudioBuffer) {
+  const rate = drums.sampleRate
+  const bar = Math.round(drumBar * rate)
+  const start = Math.round(3.887 * rate)
+  const fade = Math.round(spliceFade * rate)
+  const extended = ctx.createBuffer(drums.numberOfChannels, drums.length + bar, rate)
+  for (let channel = 0; channel < drums.numberOfChannels; channel++) {
+    const src = drums.getChannelData(channel)
+    const dst = extended.getChannelData(channel)
+    dst.set(src.subarray(0, start))
+    dst.set(src.subarray(start - bar), start)
+    for (let i = 0; i < fade; i++) {
+      const angle = i / fade * Math.PI / 2
+      dst[start + i] = src[start + i] * Math.cos(angle) + dst[start + i] * Math.sin(angle)
+    }
+  }
+  return extended
+}
+
 type Playback = {
+  buffer?: AudioBuffer
   when?: number
   offset?: number
   attack?: number
@@ -43,9 +65,10 @@ export class Music {
   private introId = 0
   private readonly recording?: Promise<AudioBuffer | undefined>
   private buffers = new Map<Cue, AudioBuffer>()
+  private longDrums?: AudioBuffer
   private release?: () => void
   private openingEnds = Infinity
-  private rolling?: { name: Build; end: number; release?: (when?: number, fade?: number) => void }
+  private rolling?: { name: Build; end: number; extended: boolean; release?: (when?: number, fade?: number) => void }
 
   constructor() {
     // Prepare the music alongside the artwork, before the first Spin gesture.
@@ -63,6 +86,7 @@ export class Music {
         .then((response) => response.arrayBuffer())
         .then((bytes) => decoder.decodeAudioData(bytes))
         .then((buffer) => {
+          if (name === 'drums') this.longDrums = extendDrums(decoder, buffer)
           this.buffers.set(name, buffer)
           if (this.theme === name) this.startTheme()
           if (this.rolling?.name === name) this.startBuild()
@@ -118,7 +142,8 @@ export class Music {
 
   build(seconds: number, legendary: boolean) {
     if (!this.output) return
-    const now = this.output.context.currentTime
+    const ctx = this.output.context
+    const now = ctx.currentTime
     // Keep the intro running and add only percussion under its melody.
     const opening = this.theme === 'start' && now + seconds < this.openingEnds
     const name = legendary ? 'drums' : opening ? 'rhythm' : this.alternate ? 'rise' : 'spin'
@@ -128,17 +153,21 @@ export class Music {
       this.release = undefined
       this.theme = undefined
     }
-    this.rolling = { name, end: now + seconds }
+    this.rolling = { name, end: now + seconds, extended: legendary && seconds > challengeDuration }
     this.startBuild()
+    return () => ctx.state === 'running' ? ctx.currentTime - now : undefined
   }
 
   private startBuild() {
     if (!this.rolling || !this.output) return
-    const { name, end } = this.rolling
+    const { name, end, extended } = this.rolling
     const when = this.output.context.currentTime
     const left = end - when
     if (left <= 0) return
-    this.rolling.release = this.sound(name, { when, offset: Math.max(0, downbeat[name] - left) })
+    const beat = downbeat[name] + (extended ? drumBar : 0)
+    this.rolling.release = this.sound(name, {
+      when, offset: Math.max(0, beat - left), buffer: extended ? this.longDrums : undefined,
+    })
   }
 
   play(name: Theme) {
@@ -201,8 +230,7 @@ export class Music {
     }
   }
 
-  private sound(name: Cue, { when, offset = 0, attack = 0.065, fadeAt, ended }: Playback) {
-    const buffer = this.buffers.get(name)
+  private sound(name: Cue, { buffer = this.buffers.get(name), when, offset = 0, attack = 0.065, fadeAt, ended }: Playback) {
     if (!this.output || !this.backing || !buffer) return
     const ctx = this.output.context
     when ??= ctx.currentTime

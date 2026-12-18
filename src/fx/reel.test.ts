@@ -1,12 +1,28 @@
 import { expect, it } from 'vitest'
+import { challengeDuration, drumBar, victoryBeat } from '../audio/timing'
+import { createGame } from '../engine/game'
+import { challengeStops } from './challenge'
+import { drumPulse } from './marquee'
 import { kick, reelMotion, settle } from './reel'
+
+const offer = { fruit: 0, goal: 2, other: 1, otherGoal: 1, tier: 0, multiplier: 2 }
+const close = { land: challengeDuration + drumBar, tension: 1, brake: 0.68 }
 
 it('keeps the reveal on the same downbeat with one to seven moving reels', () => {
   for (const challenge of [false, true]) {
     for (let count = 1; count <= 7; count++) {
+      const g = createGame(12)
+      g.locks = g.wheels.slice(count).map((_, i) => i + count)
+      const stops = challenge ? challengeStops(g, g.wheels, offer) : undefined
       let previous = 0
       for (let order = 0; order < count; order++) {
-        const { duration, land } = reelMotion(order, count, 0, 15, challenge)
+        const { duration, land, speed } = reelMotion(order, count, 0, 15, stops?.[order])
+        expect(speed(0.11)).toBeCloseTo(0.5)
+        expect(speed(0.22)).toBe(1)
+        if (challenge) {
+          expect(drumPulse(land)).toBeCloseTo(1)
+          expect(drumPulse(land - victoryBeat / 2)).toBe(0)
+        }
         expect(duration + kick + settle).toBeCloseTo(land)
         expect(land).toBeGreaterThan(previous)
         previous = land
@@ -17,9 +33,11 @@ it('keeps the reveal on the same downbeat with one to seven moving reels', () =>
 })
 
 it.each([false, true])('brakes onto every chosen symbol (challenge %s)', (challenge) => {
+  const g = createGame(12)
+  const stops = challenge ? challengeStops(g, g.wheels, offer) : undefined
   for (let i = 0; i < 7; i++) {
     for (let offset = 0; offset < 15; offset++) {
-      const { distance, ease } = reelMotion(i, 7, offset, 15, challenge)
+      const { distance, ease } = reelMotion(i, 7, offset, 15, stops?.[i])
       expect(distance).toBeGreaterThanOrEqual(15)
       expect(distance % 15).toBe(offset)
       expect(ease(0)).toBe(0)
@@ -32,9 +50,13 @@ it.each([false, true])('brakes onto every chosen symbol (challenge %s)', (challe
 
 it('spaces the last challenge clicks farther apart on exact fruit crossings', () => {
   for (let offset = 0; offset < 15; offset++) {
-    const { ticks, duration, distance, ease, speed } = reelMotion(0, 1, offset, 15, true)
+    const { ticks, duration, distance, ease, speed, peakRate } = reelMotion(0, 1, offset, 15, close)
+    const normal = reelMotion(0, 1, offset, 15, { ...close, land: 4.6 })
+    expect(peakRate).toBeCloseTo(normal.peakRate)
+    expect(distance % 15).toBe(offset)
+    expect(distance * ease(3.71 / duration)).toBeCloseTo(normal.distance * normal.ease(3.71 / normal.duration))
     expect(ticks).toHaveLength(3)
-    expect(ticks[0]).toBeGreaterThan(3.4)
+    expect(ticks[0]).toBeGreaterThan(5)
     expect(ticks[2] - ticks[1]).toBeGreaterThan(ticks[1] - ticks[0])
     expect(duration - ticks[2]).toBeGreaterThan(ticks[2] - ticks[1])
     ticks.forEach((time, i) => {
@@ -42,6 +64,43 @@ it('spaces the last challenge clicks farther apart on exact fruit crossings', ()
       expect(speed(time)).toBeLessThan(speed(time - 0.1))
     })
   }
-  expect(reelMotion(0, 2, 0, 15, true).ticks).toEqual([])
-  expect(reelMotion(0, 1, 0, 15, false).ticks).toEqual([])
+  expect(reelMotion(0, 1, 0, 15).ticks).toEqual([])
+})
+
+it('gives a live final reel the same extra bar for a win and a miss', () => {
+  const g = createGame(12)
+  g.locks = [0, 1, 2, 3, 4]
+  for (const w of g.wheels) w.strip.fill(3)
+  g.wheels[0].strip[0] = 0
+  g.wheels[1].strip[0] = 1
+  g.wheels[5].strip[4] = g.wheels[6].strip[4] = 0
+  const landed = structuredClone(g.wheels)
+  const miss = challengeStops(g, landed, offer)
+  expect(miss[1].land).toBeCloseTo(6.391)
+  landed[6].stop = 4
+  expect(challengeStops(g, landed, offer)).toEqual(miss)
+  landed[5].stop = 4
+  const secured = challengeStops(g, landed, offer)
+  expect(secured[0]).toEqual(miss[0])
+  expect(secured[1]).toEqual({ land: 4.6, tension: 0, brake: 0.22 })
+})
+
+it('checks joint reachability including dry copies, baskets and repeated crossings', () => {
+  const g = createGame(12)
+  g.locks = [0, 1, 2, 3, 4, 5]
+  for (const w of g.wheels) w.strip.fill(3)
+  g.wheels[0].strip[0] = 0
+  const last = g.wheels[6]
+  last.strip[0] = 0
+  last.strip[7] = 1
+  const plan = () => challengeStops(g, g.wheels, offer)[0]
+  expect(plan().tension).toBe(0)
+  last.strip[0] = 2
+  last.tiers[0] = 2
+  expect(plan().land).toBeCloseTo(6.391)
+  last.dry = last.strip.map((_, i) => i === 0)
+  expect(plan().tension).toBe(0)
+  // Both of these lines cross the same locked Lemon, leaving only Orange.
+  g.lines = [0, 1, 3]
+  expect(plan().land).toBeCloseTo(6.391)
 })

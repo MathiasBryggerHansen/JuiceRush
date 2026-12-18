@@ -31,6 +31,7 @@ import { AdaptiveResolution, stageResolution } from './resolution'
 import {rulesFor,modifier} from '../engine/levels'
 import { pourSequence } from '../fx/pour'
 import { kick, reelMotion, settle } from '../fx/reel'
+import { challengeStops } from '../fx/challenge'
 import { juiceBall, stream } from '../fx/stream'
 import { infusion, liquid, motionBlur, plasma, shader, shrivel } from '../fx/shaders'
 import { artTier, colors, loadFruitTextures, shadowSize } from './fruit'
@@ -1029,7 +1030,7 @@ export class Stage {
       }
       const baskets = this.challengeBaskets(after, before.locks)
       if (baskets?.last === -1) tl.call(baskets.show, [], spinAt)
-      const challenge = !!bet && !this.reduceMotion.matches
+      const stops = bet && !this.reduceMotion.matches ? challengeStops(before, after.wheels, bet) : undefined
       let order = 0
       let stop = 0.12
       if (moving) tl.call(() => this.audio.lever(), [], spinAt)
@@ -1039,15 +1040,11 @@ export class Stage {
         const destination = after.wheels[i]
         const length = w.strip.length
         const offset = (w.stop - destination.stop + length) % length
-        const motion = reelMotion(order++, moving, offset, length, challenge)
+        const rank = order++
+        const motion = reelMotion(rank, moving, offset, length, stops?.[rank])
         const { duration: t, distance, ease, land, ticks } = motion
         stop = land
-        ticks.forEach((time, j) => {
-          tl.call(() => {
-            this.audio.ratchet(i)
-            if (j === ticks.length - 1) this.lights.pulse(0.75)
-          }, [], spinAt + time)
-        })
+        for (const time of ticks) tl.call(() => this.audio.ratchet(i), [], spinAt + time)
         tl.to(
           reel,
           {
@@ -1090,7 +1087,7 @@ export class Stage {
               reel.d = 0
               this.paint(i, destination)
               this.audio.stop(i)
-              if (challenge) this.lights.pulse(0.2 + 0.8 * (land / stop) ** 2)
+              if (stops?.[rank + 1]) this.lights.tension = stops[rank + 1].tension
               onLand(i)
               if (baskets?.last === i) baskets.show()
             },
@@ -1101,8 +1098,9 @@ export class Stage {
       if (moving) {
         tl.call(
           () => {
-            this.lights.play(challenge ? 'challenge' : 'spin', stop)
-            this.audio.music.build(stop, !!bet)
+            const clock = this.audio.music.build(stop, !!bet)
+            if (stops) this.lights.tension = stops[0].tension
+            this.lights.play(stops ? 'challenge' : 'spin', stop, stops ? clock : undefined)
           },
           [],
           spinAt,

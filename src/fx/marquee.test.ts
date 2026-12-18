@@ -2,21 +2,21 @@ import { expect, it } from 'vitest'
 import { beatPeriod, heartbeat, introDuration, lampRow, lampBeat, titleSweep, wave } from './marquee'
 
 it('answers each strong Legendary beat with a softer beat, then rests', () => {
-  expect(heartbeat(0.1)).toBeCloseTo(1)
-  expect(heartbeat(0.23)).toBeLessThan(0.15)
-  expect(heartbeat(0.36)).toBeGreaterThan(0.65)
-  expect(heartbeat(0.36)).toBeLessThan(heartbeat(0.1))
-  expect(heartbeat(0.72)).toBe(0)
-  expect(heartbeat(beatPeriod + 0.1)).toBeCloseTo(1)
+  expect(heartbeat(0)).toBeCloseTo(1)
+  expect(heartbeat(beatPeriod / 4)).toBe(0)
+  expect(heartbeat(beatPeriod / 2)).toBeCloseTo(0.78)
+  expect(heartbeat(beatPeriod * 3 / 4)).toBe(0)
+  expect(heartbeat(beatPeriod)).toBeCloseTo(1)
 })
 
 it('flashes mirrored banks on all four sides and alternates the rows', () => {
   for (const turn of [0, 0.25, 0.5, 0.75]) {
-    expect(lampBeat(0.1, turn, false)).toBeCloseTo(1)
-    expect(lampBeat(0.1, turn, true)).toBeLessThan(0.25)
-    expect(lampBeat(beatPeriod + 0.1, turn, true)).toBeCloseTo(1)
-    expect(lampBeat(0.1, turn + 1 / 32, false)).toBeLessThan(0.25)
-    expect(lampBeat(0.1, turn - 1 / 32, true)).toBeCloseTo(1)
+    expect(lampBeat(0, turn, false)).toBeCloseTo(1)
+    expect(lampBeat(0, turn, true)).toBeLessThan(0.25)
+    expect(lampBeat(beatPeriod / 4, turn, true)).toBeCloseTo(1)
+    expect(lampBeat(beatPeriod, turn, true)).toBeCloseTo(1)
+    expect(lampBeat(0, turn + 1 / 32, false)).toBeLessThan(0.25)
+    expect(lampBeat(0, turn - 1 / 32, true)).toBeCloseTo(1)
   }
 })
 

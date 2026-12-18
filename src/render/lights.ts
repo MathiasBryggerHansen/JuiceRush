@@ -2,7 +2,8 @@ import { Container, Sprite, Texture } from 'pixi.js'
 import bulbArt from '../assets/bulb.webp'
 import rimArt from '../assets/marquee-rim.webp'
 import type { Effects } from '../fx/effects'
-import { beatPeriod, lampBeat, lampRow, titleSweep, wrap } from '../fx/marquee'
+import { beatPeriod, drumPulse, lampBeat, lampRow, titleSweep, wrap } from '../fx/marquee'
+import { challengeDuration } from '../audio/timing'
 import { Sunset } from './sunset'
 
 type Cue = 'idle' | 'intro' | 'spin' | 'challenge' | 'pour' | 'drain' | 'win'
@@ -81,7 +82,9 @@ export class Lights {
   private cue: Cue = 'idle'
   private duration = 0
   private age = 0
-  private pulseStrength = 0
+  private drumClock?: () => number | undefined
+  private panel = document.querySelector<HTMLElement>('#legendary')!
+  tension = 0
   private clock = 0
   private cabinet = document.querySelector('main')!
   private sunset = new Sunset()
@@ -140,14 +143,16 @@ export class Lights {
     return this.cue !== 'idle' || !!this.titleClock || this.victoryTime !== undefined
   }
 
-  play(cue: Cue, duration = 0) {
+  play(cue: Cue, duration = 0, clock?: () => number | undefined) {
+    if (this.cue === 'challenge') {
+      this.panel.classList.remove('drums')
+      this.panel.style.removeProperty('--drum-glow')
+    }
+    if (cue === 'challenge') this.panel.classList.add('drums')
+    this.drumClock = clock
     this.cue = cue
     this.duration = duration
     this.age = 0
-  }
-
-  pulse(strength: number) {
-    this.pulseStrength = strength
   }
 
   startTitle(clock: () => number) {
@@ -245,8 +250,7 @@ export class Lights {
 
   update(delta: number, reduced: boolean, effectPower: number) {
     this.clock += delta
-    this.age += delta
-    this.pulseStrength = reduced ? 0 : this.pulseStrength * Math.exp(-delta * 7)
+    this.age = this.drumClock?.() ?? this.age + delta
     if (this.cue !== 'idle' && (reduced || this.age >= this.duration)) this.play('idle')
     if (this.titleClock) {
       const seconds = reduced ? Infinity : this.titleClock()
@@ -257,6 +261,8 @@ export class Lights {
     const overflow = this.cabinet.classList.contains('overflow-mode')
     const progress = this.duration ? this.age / this.duration : 0
     const fade = Math.max(0, Math.min(1, (this.duration - this.age) / 0.25))
+    const pulse = this.cue === 'challenge' ? drumPulse(this.age) * (0.25 + 0.75 * this.tension) : 0
+    if (this.cue === 'challenge') this.panel.style.setProperty('--drum-glow', String(0.35 + 0.65 * pulse))
     for (const row of this.rows) {
       const { inner, lamps, path, frame, trail, star, size } = row
       if (this.victoryTime !== undefined && !reduced) {
@@ -291,11 +297,14 @@ export class Lights {
           head = direction * this.age * (inner ? 0.35 : 0.49) * (1 + progress * 0.6)
           power = (0.46 + 0.54 * progress) * fade
           break
-        case 'challenge':
-          // Slow both rows down with the last reel, leaving the glow on each stop.
-          head = direction * this.age * (inner ? 0.56 : 0.78) * (1 - 0.47 * progress ** 1.12)
-          power = (0.46 + 0.54 * progress) * fade
+        case 'challenge': {
+          // Keep the chase identical until the extra bar actually starts.
+          const t = Math.min(1, this.age / challengeDuration)
+          head = direction * (inner ? 0.56 : 0.78) * (this.age - 0.44 * challengeDuration * t ** 2
+            - 0.88 * Math.max(0, this.age - challengeDuration))
+          power = (0.46 + 0.54 * t) * fade
           break
+        }
         case 'pour':
           head = 0.75 + direction * progress ** 1.6 * (inner ? 1.5 : 2.5)
           color = inner ? 0x56ffae : ice
@@ -327,7 +336,7 @@ export class Lights {
         const distance = (head - turn) * direction
         const wave = 0.5 + 0.5 * Math.cos(distance * repeats * Math.PI * 2)
         const tail = Math.max(0, 1 - wrap(distance + 0.008) * 7) ** 2
-        const level = reduced ? 0.65 : 0.23 + 0.55 * wave + power * (0.25 * wave + tail) + 0.5 * this.pulseStrength
+        const level = reduced ? 0.65 : 0.23 + 0.55 * wave + power * (0.25 * wave + tail) + 0.5 * pulse
         lens.texture = texture
         halo.tint = color
         lens.alpha = Math.min(1, 0.36 + level)

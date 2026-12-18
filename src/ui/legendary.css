@@ -311,6 +311,14 @@
       inset 0 0 0.85cqw #ff9800;
     animation: amber-lights 1.05s ease-in-out infinite alternate;
   }
+  #legendary.drums:before {
+    animation: none;
+    opacity: var(--drum-glow, 0.35);
+  }
+  .legend-win #legendary:before {
+    animation: none;
+    opacity: calc(0.35 + 0.65 * var(--beat, 0));
+  }
   .target.complete .fruit {
     animation: goal-pop 0.38s ease-out;
   }

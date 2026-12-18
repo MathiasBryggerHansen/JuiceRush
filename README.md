@@ -183,11 +183,13 @@ The stereo clips in `src/assets/jackpot/` are excerpts from the supplied *Jackpo
 
 Spin music starts with the wheels. Regular spins take 3.6 seconds from reel launch to final landing. Locks redistribute the stops across the moving wheels. With every wheel locked, the game goes straight to the reveal. Ticket collection and task payouts have their own timing.
 
-Legendary, Royal and Overflow spins take 4.6 seconds. As the wheels slow, the motor winds down, the blur clears and the cabinet lights pulse. Three distinct clicks mark the final fruit crossings. Wins and misses use the same timing. Reduced motion keeps the regular spin timing and steady lights.
+Legendary, Royal and Overflow spins normally take 4.6 seconds. All wheels launch as quickly as on a regular spin. The wheels brake more gradually as the targets get closer. The cabinet lights and challenge border pulse on the drum beat.
+
+If the last moving wheel can still decide the challenge and you need just one fruit or one of each target, the drum roll adds one bar, bringing the spin to 6.391 seconds. The motor winds down, the blur clears and three clicks mark the final fruit crossings. Only locked and already revealed fruit count toward this decision. A close miss and a close win get the same treatment. Reduced motion keeps the regular spin timing and steady lights.
 
 During the opening, an extra percussion track plays under the melody. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build.
 
-On a Legendary win, the drum roll and victory music share one downbeat. The lights pulse every two beats for the first two bars. The waiting loop fades in during the final bar, or during the recorded decay of a regular bonus. Edit the mix in `src/audio/music.ts` and the shared victory tempo in `src/audio/timing.ts`.
+On a Legendary win, the drum roll and victory music share one downbeat. For the first two bars the lights accent every other beat, with alternating bulbs answering on the offbeats. The waiting loop fades in during the final bar, or during the recorded decay of a regular bonus. Edit the mix in `src/audio/music.ts` and the shared victory tempo in `src/audio/timing.ts`.
 
 ## Source map
 

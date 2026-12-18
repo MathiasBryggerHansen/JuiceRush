@@ -1,4 +1,4 @@
-import { victoryBeat } from '../audio/timing'
+import { challengeDuration, victoryBeat } from '../audio/timing'
 
 // Five pulses at the original cadence, plus the time to reach the last reel.
 const pulseDuration = 5 / 1.175
@@ -23,21 +23,27 @@ export const wrap = (t: number) => t - Math.floor(t)
 
 export const beatPeriod = 2 * victoryBeat
 
-// A quick attack and a longer release, with a softer second contraction.
+function beatPulse(time: number) {
+  const delta = time - Math.round(time / victoryBeat) * victoryBeat
+  return Math.max(0, 1 - (delta / (delta < 0 ? 0.075 : 0.22)) ** 2) ** 2
+}
+
+// The drum track opens with a pickup. Count back from the final downbeat
+// so the pulse phase is identical with or without the additional bar.
+export function drumPulse(elapsed: number) {
+  return beatPulse(elapsed - challengeDuration)
+}
+
+// Victory starts on the downbeat. Accent every other beat.
 export function heartbeat(seconds: number) {
-  const t = wrap(seconds / beatPeriod) * beatPeriod
-  const thump = (peak: number, release: number) => {
-    const d = (t - peak) / (t < peak ? 0.1 : release)
-    return Math.max(0, 1 - d * d) ** 2
-  }
-  return thump(0.1, 0.16) + 0.78 * thump(0.36, 0.28)
+  return beatPulse(seconds) * (Math.round(seconds / victoryBeat) % 2 ? 0.78 : 1)
 }
 
 export function lampBeat(seconds: number, turn: number, inner: boolean) {
   // Split each side into opposing banks. Swap the lead row every heartbeat.
   const bank = Math.round(wrap(turn) * 32)
   const lead = (bank + Math.floor(seconds / beatPeriod)) % 2 === Number(inner)
-  return heartbeat(seconds - (lead ? 0 : 0.24))
+  return heartbeat(seconds - (lead ? 0 : victoryBeat / 2))
 }
 
 // Match the spacing between rows to the pitch along each rounded edge.
