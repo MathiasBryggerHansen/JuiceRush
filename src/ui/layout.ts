@@ -89,7 +89,7 @@ export function layout() {
       <section class="panel" id="tanks"><h2>${icon('drop')} Juice tanks</h2>
       <div class="stack">${FRUITS.map(
         (name, f) => `
-        <div class="tank" style="--juice:${colors[f]}">${pic(f)}
+        <button class="tank" data-tank="${f}" aria-haspopup="dialog" style="--juice:${colors[f]}">${pic(f)}
           <div class="level">
             <div><b>${name}</b><strong>0</strong></div>
             <div class="glass"></div>
@@ -101,7 +101,8 @@ export function layout() {
             </span>
           </div>
           <span class="spend"></span><span class="hazard"></span>
-        </div>`,
+          <span class="tank-odds"></span>
+        </button>`,
       ).join('')}</div>
       </section>
       <section id="machine" aria-label="Slot machine">
@@ -133,7 +134,10 @@ export function layout() {
         </div>
         <div id="cost"><h3>Spin cost</h3><div></div></div>
       </section>
-      <button class="action" id="spin"></button>
+      <div id="spin-area">
+        <button id="spin-odds" hidden aria-haspopup="dialog" data-open="spin-odds">★ Legendary <strong aria-live="polite"></strong> ${icon('info')}</button>
+        <button class="action" id="spin"></button>
+      </div>
     </div>
     <footer><button id="tips"></button><button id="help">${icon('info')} How to play</button><button id="reels" aria-haspopup="dialog">${icon('map')} Reel map</button><em></em><span>${icon('mouse')} Inspect fruit</span><em></em><span><kbd>Space</kbd> Spin</span>
     </footer>

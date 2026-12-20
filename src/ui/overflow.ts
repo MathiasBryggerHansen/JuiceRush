@@ -1,11 +1,16 @@
 import './overflow.css'
-import { modifier } from '../engine/levels'
-import { betQuote, challengeBonus, FRUITS, OVERFLOW, overflowRisks, RULES, type Game } from '../engine/game'
+import { levelLength, modifier } from '../engine/levels'
+import { triggerRates } from '../engine/legendary'
+import { betQuote, challengeBonus, FRUITS, OVERFLOW, overflowRisks, type Game } from '../engine/game'
 import { colors } from '../render/fruit'
 import { amount, treasure, bonusDrops, el, icon, many, pic } from './layout'
 
 const exact = (n: number) => n.toLocaleString('en-US')
-const odds = (n: number) => Number((100 * n).toFixed(2)) + '%'
+export function odds(n: number) {
+  if (n > 0 && n < 0.00005) return '<0.01%'
+  if (n >= 0.99995 && n < 1 - 1e-12) return '>99.99%'
+  return Number((100 * n).toFixed(2)) + '%'
+}
 const [crackAt, criticalRate] = OVERFLOW[3]
 
 // Give each overflow threshold an equal band of the round tank.
@@ -34,7 +39,8 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
   const panel = el<HTMLButtonElement>('#risk')
   const forced = g.last?.offer?.overflow
   const { risks, chance } = overflowRisks(g)
-  const watching = !forced && !betting && !g.last?.offer && g.levelSpins < 20 && !!risks.length
+  const regular = !betting && !g.last?.offer && !g.freeSpins && g.levelSpins < levelLength
+  const watching = regular && !!risks.length
   panel.hidden = !forced && !watching
   panel.disabled = busy
   panel.classList.remove('pouring')
@@ -45,9 +51,15 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
     tank.classList.toggle('critical', !!risk && risk.rate >= criticalRate)
     tank.style.setProperty('--pressure', String(risk ? risk.rate / 100 : 0))
     tank.querySelector('.hazard')!.textContent = risk ? odds(risk.chance) : ''
-    tank.title = risk
-      ? `${FRUITS[f]} · ${odds(risk.chance)} Overflow · +${risk.boost} points to Legendary if safe · ${exact(risk.stake)} at risk · ${RULES.start[f]} safe`
-      : ''
+    const star = tank.querySelector<HTMLElement>('.tank-odds')!
+    const rate = triggerRates(f, risks).rates[0]
+    star.hidden = !regular
+    star.textContent = chance === 1 ? '★ —' : '★ ' + rate + '%'
+    const match = chance === 1 ? 'Legendary blocked' : `${rate}% Legendary on a paid match of 3 if no tank overflows`
+    tank.title = `${FRUITS[f]} · ${exact(g.juice[f])} juice · ` +
+      (regular ? `${odds(risk ? risk.chance : 0)} Overflow · ${match} · ` : '') + 'See odds by juice level'
+    tank.setAttribute('aria-label', tank.title)
+    tank.disabled = busy
   })
   if (panel.hidden) return
   const f = forced ? g.last!.offer!.fruit : risks[0].fruit
@@ -60,7 +72,7 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
         <b>Details ${icon('info')}</b>`
     : `<strong>${treasure(1)} ${odds(chance)} Overflow</strong>
         <span>${pic(f)} ${FRUITS[f]} · ${amount(risks[0].stake)} at risk</span>
-        <span>${chance === 1 ? 'Legendary blocked' : '★ ' + FRUITS[f] + ' Legendary +' + risks[0].boost + ' pts'}</span>
+        <span>${chance === 1 ? 'Legendary blocked' : '★ ' + triggerRates(f, risks).rates[0] + '% Legendary on 3 ' + pic(f)}</span>
         <b><em>${additionalRisks ? 'All tanks' : 'Pressure'}</em> ${icon('info')}</b>`
   panel.title = forced ? 'Review your mandatory challenge' : 'See stakes for the next ordinary spin'
 }
@@ -71,13 +83,22 @@ export function previewRisk(g: Game, after: Game, draining: boolean, pouring = f
   if (g.last?.offer || g.wager) return
   const { chance, risks: before } = overflowRisks(g)
   const { chance: next, risks } = overflowRisks(after)
+  if (!pouring && !g.freeSpins) {
+    many('.tank').forEach((tank, f) => {
+      const old = triggerRates(f, before).rates[0]
+      const rate = triggerRates(f, risks).rates[0]
+      if (chance === next && old === rate) return
+      tank.querySelector('.tank-odds')!.textContent = next === 1 ? '★ —' :
+        (rate < old ? '↓ ' : rate > old ? '↑ ' : '★ ') + rate + '%'
+    })
+  }
   if (panel.hidden && (!next || !draining)) return
   const label = panel.querySelector('em')
   if (!pouring && !draining) {
     if (label && next < chance) {
       label.classList.add('reduced')
-      const boost = risks.find((r) => r.fruit === before[0]?.fruit)?.boost ?? 0
-      label.textContent = `${odds(next)} risk · ★ +${boost} pts`
+      const rate = triggerRates(before[0].fruit, risks).rates[0]
+      label.textContent = `${odds(next)} risk · ★ ${rate}%`
     }
     return
   }
@@ -122,4 +143,62 @@ export function riskDetails(g: Game) {
     <h3>Risk per tank</h3>
     <div class="thresholds">${OVERFLOW.map(([min, rate]) => `<span>${exact(Math.round(min * modifier(g, 'overflow')))}+<b>${rate}%</b></span>`).join('')}</div>
     <p>The round tanks show pressure. The glass starts to crack at ${exact(Math.round(crackAt * modifier(g, 'overflow')))} juice. Checks use the balance before payment, fullest tank first. The first Overflow stops the checks, so later tanks have a lower chance. Challenge spins skip all checks.</p>`
+}
+
+export function tankDetails(g: Game, f: number) {
+  const scale = modifier(g, 'overflow')
+  const thresholds = [0, ...OVERFLOW.map(([min]) => Math.round(min * scale))]
+  const balance = g.juice[f]
+  const normal = { ...g, freeSpins: 0 }
+  const { risks, chance } = overflowRisks(normal)
+  const current = risks.find(t => t.fruit === f)
+  const match = triggerRates(f, risks).rates
+  const rows = thresholds.map((low, i) => {
+    const high = thresholds[i + 1] ?? Infinity
+    const here = balance >= low && balance < high
+    const juice = [...g.juice]
+    juice[f] = low
+    const check = overflowRisks({ ...normal, juice }).risks
+    const risk = check.find(t => t.fruit === f)?.rate ?? 0
+    const rates = triggerRates(f, check).rates
+    return `<tr${here ? ' aria-current="true"' : ''}>
+      <th scope="row">${exact(low)}+${here ? ' ◂' : ''}</th>
+      <td>${risk}%</td>${risk === 100 ? '<td colspan="5">Blocked</td>' :
+        rates.map(n => `<td>${n}%</td>`).join('')}</tr>`
+  }).join('')
+  return `<div class="tank-summary">${pic(f)}<div><b style="color:${colors[f]}">${FRUITS[f]} · ${exact(balance)} juice</b>
+      <br>${chance === 1 ? 'Legendary blocked by Overflow' : '★ ' + match[0] + '% on a paid match of 3 if safe'}</div></div>
+    <p>Each row starts at the juice shown. Gold gives the Legendary chance by paid match length, after all tanks pass their Overflow checks.</p>
+    <table class="tank-table"><thead><tr><th>Juice</th><th>Risk</th><th colspan="5">★ Match length</th></tr>
+      <tr><th></th><th></th>${match.map((_, i) => `<th>${i+3}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <p>Risk is this tank’s own Overflow check. Fullest tanks go first, so its actual chance is <b>${odds(current?.chance ?? 0)}</b>. All tanks together have a <b>${odds(chance)}</b> chance of forcing Overflow.</p>
+    ${current && current.rate !== current.boost ? '<p>Pressure Valve halves this tank’s risk and keeps the full Legendary boost.</p>' : ''}
+    <p>The number above Spin also accounts for landing a match. Free spins, challenges and upgrade spins skip both checks.</p>
+    <button class="breakdown-link" data-open="legendary">Compare all fruit →</button>`
+}
+
+export function celebrateThresholds(before: Game, after: Game) {
+  if (before.freeSpins || before.last?.offer?.overflow || after.last?.gamble || after.last?.offer ||
+    after.levelSpins >= levelLength) return
+  const old = overflowRisks(before)
+  const now = overflowRisks(after)
+  if (now.chance === 1) return
+  const changes: string[] = []
+  const banner = el('#risk span + span')
+  many('.tank-odds').forEach((star, f) => {
+    const a = triggerRates(f, old.risks).rates[0]
+    const b = triggerRates(f, now.risks).rates[0]
+    if (b <= a) return
+    const message = `${FRUITS[f]} Legendary on 3 increased from ${a}% to ${b}%.`
+    changes.push(message)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      star.animate([{ color: 'white', textShadow: '0 0 .5em gold', scale: '1.22' }, { scale: '1' }],
+        { duration: 650, iterations: 3 })
+    if (changes.length === 1) {
+      const original = banner.innerHTML
+      banner.innerHTML = `★ ${a}% → ${b}% on 3 ${pic(f)}`
+      setTimeout(() => { if (banner.isConnected) banner.innerHTML = original }, 2600)
+    }
+  })
+  if (changes.length) el('#spin-result').textContent += ' ' + changes.join(' ')
 }

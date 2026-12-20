@@ -408,3 +408,171 @@ dialog.overflow-alert {
     font-size: 0.92em;
   }
 }
+
+/* Keep the existing action footprint stable when the next-spin odds are hidden. */
+#spin-area {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+#spin-area #spin {
+  flex: 1;
+  min-height: 0;
+}
+#spin-odds {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .35em;
+  font: bold 1.07cqw/1 Arial, sans-serif;
+  color: #ffe478;
+  background: linear-gradient(110deg, #391740, #4a2537 45%, #291135);
+  box-shadow: inset 0 0 0 1px #ffbd5b9c;
+  text-shadow: 0 1px 2px #14091a;
+  border-radius: 1em;
+  flex: 0 0 2cqw;
+  margin-bottom: .35cqw;
+  white-space: nowrap;
+}
+#spin-odds strong {
+  font-size: 1.14em;
+  color: #fff3ad;
+  font-variant-numeric: tabular-nums;
+}
+#spin-odds:disabled .icon {
+  display: none;
+}
+#spin-odds:not([hidden]) + #spin > span {
+  font-size: 2.85cqw;
+}
+#spin-odds:not([hidden]) + #spin {
+  gap: .14cqw;
+}
+.tank-odds {
+  position: absolute;
+  bottom: .09cqw;
+  left: -.38cqw;
+  width: 4.2cqw;
+  color: #ffe470;
+  font: bold 1cqw/1.1 Arial, sans-serif;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #120616;
+  background: #1d1036eb;
+  border-radius: 1em;
+}
+.tank:has(.tank-odds:not([hidden])) .fruit {
+  translate: 0 -.36cqw;
+  scale: .88;
+}
+.tank .spend {
+  z-index: 1;
+}
+#risk:not(.forced):not(.pouring) span + span {
+  color: #ffdf60;
+}
+#risk span + span .fruit {
+  width: 1.4em;
+}
+.tank-summary {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-weight: bold;
+  color: #ffe379;
+  margin-bottom: 1em;
+  line-height: 1.5;
+}
+.tank-summary .fruit {
+  width: 3.2em;
+}
+.tank-table {
+  min-width: 0;
+  margin: 1em 0;
+  font-variant-numeric: tabular-nums;
+}
+.tank-table tr[aria-current] {
+  background: #674361;
+  outline: 1px solid #ffc359;
+}
+.tank-table td, .tank-table th[colspan] {
+  color: #ffdf69;
+}
+.tank-table td:nth-child(2), .tank-table th:nth-child(2) {
+  color: #ff9988;
+}
+.tank-table th:first-child {
+  padding-left: .4em;
+}
+@media (orientation: portrait) {
+  #spin-odds {
+    font-size: 2.9cqw;
+    flex-basis: 4.65cqw;
+    margin-bottom: .5cqw;
+  }
+  #spin-odds:not([hidden]) + #spin > span {
+    font-size: 5.4cqw;
+  }
+  .tank-odds {
+    position: static;
+    background: transparent;
+    width: auto;
+    font-size: 2.89cqw;
+    line-height: 1;
+    margin-top: .75cqw;
+  }
+  #tanks .tank:has(.tank-odds:not([hidden])) .fruit {
+    width: 6.85cqw;
+    translate: none;
+    scale: 1;
+  }
+  .tank:has(.tank-odds:not([hidden])) .glass {
+    margin-top: 1.05cqw;
+  }
+}
+@container phone (aspect-ratio > 0.585) {
+  .tank:has(.tank-odds:not([hidden])) .level {
+    gap: .1cqw;
+  }
+  .tank:has(.tank-odds:not([hidden])) .level > div:first-child {
+    height: 5.3cqw;
+  }
+  #tanks .tank:has(.tank-odds:not([hidden])) .fruit {
+    width: 5.35cqw;
+  }
+  .tank:has(.tank-odds:not([hidden])) .glass {
+    margin-top: 0;
+    height: 1.9cqw;
+  }
+  .tank-odds {
+    font-size: 2.55cqw;
+    margin-top: .9cqw;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #spin-odds {
+    flex-basis: 1.52cqw;
+    margin-bottom: .18cqw;
+  }
+  #spin-odds:not([hidden]) + #spin {
+    flex-direction: row;
+    gap: .4cqw;
+  }
+  #spin-odds:not([hidden]) + #spin > span {
+    font-size: 1.57cqw;
+  }
+}
+@media (max-width: 490px) {
+  .tank-details .window-head h2 {
+    font-size: min(1.45em, 5.6vw);
+  }
+  .tank-details #close {
+    flex-shrink: 0;
+  }
+  .tank-details .body {
+    padding: 1em .72em;
+  }
+  .tank-table {
+    font-size: min(.95em, 3.35vw);
+  }
+}

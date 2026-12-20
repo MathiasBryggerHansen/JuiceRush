@@ -92,7 +92,7 @@
     padding-block: 0.1cqw;
   }
   #console {
-    grid-template-rows: var(--machine-height, 34.6cqw) 3.95cqw;
+    grid-template-rows: var(--machine-height, 34.6cqw) clamp(3.95cqw, 100svh - var(--machine-height, 34.6cqw) - 7.35cqw, 6cqw);
     row-gap: 1.2cqw;
   }
   #deck {
@@ -249,7 +249,7 @@
   }
   #console {
     flex: 1;
-    grid-template-rows: 20cqw 61cqw 27cqw 19cqw 14.5cqw;
+    grid-template-rows: 20cqw 61cqw 27cqw 19cqw clamp(14.5cqw, 100cqh - 169.1cqw, 18cqw);
     row-gap: 1.9cqw;
     align-content: space-between;
   }
@@ -405,7 +405,7 @@
     grid-row: 4;
     padding: 1.35cqw 2cqw 1.6cqw;
   }
-  #spin,
+  #spin-area,
   #soak {
     grid-row: 5;
   }
@@ -428,7 +428,7 @@
     top: 3cqw;
   }
   #console {
-    grid-template-rows: 21cqw 61cqw 29cqw 20cqw 15cqw;
+    grid-template-rows: 21cqw 61cqw 29cqw 20cqw 18cqw;
   }
   .task {
     gap: 1.1cqw;
@@ -467,7 +467,7 @@
     gap: 2.5cqw;
   }
   #console {
-    grid-template-rows: 22cqw 61cqw 33cqw 21cqw 16cqw;
+    grid-template-rows: 22cqw 61cqw 33cqw 21cqw 18cqw;
   }
   #tasks:not([hidden]) {
     grid-template-rows: 8.6cqw 1fr;
@@ -531,7 +531,7 @@
     top: 7.2cqw;
   }
   #console {
-    grid-template-rows: 13.25cqw 61cqw 26.5cqw 17.5cqw 14cqw;
+    grid-template-rows: 13.25cqw 61cqw 26.5cqw 17.5cqw clamp(14cqw, 100cqh - 157.9cqw, 18cqw);
     row-gap: 1.65cqw;
   }
   #tanks .stack {

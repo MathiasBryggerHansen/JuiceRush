@@ -1,6 +1,7 @@
 import { rulesFor, levelLength, pending } from '../engine/levels'
 import { renderLevel } from './levels'
 import { renderRisk } from './overflow'
+import { renderSpinOdds } from './spinOdds'
 import { renderLocks } from './locks'
 import { previewCollection, renderLegendary, showCrossings } from './legendary'
 import {
@@ -195,6 +196,8 @@ export function render(
           : `<span>${icon('spin')} Spin</span><small>${coinCost(g)} coins</small>`
   renderLegendary(g, ready, busy, percent)
   const projected = renderLocks(g, busy, percent, choosing, wheel, confirming ? 'confirm' : 'preview')
+  renderSpinOdds(ready && !busy && !need && !pick && !swap && !g.freeSpins &&
+    !g.last?.offer && g.levelSpins < levelLength ? g : null, choosing, projected === g ? undefined : wheel)
   const visible = counts(projected)
   const collected = regularCollection(projected)
   const ticket = coinCost(projected)

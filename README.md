@@ -114,6 +114,10 @@ The six illustrated power labels appear at the contributing fruit. Basket and Fl
 
 ## Legendary Challenges
 
+The gold percentage above **Spin** shows the next regular spin’s Legendary trigger chance. Select it for details. Each tank’s star shows the rate for a paid three-fruit match if no tank overflows. Tap a tank to compare match lengths and juice levels. Pump and Drain preview how the projected board changes the odds.
+
+The calculator counts the possible physical reel stops, advancing all three lines together. It uses the same scoring rules as a spin, including Wild Cherries, held wins and disabled fruit. It accounts for Overflow priority and the juice needed for a stake. A trigger still requires playable targets to become an offer and can upgrade to Royal. The calculation runs in a worker and leaves the saved game and random sequence untouched.
+
 With starting balances and three straight lines, an ordinary spin offers a Legendary Challenge about once in 30 spins. The game checks each fruit’s longest paid match once, starting with the longest match. Seven in a row guarantees a check at 100%. See **Paytable → Legendary** for the odds at your current balances.
 
 Overflow gets first priority. If no tank overflows, each matching fruit adds its own pre-spin Overflow rate to its base chance, up to 100%. For example, three Oranges have a 4% base chance. At 500 Orange juice under standard rules, the 12% Overflow rate raises that chance to 16% if Overflow misses. Level cards that change the thresholds affect both checks. The ticket and winnings from this spin do not change the rate. Only one challenge can appear per spin.

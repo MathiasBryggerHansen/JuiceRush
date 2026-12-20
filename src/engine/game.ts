@@ -691,7 +691,7 @@ export function landedBoard(wheels: Wheel[], allWild = false) {
 
 // Pick the highest-paying non-overlapping set on each line. Only the ends
 // adjoining a wild can be shortened, so a held run can't be split for a replay.
-function lineHits(g: Game, line: number) {
+export function lineHits(g: Game, line: number) {
   const rows = LINES[line]
   const path = g.wheels.map((w, i) =>
     w.module === 'wild' && activeSymbol(w, rows[i]) < 0 ? 3 : activeSymbol(w, rows[i]),

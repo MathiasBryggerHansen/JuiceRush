@@ -34,7 +34,8 @@ import {
   toggleLine,
 } from './engine/game'
 import { restore, serialize } from './engine/save'
-import { previewRisk, renderBalance, riskDetails } from './ui/overflow'
+import { previewRisk, renderBalance, riskDetails, tankDetails, celebrateThresholds } from './ui/overflow'
+import { spinDetails } from './ui/spinOdds'
 import { beginPour, beginWithdrawal, renderLocks, previewFlavor } from './ui/locks'
 import { highlightLines, render, renderSound, showResult } from './ui/hud'
 import { changeExample } from './ui/powers'
@@ -127,6 +128,7 @@ async function showGuide(page: string) {
   if (!modal().open) guide.showGuide(game, page)
 }
 function panel(name: string) {
+  if (name === 'spin-odds') openDialog('Next spin', spinDetails(game), 'details')
   if (name === 'bank')
     openDialog(
       'Coin balance',
@@ -357,6 +359,7 @@ async function commit() {
   }
   if (big) el('#paytable').classList.add('hot')
   showResult(r)
+  celebrateThresholds(before, game)
   if (pending(game)) {
     audio.chord(4)
     panel('level')
@@ -519,6 +522,10 @@ document.addEventListener('click', (e) => {
       modal().close()
   }
   if (!node) return
+  if (!busy && node.dataset.tank !== undefined) {
+    const f = Number(node.dataset.tank)
+    openDialog('Legendary odds', tankDetails(game, f), 'tank-details')
+  }
   if (!busy && ready) {
     if (node.dataset.bet && setBet(game, Number(node.dataset.bet))) {
       modal().close()
