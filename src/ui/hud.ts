@@ -221,7 +221,7 @@ export function render(
   heading.dataset.open = g.boosts?.length ? 'boosts' : 'tasks'
   heading.title = g.boosts?.length
     ? boostDuration + ' · ' + g.boosts.map((f) => boosts[f]).join(' + ')
-    : 'How Collect, Use and Match work'
+    : 'How Collect and Match tasks work'
   heading.classList.toggle('boosted', !!g.boosts?.length)
   el('#tasks .stack').innerHTML = g.freeSpins
     ? house(g.freeSpins)

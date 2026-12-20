@@ -116,7 +116,7 @@ export function layout() {
           <span>Juice Press<strong aria-live="polite"></strong></span>
           ${strawberries(RULES.pressLives)}
         </button>
-        <h2><button id="task-help" data-open="tasks" aria-haspopup="dialog" title="How Collect, Use and Match work">${icon('tasks')} Active tasks ${icon('info')}</button></h2>
+        <h2><button id="task-help" data-open="tasks" aria-haspopup="dialog" title="How Collect and Match tasks work">${icon('tasks')} Active tasks ${icon('info')}</button></h2>
         <div class="stack"></div>
       </section>
       <section class="panel" id="soak" aria-label="Wheel juice">
