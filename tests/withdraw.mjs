@@ -74,6 +74,14 @@ try {
     const original = phone && await fruit()
     await click('#withdraw')
     assert.equal(await page.locator('.hold.can-drain').count(), 7)
+    assert.equal(await page.locator('.hold.can-drain .treasure').count(), 7)
+    assert.match(await page.locator(wheel).getAttribute('aria-label'), /Drain wheel 5 for \d+ coins/)
+    assert(await page.locator('#holds').evaluate((row) =>
+      [...row.children].every((button) =>
+        button.getBoundingClientRect().bottom <= row.getBoundingClientRect().bottom + 1 &&
+        button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight,
+      ),
+    ), 'Drain amounts must fit inside the control row')
     assert.equal(await page.locator('.gauge.reclaim').count(), 21)
     assert.equal(await page.locator('.gauge.inactive').count(), 0)
     assert(await page.locator('#withdraw .x').isVisible())

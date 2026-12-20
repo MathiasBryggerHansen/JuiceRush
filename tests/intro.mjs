@@ -45,7 +45,20 @@ try {
     assert.equal(after.last.free, true)
     assert(!after.last.offer)
     assert(after.last.cost.every((n) => n === 0))
-    if (i === 0) await reload()
+    if (i === 0) {
+      await reload()
+      const targets = page.locator('.coached')
+      assert.deepEqual(await targets.evaluateAll((buttons) => buttons.map((b) => b.title)), [
+        'Zigzag', 'Inverted Zigzag',
+      ])
+      const animations = () => targets.evaluateAll((buttons) => buttons.map((b) => getComputedStyle(b).animationName))
+      assert.deepEqual(await animations(), ['none', 'none'])
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      assert.deepEqual(await animations(), ['guide-pulse', 'guide-pulse'])
+      await shot('zigzags')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+    }
+    if (i === 1) assert.equal(await page.locator('.line.coached').count(), 0)
   }
   assert.equal(await page.locator('.task').count(), 3)
   await shot('paid')
@@ -54,6 +67,8 @@ try {
   await page.click('#close')
   await page.click('#withdraw')
   await page.waitForSelector('.can-drain')
+  assert.equal(await page.locator('.can-drain.coached').count(), 7)
+  assert.equal(await page.locator('#perks.coached').count(), 0)
   await shot('drain')
   await page.click('#perks button:first-child')
   assert.match(await page.innerText('#modal'), /Drain here/)

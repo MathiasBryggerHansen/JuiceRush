@@ -37,10 +37,49 @@
   border-color: #53edff;
   background: #09214d;
 }
-.coached {
+.coached:not(:focus-visible) {
   outline: 2px solid #85faff;
   outline-offset: 2px;
+}
+.coached:not(.line, .hold) {
   border-radius: 0.6em;
+}
+.hold.coached:not(:focus-visible) {
+  outline-color: #ffe294;
+  outline-offset: -2px;
+  --pulse-inset: -2px;
+  --pulse-bright: #fff4bc;
+  --pulse-dim: #ffb74d33;
+}
+.line.coached {
+  position: relative;
+}
+.line.coached:not(:focus-visible) {
+  outline-offset: 0;
+  --pulse-inset: -2px;
+}
+.line.coached::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 8px #42f9ff88, 0 0 9px #42f9ff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coached:not(:focus-visible) {
+    animation: guide-pulse 1.4s ease-in-out infinite;
+  }
+  .line.coached::after {
+    animation: guide-glow 1.4s ease-in-out infinite;
+  }
+}
+@keyframes guide-pulse {
+  0%, 100% { outline-color: var(--pulse-bright, #dbffff); }
+  50% { outline-color: var(--pulse-dim, #42f9ff80); outline-offset: var(--pulse-inset, 0px); }
+}
+@keyframes guide-glow {
+  50% { opacity: 0.1; }
 }
 #console #spin.free-spin:not(.alt) span {
   font-size: 2.55cqw;

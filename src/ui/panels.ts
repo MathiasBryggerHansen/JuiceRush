@@ -164,7 +164,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
   const names = ['Top', 'Middle', 'Bottom']
   function hint() {
     if (g.last?.offer?.overflow) return 'Pump and Drain return after Overflow.'
-    if (choosing === 'withdraw' && !dry) return 'Press Drain below this wheel to drain all its live fruit.'
+    if (choosing === 'withdraw' && !dry) return 'Select the coin amount below this wheel to sell all its live fruit.'
     if (choosing === 'invest') {
       if (next === null) return 'Pump skips this copy and looks for another of the same fruit.'
       if (!plan.ready) return 'Upgrades are unavailable for this wheel.'

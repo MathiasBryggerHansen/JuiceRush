@@ -16,7 +16,7 @@ import {
 import { collectionFruits } from '../engine/collection'
 import { previewRisk, renderBalance } from './overflow'
 import { colors } from '../render/fruit'
-import { amount, el, icon, many } from './layout'
+import { amount, coin, el, icon, many } from './layout'
 
 const orangeSaving = (label: string) => `<em class="orange-saving" style="color:${colors[1]}">(${label})</em>`
 
@@ -80,9 +80,8 @@ export function renderLocks(
   if (choosing) {
     const action = draining ? 'Drain' : 'Pump'
     let heading = `${action} preview`
-    let hint = plans.some((p) => p?.transfers.length)
-      ? `Press ${action} under a wheel`
-      : 'No upgrades available'
+    let hint = draining ? 'Choose a coin amount' : 'Press Pump under a wheel'
+    if (!plans.some((p) => p?.transfers.length)) hint = draining ? 'No fruit to sell' : 'No upgrades available'
     if (plan?.transfers.length) {
       const wheels = [...g.wheels]
       wheels[focus] = plan.wheel
@@ -164,8 +163,11 @@ export function renderLocks(
     else b.setAttribute('aria-pressed', String(locked))
     b.classList.toggle('can-juice', target)
     b.classList.toggle('can-drain', target && draining)
-    const action = target ? (draining ? '+'+amount(sum(plan.transfers.map(t=>t.amount)))+' coins' : 'Pump') : locked ? 'Unlock' : 'Lock'
-    const label = wait ? 'Cooling down for one spin' : `${action} wheel ${i + 1}`
+    const sale = draining && plan ? sum(plan.transfers.map((t) => t.amount)) : undefined
+    b.classList.toggle('large-sale', sale !== undefined && sale >= 1000)
+    const action = target ? (draining ? 'Drain' : 'Pump') : locked ? 'Unlock' : 'Lock'
+    let label = wait ? 'Cooling down for one spin' : `${action} wheel ${i + 1}`
+    if (sale !== undefined) label += ` for ${sale.toLocaleString('en-US')} coins`
     const hint = target
       ? plan.transfers.map((t) =>
           draining
@@ -173,16 +175,15 @@ export function renderLocks(
             : `${FRUITS[t.fruit]} −${amount(t.amount)} to gain ${t.gained} tier${t.gained === 1 ? '' : 's'}`,
         )
       : []
-    if (draining && plan?.transfers.length) hint.push('Total · ' + sum(plan.transfers.map(t=>t.amount))+' coins')
     const flavor = !target && !wait ? sum(kiwiFlavor(playing, [i]).income) : 0
     b.classList.toggle('has-flavor', !!flavor)
     if (flavor) hint.push('Kiwi Flavor +' + flavor + ' juice when locked')
     b.title = [label, ...hint].join(' · ')
     b.setAttribute('aria-label', b.title)
     b.disabled = busy || wait || (target && !plan.transfers.length)
-    b.innerHTML = wait
-      ? icon('clock') + ' Wait'
-      : icon(target ? 'up' : locked ? 'lock' : 'unlock') + ' ' + action
+    if (sale !== undefined) b.innerHTML = coin + '+' + amount(sale)
+    else if (wait) b.innerHTML = icon('clock') + ' Wait'
+    else b.innerHTML = icon(target ? 'up' : locked ? 'lock' : 'unlock') + ' ' + action
   })
   el('#gauges').innerHTML = gauges.join('')
   many('.tank').forEach((tank, f) => {

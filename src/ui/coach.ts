@@ -53,6 +53,12 @@ export function changeGuide(action: 'toggle' | 'reset' | 'dismiss') {
 }
 
 type Lesson = [string, string, string]
+const zigzagLesson: Lesson = [
+  'lines',
+  '.line[data-line="3"], .line[data-line="4"]',
+  'Try a zigzag. Pick any 3 lines to change where matches can land.',
+]
+
 function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
   const tips: Lesson[] = []
   if (g.last?.offer) {
@@ -61,8 +67,8 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
   } else if (mode === 'withdraw') {
     tips.push([
       'draining',
-      '#perks',
-      'Drain sells live fruit for coins. Check each reel’s sale price before choosing.',
+      '.hold.can-drain:enabled',
+      'Choose a coin amount to sell the live fruit on that wheel.',
     ])
   } else if (mode === 'invest') {
     tips.push([
@@ -75,8 +81,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
   } else if (g.freeSpins) {
     if (g.freeSpins === 3)
       tips.push(['welcome', '#spin', 'Press Free spin. Match 3 or more fruit in a row on a selected line.'])
-    if (g.freeSpins === 2)
-      tips.push(['lines', '#lines', 'Try a zigzag. Pick any 3 lines to change where matches can land.'])
+    if (g.freeSpins === 2) tips.push(zigzagLesson)
     if (g.freeSpins === 1)
       tips.push([
         'lock',
@@ -161,7 +166,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
     }
     if (g.tasks.some((t) => t.kind === 'include'))
       tips.push(['use', '#tasks', 'Use needs the whole target on one ticket. Try overlapping lines.'])
-    tips.push(['lines', '#lines', 'Try a zigzag. Pick any 3 lines to change where matches can land.'])
+    tips.push(zigzagLesson)
     tips.push(['lock', '#holds', 'Lock a wheel for one spin. It must move next time.'])
     tips.push(['match', '#tasks', 'Match checks the landed streak. Separate pairs can’t add up to a win.'])
     if (g.tasks.some((t) => t.special))
@@ -198,7 +203,7 @@ export function renderCoach(g: Game, ready: boolean, busy: boolean, mode: JuiceM
     activeTurn = turn
     current = ''
   }
-  document.querySelector('.coached')?.classList.remove('coached')
+  document.querySelectorAll('.coached').forEach((target) => target.classList.remove('coached'))
   const box = el('#coach')
   const tip =
     enabled &&
@@ -212,7 +217,7 @@ export function renderCoach(g: Game, ready: boolean, busy: boolean, mode: JuiceM
   const [id, selector, text] = tip
   if (!mode) current = id
   box.dataset.tip = id
-  el(selector).classList.add('coached')
+  document.querySelectorAll(selector).forEach((target) => target.classList.add('coached'))
   const copy = document.querySelector('.house > .mobile-tip')
   if (copy) copy.textContent = text
   box.innerHTML =
