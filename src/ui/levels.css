@@ -79,11 +79,11 @@
 .world-banner {
   display: grid;
   align-content: center;
-  min-height: 8.4em;
+  min-height: min(8.4em, 16svh);
   background-size: cover;
   background-position: center 25%;
   margin: 0 -1.15em 0.9em;
-  padding: 1.05em 1.3em;
+  padding: min(1em, 1.5svh) 1.3em;
   border-bottom: 1px solid #ac93ee;
   text-shadow: 0 2px 6px #10021a;
 }
@@ -93,7 +93,7 @@
   color: var(--cyan);
 }
 .world-banner strong {
-  font: italic 1000 clamp(27px, 4.2vw, 48px) / 1.1 Arial;
+  font: italic 1000 clamp(22px, min(4.2vw, 5svh), 48px) / 1.1 Arial;
   letter-spacing: -0.04em;
   margin: 0.07em 0 0.16em;
 }
@@ -209,6 +209,15 @@
 .previous summary,
 #review-board {
   text-align: center;
+}
+.draft .body:has(.previous[open]) > :not(.previous) {
+  display: none;
+}
+.previous[open] summary {
+  margin-bottom: 1em;
+}
+.previous[open] summary::before {
+  content: '‹ Back to cards · ';
 }
 .previous summary,
 #review-board {

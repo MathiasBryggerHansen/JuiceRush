@@ -1,0 +1,194 @@
+#modal [data-off-page] { display: none !important; }
+.dialog-pages {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1em;
+  align-items: center;
+  padding: .45em 1em;
+  background: #1b1138;
+  border-top: 1px solid #62478f;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.dialog-pages button {
+  min-height: 34px;
+  padding: .4em;
+  background: #402867;
+  border: 1px solid #896cc0;
+  border-radius: .65em;
+}
+.dialog-pages button:disabled { opacity: .4; }
+
+/* Apply tighter spacing only when the natural layout exceeds the viewport. */
+#modal[data-compact] {
+  font-size: clamp(13px, min(1.08vw, 1.92svh), 17px);
+}
+#modal[data-compact] .window-head { padding: .3em .85em; }
+#modal[data-compact] .body { padding: .7em .9em; }
+#modal[data-compact] p { line-height: 1.32; margin-bottom: .5em; }
+#modal[data-compact] :is(h3, h4) { margin: .65em 0 .4em; }
+#modal[data-compact] .notice { padding: .55em .75em; line-height: 1.35; margin-bottom: .55em; }
+#modal[data-compact] :is(.identify, .growth, .tank-summary, .thresholds) { margin-bottom: .55em; }
+#modal[data-compact] .identify h3 { margin-top: 0; }
+#modal[data-compact] .identify .fruit { width: 4em; }
+#modal[data-compact] .growth { padding: .55em; }
+#modal[data-compact] .growth small { margin-top: .42em; }
+#modal[data-compact] :is(.risk-list, .tank-table, .stakes, .stake-strip) { margin-block: .6em; }
+#modal[data-compact] :is(th, td, .risk-list > div, article) { padding-block: .3em; }
+#modal[data-compact] .eruption .fruit { width: 4em; }
+#modal[data-compact] .stake-strip button { padding-block: .55em; }
+
+/* Card drafts and stake selection stay on one screen. */
+#modal.world-panel[data-compact] .body { padding: 0 .85em .65em; }
+#modal[data-compact] .world-banner {
+  margin: 0 -.85em .5em;
+  min-height: 0;
+  padding: .5em .9em;
+}
+#modal[data-compact] .world-banner strong { font-size: min(1.9em, 6vw); }
+#modal[data-compact] .past-card { padding-block: .45em; }
+#modal[data-compact] .perk {
+  padding: .7em;
+  gap: .3em;
+  grid-template-rows: 5em auto 1fr 1fr auto;
+}
+#modal[data-compact] .module { grid-template-rows: 5em auto auto 1fr auto; }
+#modal[data-compact] .perk-art .fruit { width: 4.8em; }
+#modal[data-compact] .perk strong { font-size: 1.18em; }
+#modal[data-compact] :is(.previous summary, .body > #review-board) { margin: .6em auto 0; }
+#modal[data-compact] .odds-grid div { padding-block: .48em; }
+#modal[data-compact] .install-grid button { gap: .2em; padding-block: .4em; }
+#modal[data-compact] .install-grid .fruit { width: min(3.5em, 85%); }
+#modal[data-compact] .decide { margin-top: .4em; }
+#modal[data-compact] .decide button { margin: 0; padding: .55em .3em; }
+
+/* Keep tab controls and examples together. */
+#modal[data-compact] .pay-nav { margin-bottom: .6em; }
+#modal[data-compact] :is(.pay-nav button, .example-controls button) { min-height: 34px; }
+#modal[data-compact] .power { padding: .3em 0; }
+#modal[data-compact] .power .fruit { width: min(30%, 3em); }
+#modal[data-compact] .power-intro { margin: .5em 0; }
+#modal[data-compact] .power-intro h3 { margin: 0 0 .15em; font-size: 1.25em; }
+#modal[data-compact] .scene { min-height: 0; }
+#modal[data-compact] .demo-wheel > span { width: 2.45em; }
+#modal[data-compact] :is(.breakdown-link, summary, .odds-row) { padding-block: .48em; }
+#modal[data-compact] .odds-row { gap: .55em; }
+#modal[data-compact] .odds-row .fruit { width: 2.5em; }
+#modal[data-compact] .odds-row p { margin: .15em 0 0; }
+
+/* Shorten the illustrated tour and topic index before paging long answers. */
+#modal[data-compact].rulebook { font-size: clamp(14px, 1.8svh, 16px); }
+#modal[data-compact] :is(.rule-index, .rule-tour, .rule-split, .rule-powers) { gap: .5em; }
+#modal[data-compact] :is(.rule-index a, .rule-steps button, .rule-powers button) { padding: .5em; }
+#modal[data-compact] :is(.rule-example, .rule-actions > div) { padding: .7em; }
+#modal[data-compact] :is(.rule-stats, .rule-caption, .rule-links) { margin-top: .55em; }
+#modal[data-compact] .rule-links { padding-top: .3em; }
+#modal[data-compact] .rule-links > * { padding-block: .4em; }
+#modal[data-compact] .rule-split { margin-bottom: .65em; }
+#modal[data-compact] .rule-values .fruit { width: 2.2em; }
+#modal[data-compact] .rule-board { max-width: min(100%, 56svh); }
+@media (max-width: 680px) and (min-height: 501px), (max-width: 500px) {
+  #modal[data-compact] .perk { grid-template-rows: repeat(4, auto); gap: .15em .45em; }
+  #modal[data-compact] .perk-art .fruit { width: min(14vw, 4em); }
+}
+@media (max-width: 660px) {
+  #modal[data-compact] :is(.rule-split, .rule-powers) { display: contents; }
+  #modal[data-compact] .rule-powers button { width: 100%; margin-bottom: .45em; }
+  #modal[data-compact] .rule-index a { flex-direction: row; align-items: center; gap: .4em; }
+  #modal[data-compact] .rule-index a::after { display: none; }
+  #modal[data-compact] .rule-art { width: 1.55em; height: 1.55em; }
+  #modal[data-compact] .rule-index small { font-size: .8em; }
+  #modal[data-compact] .rule-scene .rule-caption { min-height: 0; }
+}
+@media (max-width: 500px) and (max-height: 680px) {
+  #modal[data-compact] .power { flex-direction: row; font-size: .88em; min-height: 34px; }
+  #modal[data-compact] .power .fruit { width: 1.65em; }
+  #modal[data-compact] .power-guide:has(details[open]) .example-board { display: none; }
+  #modal[data-compact] .example-board { grid-template-columns: 1fr 1.2fr; padding: .3em; }
+  #modal[data-compact] .demo-result { font-size: .9em; padding: .25em; }
+  #modal[data-compact] .demo-result strong { font-size: 1.35em; }
+  #modal[data-compact] .rule-example { padding: .45em; }
+  #modal[data-compact] .rule-choices { margin-bottom: .6em; }
+  #modal[data-compact] .rule-board { max-width: 39svh; }
+}
+@media (max-height: 500px) and (min-width: 501px) {
+  #modal[data-compact] .window-head { padding-block: .12em; }
+  #modal[data-compact].inspector { width: min(94vw, 620px); }
+  #modal[data-compact] .world-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6em;
+  }
+  #modal[data-compact] .world-banner strong { flex: none; font-size: 1.4em; }
+  #modal[data-compact] .world-banner b { letter-spacing: .04em; }
+  #modal[data-compact] .world-banner span { text-align: right; }
+  #modal[data-compact] .perks { grid-template-columns: repeat(3, 1fr); gap: .45em; }
+  #modal[data-compact] .perk { grid-template-columns: 1fr; grid-template-rows: 3em auto 1fr 1fr auto; }
+  #modal[data-compact] .module { grid-template-rows: 3em auto auto 1fr auto; }
+  #modal[data-compact] .perk-art { grid-row: auto; }
+  #modal[data-compact] .perk-art :is(.fruit, .treasure) { width: 3em; }
+  #modal[data-compact] .perk strong { text-align: center; }
+  #modal[data-compact] .perk :is(.gain, .loss, b) { padding: .2em; margin: 0; }
+  #modal[data-compact] .install-grid .fruit { width: 2.25em; }
+  #modal[data-compact] .odds-grid { font-size: 1em; }
+  #modal[data-compact] .odds-grid div { grid-template-columns: auto 1fr; align-items: center; }
+  #modal[data-compact] .odds-grid .treasure { grid-row: span 3; width: min(5.5vw, 3.5em); }
+  #modal[data-compact] .rule-split { display: contents; }
+  #modal[data-compact] .rule-example:has(.rule-result) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .25em 1em;
+    align-items: center;
+  }
+  #modal[data-compact] .rule-result { grid-area: 1 / 2 / 4; }
+  #modal[data-compact] .rule-choices { margin: 0; }
+  #modal[data-compact] .rule-values { grid-template-columns: repeat(6, minmax(0,1fr)); margin-block: .4em; }
+  #modal[data-compact] .rule-example .rule-board { max-width: 34svh; }
+  #modal[data-compact] .rule-example :is(.rule-caption, .rule-count, .rule-progress) { margin-top: .3em; }
+  #modal[data-compact] .rule-actions { grid-template-columns: repeat(3, 1fr); }
+  #modal[data-compact] .rule-board { max-width: 43svh; }
+  #modal[data-compact] .rule-index { grid-template-columns: repeat(3, 1fr); }
+  #modal[data-compact] .rule-steps span span { display: none; }
+  #modal[data-compact] .rule-scene .rule-mobile { display: block; }
+  #modal[data-compact] .rule-tour { grid-template-columns: .8fr 1.2fr; }
+  #modal[data-compact] .rule-steps { grid-template-columns: 1fr; }
+  #modal[data-compact] .rule-steps button { display: flex; align-items: center; padding: .3em; }
+  #modal[data-compact] .rule-steps b { margin: 0; }
+  #modal[data-compact] .rule-scene .rule-caption { min-height: 0; }
+  #modal[data-compact] .rule-powers { display: contents; }
+  #modal[data-compact] .rule-powers button { width: 100%; margin-bottom: .4em; }
+  #modal[data-compact] .tank-summary { margin: 0; }
+  #modal[data-compact] .tank-table :is(td, th) { padding-block: .16em; }
+  #modal[data-compact] .tank-summary .fruit { width: 2em; }
+  #modal[data-compact] .paygrid :is(td, th) { padding-block: .15em; }
+  #modal[data-compact] .paygrid .fruit { width: 1.7em; }
+  #modal[data-compact] .pay-nav { margin-bottom: .35em; }
+  #modal[data-compact] .power-guide {
+    display: grid;
+    grid-template-columns: 45% 1fr;
+    align-items: center;
+    column-gap: .65em;
+  }
+  #modal[data-compact] .fruit-picker { grid-template-columns: repeat(3, 1fr); gap: .3em; }
+  #modal[data-compact] .power { display: flex; justify-content: center; align-items: center; font-size: .88em; }
+  #modal[data-compact] .power .fruit { width: min(22%, 2.2em); }
+  #modal[data-compact] .example-board { grid-area: 1 / 2 / 3; padding: .3em; grid-template-columns: 1fr 1.1fr; }
+  #modal[data-compact] .demo-result { padding: .2em; font-size: .9em; }
+  #modal[data-compact] .demo-result strong { font-size: 1.3em; }
+  #modal[data-compact] .example-controls { grid-column: span 2; margin: 0; }
+  #modal[data-compact] .example-controls > div { width: auto; }
+  #modal[data-compact] .example-controls button { min-width: 32px; padding-inline: .5em; }
+  #modal[data-compact] .power-guide details { grid-column: span 2; margin: 0; }
+  #modal[data-compact] .power-guide:has(details[open]) .example-board { display: none; }
+  #modal[data-compact] .power-guide:has(details[open]) details { grid-area: 1 / 2 / 3; }
+  #modal[data-compact] .power-intro, #modal[data-compact] .power-intro p { margin: .2em 0; }
+}
+@media (min-width: 720px) and (min-height: 580px) {
+  #modal[data-compact] [data-pane="legendary"]:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0 1em;
+  }
+  #modal[data-compact] [data-pane="legendary"] > :not(.odds-row) { grid-column: span 2; }
+}

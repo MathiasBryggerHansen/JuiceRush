@@ -1,6 +1,5 @@
 dialog.reel-map {
   width: min(95vw, 402px);
-  max-height: calc(100svh - 16px);
   font-size: 14px;
 }
 .reel-map .window-head {

@@ -205,19 +205,16 @@ export function showGuide(g: Game, initial = 'help') {
   home.hidden = true
   title.before(home)
   const overviewNodes = [...body.childNodes]
-  let scroll = 0
   let from: HTMLElement | null = null
   function navigate(id: string) {
     if (!Object.hasOwn(topics, id)) return
     const page = id as Topic
     if (home.hidden) {
-      scroll = dlg.scrollTop
       from = body.querySelector('a:focus')
     }
     home.hidden = false
     title.textContent = topics[page][0]
     body.innerHTML = topicBody(g, page)
-    dlg.scrollTop = 0
     title.tabIndex = -1
     title.focus({ preventScroll: true })
   }
@@ -225,7 +222,6 @@ export function showGuide(g: Game, initial = 'help') {
     home.hidden = true
     title.textContent = 'How to play'
     body.replaceChildren(...overviewNodes)
-    dlg.scrollTop = scroll
     const target = from ?? title
     target.focus({ preventScroll: true })
   }

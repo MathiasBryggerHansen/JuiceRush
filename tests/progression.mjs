@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { checkDialog } from './dialog.mjs'
 const {
   module: { createGame, spin, regularCollection, RULES },
 } = await runnerImport('./src/engine/game.ts')
@@ -69,15 +70,18 @@ async function checkWalletAndRecovery() {
     assert(await page.locator('#game-over img').isHidden())
     await page.click('#spin')
     await page.click('.hold[data-i="'+(Number(match[1])-1)+'"]')
+    if (action === 'Pump') await page.click('.hold.confirm-pump')
     await page.waitForSelector('#spin:enabled')
   }
   assert((await save()).coins>=21)
 }
 async function upgrade(stake=0) {
   await page.click('[data-stake="'+stake+'"]')
+  await checkDialog(page)
   const before = await save()
   await page.click('[data-roll]')
   await page.waitForSelector('[data-module]')
+  await checkDialog(page)
   const rolled=await save()
   assert.equal(rolled.coins,before.coins-stake)
   assert.equal(rolled.levelRoll.options.length,3)
@@ -86,8 +90,10 @@ async function upgrade(stake=0) {
   assert.deepEqual((await save()).levelRoll,rolled.levelRoll)
   await page.click('[data-module]')
   if (await page.locator('[data-focus]').count()) await page.click('[data-focus]')
+  await checkDialog(page)
   await page.click('[data-install]:enabled')
   await page.waitForSelector('[data-card]')
+  await checkDialog(page)
   assert.equal((await save()).wheels[0].module,rolled.levelRoll.options[0])
 }
 function setup(seed, level, turn) {
@@ -108,6 +114,14 @@ try {
   const g = setup(1, 1, 19)
   await load(g)
   await page.click('#spin')
+  await page.waitForSelector('[data-stake]')
+  for (const [width, height] of [[1000,556], [320,568], [568,320], [390,844], [844,390], [1280,800]]) {
+    await page.setViewportSize({ width, height })
+    await page.click('[data-stake="75"]')
+    await checkDialog(page)
+    assert.equal(await page.locator('.upgrade-panel .decide button:visible').count(), 2)
+    assert.equal(await page.locator('.odds-grid > div:visible').count(), 4)
+  }
   await upgrade(75)
   assert.equal(await page.locator('.perk').count(), 3)
   await shot('cards')

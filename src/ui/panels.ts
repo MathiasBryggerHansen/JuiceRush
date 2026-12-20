@@ -20,6 +20,7 @@ import {
   type Task,
 } from '../engine/game'
 import { effect, powers, powerGuide } from './powers'
+import { watchDialog } from './dialog'
 import { colors } from '../render/fruit'
 import { amount, bonusDrops, drop, el, icon, lifeCount, pic, strawberries } from './layout'
 
@@ -194,23 +195,25 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     <button class="primary" data-wheel="${i}" ${choosing ? 'hidden' : ''} ${w.cooldown ? 'disabled' : ''}>${w.cooldown ? 'Cooling down' : locked ? 'Unlock' : 'Lock'} wheel ${i + 1}</button>`
 }
 export const modal = () => el<HTMLDialogElement>('#modal')
+let stopWatching: (() => void) | undefined
 export function openDialog(title: string, html: string, kind: string, anchor?: HTMLElement) {
   const dlg = modal()
-  // Keep the example, expanded questions and scroll position when following a rules link.
+  stopWatching?.()
+  // Keep the example, expanded questions and current page when following a rules link.
   let back = dlg.open ? dlg.querySelector<HTMLButtonElement>('.rules-return') : null
   if (dlg.open && dlg.classList.contains('rulebook') && kind !== 'rulebook') {
     const contents = [...dlg.childNodes]
-    const scroll = dlg.scrollTop
     const focus = document.activeElement
     back = document.createElement('button')
     back.className = 'rules-return'
     back.textContent = '‹ Rules'
     back.onclick = () => {
+      stopWatching?.()
       dlg.className = 'rulebook'
       dlg.setAttribute('aria-label', 'How to play')
       dlg.replaceChildren(...contents)
-      dlg.scrollTop = scroll
       if (focus instanceof HTMLElement) focus.focus({ preventScroll: true })
+      stopWatching = watchDialog(dlg)
     }
   }
   dlg.setAttribute('aria-label', title)
@@ -223,12 +226,5 @@ export function openDialog(title: string, html: string, kind: string, anchor?: H
     back.focus({ preventScroll: true })
   }
   if (!dlg.open) dlg.showModal()
-  dlg.scrollTop = 0
-  if (anchor && innerWidth > 730) {
-    const b = anchor.getBoundingClientRect()
-    const { width, height } = dlg.getBoundingClientRect()
-    const x = b.right + width + 18 > innerWidth ? b.left - width - 12 : b.right + 12
-    dlg.style.left = Math.max(10, x) + 'px'
-    dlg.style.top = Math.max(10, Math.min(innerHeight - height - 10, b.top - 15)) + 'px'
-  }
+  stopWatching = watchDialog(dlg, anchor)
 }

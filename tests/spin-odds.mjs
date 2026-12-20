@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
+import { checkDialog, reveal } from './dialog.mjs'
 const { module: { createGame, hold, toggleLine, juiceWheel } } = await runnerImport('./src/engine/game.ts')
 const { module: { spinOdds } } = await runnerImport('./src/engine/spinOdds.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -36,8 +37,9 @@ try {
     const tank = page.locator('[data-tank="1"]')
     assert.match(await tank.innerText(), /16%/)
     await tank.tap()
+    await reveal(page, page.locator('.tank-table'))
     assert.match(await page.locator('.tank-table [aria-current]').innerText(),/500.*12%.*16%/s)
-    assert(await page.locator('dialog').evaluate(d => d.scrollWidth <= d.clientWidth + 1))
+    await checkDialog(page)
     await page.screenshot({path: '.artifacts/odds-table-' + width + '.png'})
     await page.locator('#close').tap()
   }

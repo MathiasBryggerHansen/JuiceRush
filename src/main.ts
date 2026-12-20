@@ -594,7 +594,6 @@ document.addEventListener('click', (e) => {
   if (node.dataset.page) {
     many('.pay-nav button').forEach((b) => b.setAttribute('aria-pressed', String(b === node)))
     many('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== node.dataset.page))
-    modal().scrollTop = 0
   }
   if (node.closest('.power-guide')) changeExample(node, game)
   if (node.dataset.open) panel(node.dataset.open)

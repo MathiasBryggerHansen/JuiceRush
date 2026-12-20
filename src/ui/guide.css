@@ -2,7 +2,6 @@ dialog.rulebook {
   width: min(846px, 95vw);
   font-size: clamp(15px, 1.06vw, 17px);
   background: radial-gradient(ellipse at 85% 0%, #48297766, transparent 62%), linear-gradient(140deg, #251746, #120e2c 80%);
-  scrollbar-color: #8062bf #1d1239;
 }
 .rulebook .window-head {
   gap: .75em;

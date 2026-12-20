@@ -125,7 +125,7 @@
   font-size: 1.4em;
 }
 .odds-grid .treasure {
-  width: clamp(38px, 6vw, 80px);
+  width: clamp(36px, min(6vw, 9svh), 80px);
 }
 .module .treasure {
   width: 6.4em;
@@ -135,11 +135,20 @@
   border-color: var(--rank);
   grid-template-rows: 6.7em 2.4em 1.4em minmax(4em, auto) auto;
 }
-#modal .upgrade-panel p {
-  margin: 0.3em;
+#modal.upgrade-panel p {
+  margin: 0.55em 0;
+}
+.upgrade-panel :is(.stake-strip, .odds-grid, .install-grid) {
+  margin-block: min(1em, 1.6svh);
+}
+.upgrade-panel .decide {
+  margin-top: 1em;
+  gap: .7em;
+  font-size: .94em;
 }
 #modal.upgrade-panel #review-board {
   margin: 0;
+  font-size: inherit;
   color: white;
 }
 .install-grid button {

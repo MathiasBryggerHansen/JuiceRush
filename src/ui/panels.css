@@ -3,14 +3,15 @@ dialog {
   border-radius: 22px;
   padding: 0;
   width: min(600px, 93vw);
-  max-height: 90svh;
+  max-height: none;
+  overflow: clip;
   color: #f9f8ff;
   background: linear-gradient(130deg, #302052, #150f31 52%);
   box-shadow:
     0 12px 60px #060217,
     0 0 0 4px #39175b,
     0 0 30px #ad4df855;
-  font-size: clamp(14px, 1.08vw, 18px);
+  font-size: clamp(14px, min(1.08vw, 2svh), 18px);
   overscroll-behavior: contain;
 }
 dialog::backdrop {
@@ -22,7 +23,7 @@ dialog.inspector::backdrop {
   backdrop-filter: none;
 }
 dialog.inspector {
-  width: min(345px, 94vw);
+  width: min(94vw, max(345px, 22em));
 }
 @media (min-width: 731px) {
   dialog.inspector {
@@ -36,18 +37,18 @@ dialog.prizes {
   width: min(755px, 95vw);
 }
 .window-head {
-  position: sticky;
-  top: 0;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 20px;
+  padding: clamp(4px, 1.1svh, 12px) 1.1em;
   background: linear-gradient(#493178, #281a50);
   border-bottom: 1px solid #7853a1;
   z-index: 2;
 }
 .window-head h2,
 dialog h3 {
+  flex-shrink: 1;
   height: auto;
   font-size: 1.55em;
   background: none;
@@ -61,6 +62,7 @@ dialog h3 {
   letter-spacing: 0.04em;
 }
 #close {
+  flex: none;
   display: grid;
   place-items: center;
   width: 34px;
@@ -92,12 +94,8 @@ dialog b {
 .notice b {
   color: var(--cyan);
 }
-.paygrid {
-  overflow: auto;
-}
 table {
   border-collapse: collapse;
-  min-width: 500px;
   width: 100%;
   font:
     bold 0.92em Arial,
@@ -150,6 +148,12 @@ article p {
   display: flex;
   align-items: center;
   gap: 1em;
+}
+.decide {
+  align-items: stretch;
+}
+.decide button {
+  margin-top: 0;
 }
 .fruit.enhanced {
   filter: drop-shadow(0 0 0.45em color-mix(in srgb, var(--juice) 32%, transparent));
