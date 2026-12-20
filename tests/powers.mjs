@@ -128,6 +128,7 @@ try {
   await load(a)
   await page.click('#juice')
   await page.click('.hold[data-i="0"]')
+  await page.click('.hold[data-i="0"]')
   await effect(1, '−45% Boost')
   await page.click('#skip')
   juiceWheel(a, 0)

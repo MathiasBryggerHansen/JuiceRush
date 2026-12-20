@@ -28,7 +28,7 @@ import { colors } from '../render/fruit'
 import { coin, amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
 import { house, renderCoach } from './coach'
 import { boosts } from '../engine/effects'
-import { boostTitle } from './perks'
+import { boostDuration, boostTitle } from './perks'
 import { heldMessage, taskName } from './panels'
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -43,7 +43,24 @@ export function highlightLines() {
   }
 }
 
+function showBoostNotice(completed: Result['completed']) {
+  const earned = completed.filter((t) => t.special)
+  if (!earned.length) return
+  const notice = document.createElement('div')
+  notice.id = 'boost-notice'
+  notice.setAttribute('aria-hidden', 'true') // Announced in the spin summary.
+  const title = earned.length === 1
+    ? FRUITS[earned[0].fruit] + ' task complete!'
+    : earned.length + ' special tasks complete!'
+  notice.innerHTML = `<strong>${title}</strong>
+    ${earned.map((t) => `<div>${icon('bolt')} ${boosts[t.fruit]}</div>`).join('')}
+    <span>${earned.length === 1 ? 'Bonus' : 'Bonuses'} · ${boostDuration}</span>`
+  notice.onanimationend = () => notice.remove()
+  el('.risk-slot').append(notice)
+}
+
 export function showResult(r: Result) {
+  showBoostNotice(r.completed)
   if (r.total && !reducedMotion.matches) {
     el('#won').animate(
       [
@@ -63,7 +80,7 @@ export function showResult(r: Result) {
   }
   for (const t of r.completed) {
     summary.push(`${FRUITS[t.fruit]} task complete, +${t.reward}`)
-    if (t.special) summary.push('Next turn · ' + boosts[t.fruit])
+    if (t.special) summary.push('Bonus · ' + boostDuration + ' · ' + boosts[t.fruit])
   }
   for (const t of r.expired) summary.push(`${FRUITS[t.fruit]} task expired`)
   if (r.refill) summary.push(`Juice Press refilled ${sum(r.refill)} juice`)
@@ -117,7 +134,9 @@ export function render(
   percent = 0,
   choosing: JuiceMode = null,
   wheel?: number,
+  confirming = false,
 ) {
+  if (busy || !ready || choosing) document.querySelector('#boost-notice')?.remove()
   const spinButton = el<HTMLButtonElement>('#spin')
   el<HTMLButtonElement>('#reels').disabled = busy
   const skipButton = el('#skip')
@@ -175,7 +194,7 @@ export function render(
           ? `<span>${g.bet > 1 ? 'Reset bet' : 'Swap lines'}</span><small>${g.bet > 1 ? 'Back to ×1' : 'Find affordable set'}</small>`
           : `<span>${icon('spin')} Spin</span><small>${coinCost(g)} coins</small>`
   renderLegendary(g, ready, busy, percent)
-  const projected = renderLocks(g, busy, percent, choosing, wheel)
+  const projected = renderLocks(g, busy, percent, choosing, wheel, confirming ? 'confirm' : 'preview')
   const visible = counts(projected)
   const collected = regularCollection(projected)
   const ticket = coinCost(projected)
@@ -201,7 +220,7 @@ export function render(
     : icon('tasks') + (g.freeSpins ? ' Free spins ' : ' Active tasks ') + icon('info')
   heading.dataset.open = g.boosts?.length ? 'boosts' : 'tasks'
   heading.title = g.boosts?.length
-    ? 'This turn · ' + g.boosts.map((f) => boosts[f]).join(' + ')
+    ? boostDuration + ' · ' + g.boosts.map((f) => boosts[f]).join(' + ')
     : 'How Collect, Use and Match work'
   heading.classList.toggle('boosted', !!g.boosts?.length)
   el('#tasks .stack').innerHTML = g.freeSpins

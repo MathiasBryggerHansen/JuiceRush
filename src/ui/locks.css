@@ -85,6 +85,36 @@
   outline: max(1px, 0.13cqw) solid #d5faff;
   outline-offset: -2px;
 }
+#cancel-pump {
+  position: absolute;
+  z-index: 4;
+  right: 3%;
+  top: 1%;
+  width: max(24px, 2.2cqw);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--cyan);
+  background: #100d30;
+  border-radius: 50%;
+}
+#cancel-pump .icon {
+  width: 70%;
+  height: 70%;
+}
+#console:has(.confirm-pump) button:disabled {
+  pointer-events: none;
+}
+#console .hold.confirm-pump {
+  color: #042936;
+  background: linear-gradient(#c0fff8, #54f3dc);
+  border-color: white;
+  text-shadow: none;
+  font-size: 0.97cqw;
+}
+#console .confirm-pump .icon {
+  color: inherit;
+}
 #console .hold.can-drain {
   white-space: nowrap;
   letter-spacing: 0;
@@ -157,6 +187,19 @@
 .tank.forecast .glass {
   outline: 1px solid color-mix(in srgb, var(--juice) 68%, transparent);
   outline-offset: 0.1cqw;
+  position: relative;
+}
+.tank.forecast:not(.returning) .glass::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 calc(100% - var(--filled)) 0 auto;
+  width: var(--spent);
+  min-width: 2px;
+  border-left: 1px solid white;
+  border-radius: inherit;
+  background: repeating-linear-gradient(120deg, #100425cd 0 3px, #ffffff52 3px 5px);
+  pointer-events: none;
 }
 .tank.drained .glass {
   outline: 0.12cqw solid var(--juice);
@@ -368,6 +411,12 @@
   }
   .hold.can-juice {
     font-size: 2.52cqw;
+  }
+  #console .hold.confirm-pump {
+    font-size: 2.15cqw;
+  }
+  #console .confirm-pump .icon {
+    display: none;
   }
   #console .hold.can-drain {
     font-size: 2.65cqw;

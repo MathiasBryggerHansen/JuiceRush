@@ -145,7 +145,7 @@ function topicBody(g: Game, page: Topic) {
         <div>${pic(1, 2)}<h4>Pump</h4><p>Buy the highest affordable tier for each fruit type on a wheel. Upgrades stay with that copy, even offscreen.</p></div>
         <div>${pic(1, 0, true)}<h4>Drain</h4><p>Sell every live fruit on one wheel, including duplicates. Each becomes dry until you Pump it.</p></div>
       </div>
-      <p>Use Pump and Drain once each per turn, in either order. Preview the amounts, then confirm under one wheel. Cancel with × or Escape. Your locks stay in place.</p>
+      <p>Use Pump and Drain once each per turn, in either order. For Pump, tap the button under a wheel. Stripes on the tank bars show how much juice it will use. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. For Drain, tap a coin amount to sell. Your locks stay in place.</p>
       <h4>Reel upgrades</h4><p>Win a permanent upgrade every level. Tap a reel badge for its effect. Drain leaves these upgrades in place.</p>
       ${question('How does Pump choose what to buy?', `<p>Pump protects any selected challenge stake. Pump can still work with fewer than three lines selected. For duplicates, it tries the top dry copy first, otherwise the top live one below Tier 5. Pump skips copies at Tier 5, the maximum.</p>
         <p>The arrows show the destination tier. A shortfall tells you how much more juice you need. The strongest existing Orange discounts other fruit on that wheel.</p>`)}

@@ -1,6 +1,6 @@
 import { rulesFor, levelOf } from '../engine/levels'
 import { boosts } from '../engine/effects'
-import { perkLabel } from './perks'
+import { boostDuration, perkLabel } from './perks'
 import { triggerRates, type Gamble } from '../engine/legendary'
 import {
   FRUITS,
@@ -144,7 +144,7 @@ export function breakdown(g: Game) {
       .join('') || '<p>No matching streaks.</p>'
   }
   ${r.offer?.overflow ? `<p>Overflow · ${exact(r.offer.overflow)} ${FRUITS[r.offer.fruit]} reserved for the next challenge.</p>` : ''}
-  ${r.completed.map((t) => `<p>Completed · ${taskName(t)}${t.special ? ' · Earned ' + boosts[t.fruit] : ''} +${drop(t.fruit)}${t.reward}${t.bonus ? ' · Bonus ' + tankAmounts(t.bonus) : ''}</p>`).join('')}
+  ${r.completed.map((t) => `<p>Completed · ${taskName(t)} +${drop(t.fruit)}${t.reward}${t.bonus ? ' · Bonus ' + tankAmounts(t.bonus) : ''}${t.special ? '<br><b>' + boostDuration + ' · ' + boosts[t.fruit] + '</b>' : ''}</p>`).join('')}
   ${r.expired.map((t) => `<p>Expired · ${taskName(t)}</p>`).join('')}
   <button class="primary" data-open="paytable">Paytable</button>`
 }

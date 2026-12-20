@@ -29,7 +29,7 @@ import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/mar
 import { Lights } from './lights'
 import { AdaptiveResolution, stageResolution } from './resolution'
 import {rulesFor,modifier} from '../engine/levels'
-import { pourSequence } from '../fx/pour'
+import { loadLevel, pourSequence } from '../fx/pour'
 import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops } from '../fx/challenge'
 import { juiceBall, stream } from '../fx/stream'
@@ -42,7 +42,6 @@ import { heldMessage } from '../ui/panels'
 type Box = { x: number; y: number; width: number; height: number }
 type BasketFlight = Cell & { f: number; to: Point }
 const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-const loadLevel = (n: number) => (n < 45 ? n / 50 : 0.995 - 0.095 * Math.exp((45 - n) / 57.5))
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i)
 const idleSpeed = [3.1, 2.5, 2, 1.8, 2.2, 1.6]
 

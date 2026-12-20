@@ -214,6 +214,88 @@
 #tasks #task-help.boosted {
   font-size: 0.8em;
 }
+#boost-notice {
+  margin: auto;
+  width: max-content;
+  max-width: 100%;
+  pointer-events: none;
+  padding: 0.45em 1.4em;
+  border: 2px solid var(--gold);
+  border-radius: 1em;
+  background: linear-gradient(125deg, #451755, #1a1241 60%, #38215f);
+  box-shadow: 0 0 1em #ff9a3399, inset 0 0 0.8em #ff648833;
+  text-align: center;
+  font: bold 1.32cqw/1.2 Arial, sans-serif;
+  animation: boost-notice 5s forwards;
+}
+#boost-notice div {
+  font-size: 1.3em;
+  color: var(--gold);
+}
+#boost-notice .bolt {
+  fill: currentColor;
+  width: 0.95em;
+  height: 1em;
+  vertical-align: -0.12em;
+}
+#boost-notice span {
+  color: #b6faff;
+}
+body:has(#modal[open]) #boost-notice {
+  animation-play-state: paused;
+}
+@keyframes boost-notice {
+  95% { opacity: 1; }
+  100% { opacity: 0; }
+}
+main:has(#boost-notice) .title-art {
+  visibility: hidden;
+}
+@media (orientation: landscape) and (height > 570px) {
+  .risk-slot:has(#boost-notice) {
+    position: relative;
+  }
+  #boost-notice {
+    position: absolute;
+    left: 50%;
+    top: -5.8cqw;
+    translate: -50% -50%;
+  }
+}
+@media (orientation: portrait), (max-height: 570px) {
+  .risk-slot:has(#boost-notice) {
+    display: flex;
+    align-items: center;
+    gap: 1cqw;
+  }
+  /* Keep the Overflow odds and details button available beside the reward. */
+  .risk-slot:has(#boost-notice) #risk {
+    display: flex;
+    justify-content: center;
+    width: 25%;
+    padding: 0;
+  }
+  .risk-slot:has(#boost-notice) #risk strong {
+    display: block;
+    font-size: 0.85em;
+  }
+  .risk-slot:has(#boost-notice) :is(#coach, #risk > span, #risk b, #risk i) {
+    display: none;
+  }
+  #boost-notice {
+    margin-block: 0;
+    padding: 0.22em 0.55em;
+    font-size: 1.32cqw;
+    line-height: 1.04;
+    border-width: 1px;
+  }
+  #boost-notice:has(div + div) {
+    font-size: 1.05cqw;
+  }
+  #boost-notice:has(div + div + div) {
+    font-size: 0.91cqw;
+  }
+}
 #task-help.boosted,
 .task-boost,
 #tasks .bolt {
@@ -261,12 +343,16 @@
   main:not(:has(.house)):has(#coach:not([hidden])) header .title-art {
     visibility: hidden;
   }
-  main:not(:has(.house)):has(#coach:not([hidden])) #paytable {
+  main:not(:has(.house)):has(#coach:not([hidden]), #boost-notice) #paytable {
     width: 10cqw;
   }
-  main:not(:has(.house)):has(#coach:not([hidden])) #paytable span {
+  main:not(:has(.house)):has(#coach:not([hidden]), #boost-notice) #paytable span {
     display: none;
   }
+  #boost-notice { font-size: 3.2cqw; }
+  :where(#risk:not([hidden])) ~ #boost-notice { font-size: 2.45cqw; }
+  #boost-notice:has(div + div) { font-size: 2.45cqw; }
+  #boost-notice:has(div + div + div) { font-size: 2cqw; }
   #console #spin.free-spin:not(.alt) span {
     font-size: 6cqw;
   }
@@ -304,13 +390,18 @@
   }
 }
 @media (orientation: landscape) and (max-height: 570px) {
+  .risk-slot:has(#boost-notice) {
+    top: 0;
+    height: min(100%, var(--header-height));
+    transform: none;
+  }
   footer {
     gap: 0.62cqw;
   }
   main:has(#coach:not([hidden])) .title-art {
     visibility: hidden;
   }
-  main:has(#coach:not([hidden])) .risk-slot {
+  main:has(#coach:not([hidden])) .risk-slot:not(:has(#boost-notice)) {
     top: 0;
     height: 100%;
     display: flex;
@@ -322,5 +413,10 @@
     line-height: 1.08;
     gap: 0.3em;
     padding: 0.35em 0.5em;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .risk-slot:has(#boost-notice) {
+    height: 6cqw;
   }
 }

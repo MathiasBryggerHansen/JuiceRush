@@ -14,6 +14,7 @@ import {
   type Transfer,
 } from '../engine/game'
 import { collectionFruits } from '../engine/collection'
+import { loadLevel } from '../fx/pour'
 import { previewRisk, renderBalance } from './overflow'
 import { colors } from '../render/fruit'
 import { amount, coin, el, icon, many } from './layout'
@@ -50,10 +51,12 @@ export function renderLocks(
   percent = 0,
   choosing: JuiceMode = null,
   focus = g.locks.length === 1 ? g.locks[0] : -1,
-  committing = false,
+  phase: 'preview' | 'confirm' | 'commit' = 'preview',
 ) {
   const draining = choosing === 'withdraw'
   const pumping = choosing === 'invest'
+  const committing = phase === 'commit'
+  const confirming = phase === 'confirm'
   const overflow = !!g.last?.offer?.overflow
   modeButton(el('#juice'), pumping, !busy && canPreviewJuice(g), !!g.pours.length, overflow)
   modeButton(el('#withdraw'), draining, !busy && canWithdraw(g), !!g.withdrawn, overflow)
@@ -80,7 +83,7 @@ export function renderLocks(
   if (choosing) {
     const action = draining ? 'Drain' : 'Pump'
     let heading = `${action} preview`
-    let hint = draining ? 'Choose a coin amount' : 'Press Pump under a wheel'
+    let hint = draining ? 'Choose a coin amount' : 'Pick a wheel to preview its cost'
     if (!plans.some((p) => p?.transfers.length)) hint = draining ? 'No fruit to sell' : 'No upgrades available'
     if (plan?.transfers.length) {
       const wheels = [...g.wheels]
@@ -90,6 +93,7 @@ export function renderLocks(
       const total = sum(plan.transfers.map((t) => t.amount))
       const saved = sum(plan.transfers.map((t) => t.saved))
       heading = `${action} wheel ${focus + 1}`
+      if (confirming) heading = 'Tap again to confirm'
       hint = `${draining ? '+' : '−'}${amount(total)} ${draining?'coins':'juice'}`
       if (draining) hint += ' · '+(plan.wheel.module==='immortality'?'Keep fruit':'Sell fruit')
       if (saved) hint += ` · Save ${amount(saved)} juice`
@@ -151,6 +155,9 @@ export function renderLocks(
       <b class="${tier ? 'rank' : ''}" ${!tier ? 'hidden' : ''}><i>${tier || ''}</i></b></div>`)
   })
   const reels = many('.reel')
+  const cancel = el('#cancel-pump')
+  cancel.hidden = !confirming
+  if (confirming) reels[focus].prepend(cancel)
   many('.hold').forEach((b, i) => {
     const locked = g.locks.includes(i),
       wait = !choosing && g.wheels[i].cooldown
@@ -159,6 +166,8 @@ export function renderLocks(
     reels[i].classList.toggle('held', locked)
     reels[i].dataset.upgrade = g.wheels[i].module ?? ''
     reels[i].classList.toggle('previewed', target && i === focus)
+    const selected = confirming && i === focus
+    b.classList.toggle('confirm-pump', selected)
     if (target) b.removeAttribute('aria-pressed')
     else b.setAttribute('aria-pressed', String(locked))
     b.classList.toggle('can-juice', target)
@@ -167,6 +176,7 @@ export function renderLocks(
     b.classList.toggle('large-sale', sale !== undefined && sale >= 1000)
     const action = target ? (draining ? 'Drain' : 'Pump') : locked ? 'Unlock' : 'Lock'
     let label = wait ? 'Cooling down for one spin' : `${action} wheel ${i + 1}`
+    if (pumping && !committing) label = (selected ? 'Confirm ' : 'Preview ') + label
     if (sale !== undefined) label += ` for ${sale.toLocaleString('en-US')} coins`
     const hint = target
       ? plan.transfers.map((t) =>
@@ -181,7 +191,8 @@ export function renderLocks(
     b.title = [label, ...hint].join(' · ')
     b.setAttribute('aria-label', b.title)
     b.disabled = busy || wait || (target && !plan.transfers.length)
-    if (sale !== undefined) b.innerHTML = coin + '+' + amount(sale)
+    if (selected) b.innerHTML = icon('check') + ' Confirm'
+    else if (sale !== undefined) b.innerHTML = coin + '+' + amount(sale)
     else if (wait) b.innerHTML = icon('clock') + ' Wait'
     else b.innerHTML = icon(target ? 'up' : locked ? 'lock' : 'unlock') + ' ' + action
   })
@@ -191,6 +202,15 @@ export function renderLocks(
     tank.classList.remove('drained', 'flavored')
     tank.classList.toggle('forecast', !!delta)
     tank.classList.toggle('returning', !!delta && draining)
+    if (delta < 0 && !committing) {
+      // The glass saturates at high balances. Stripe the fraction of the visible juice being spent.
+      const fill = loadLevel(g.juice[f]) * 100
+      tank.style.setProperty('--filled', fill + '%')
+      tank.style.setProperty('--spent', (-delta / g.juice[f]) * fill + '%')
+    } else {
+      tank.style.removeProperty('--filled')
+      tank.style.removeProperty('--spent')
+    }
     tank.querySelector('.spend')!.textContent = delta ? (delta > 0 ? '+' : '−') + amount(Math.abs(delta)) : ''
     renderBalance(tank, g.juice[f],g)
   })

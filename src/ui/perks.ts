@@ -44,6 +44,8 @@ export function boostDetails(g: Game, reward?: number) {
   )
 }
 
+export const boostDuration = 'Next regular turn only'
+
 export const boostTitle = (ids: number[]) =>
   icon('bolt') +
   (ids.length > 1

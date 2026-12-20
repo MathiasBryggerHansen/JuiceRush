@@ -105,6 +105,7 @@ export function layout() {
       ).join('')}</div>
       </section>
       <section id="machine" aria-label="Slot machine">
+        <button id="cancel-pump" hidden title="Cancel Pump preview" aria-label="Cancel Pump preview">${icon('x')}</button>
         <div id="game-over" role="status"><img src="${gameOverArt}" alt="GAME OVER!" draggable="false"></div>
         <div id="board">${columns.map((i) => `<div class="reel">${[0, 1, 2].map((r) => `<button data-i="${i}" data-r="${r}" class="cell"></button>`).join('')}</div>`).join('')}</div>
         <div id="perks">${columns.map(i => `<button data-perk="${i}" aria-haspopup="dialog"></button>`).join('')}</div>

@@ -1,6 +1,7 @@
 import { RULES, slot, upgradeCost, wheelDiscount, type Transfer, type Wheel } from '../engine/game'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
+export const loadLevel = (n: number) => (n < 45 ? n / 50 : 0.995 - 0.095 * Math.exp((45 - n) / 57.5))
 
 // Schedule by tier rather than by individual drops. Even a jackpot gets
 // a readable first evolution, with progressively shorter intervals after it.

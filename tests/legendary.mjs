@@ -148,6 +148,8 @@ try {
   assert.match(await page.locator('#odds').innerText(), /32%/)
   assert.deepEqual(await page.locator('.target strong').evaluateAll(nodes => nodes.map(n => parseInt(n.textContent))), [1, 2])
   await page.locator('.hold').nth(1).click()
+  assert.deepEqual(await read(), g)
+  await page.locator('.hold').nth(1).click()
   juiceWheel(g, 1, 80)
   assert.deepEqual(await read(), g)
   await page.reload()

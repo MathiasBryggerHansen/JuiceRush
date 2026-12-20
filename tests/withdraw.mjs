@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
 const {
-  module: { createGame, spin, withdrawWheel, juiceWheel, cost, combinations, affordable },
+  module: { createGame, spin, withdrawWheel, juiceWheel, lockPreview, cost, combinations, affordable },
 } = await runnerImport('./src/engine/game.ts')
 await mkdir('.artifacts', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -135,8 +135,38 @@ try {
     await click('#juice')
     assert(await page.locator('#withdraw').isDisabled())
     assert.equal(await page.locator('.gauge.forecast[data-wheel-index="4"]').count(), 2)
-    if (phone) await page.locator(wheel).tap()
-    else await click(wheel)
+    const select = () => phone ? page.locator(wheel).tap() : click(wheel)
+    await select()
+    assert.deepEqual(await read(), g)
+    assert(await page.locator('#cancel-pump').isVisible())
+    const plan = lockPreview(g, 4)
+    assert.deepEqual(await page.locator('.tank .spend').allTextContents(),
+      g.juice.map((balance, f) => balance === plan.juice[f] ? '' : '−' + (balance - plan.juice[f])))
+    assert(await page.locator('.tank.forecast .glass').evaluateAll((bars) =>
+      bars.length === 2 && bars.every(bar => parseFloat(getComputedStyle(bar, '::after').width) > 0)))
+    await shot('pump-confirm-' + size)
+    await page.locator('#cancel-pump').tap()
+    assert.equal(await page.locator('.tank.forecast').count(), 0)
+    assert.deepEqual(await read(), g)
+    await click('#juice')
+    if (phone) {
+      await select()
+      await page.locator('#tanks').tap()
+      assert.equal(await page.locator('.tank.forecast').count(), 0)
+      assert.deepEqual(await read(), g)
+      await click('#juice')
+      await select()
+      await select()
+    } else {
+      await page.locator(wheel).press('Enter')
+      await page.keyboard.press('Escape')
+      assert.equal(await page.locator('.tank.forecast').count(), 0)
+      assert.deepEqual(await read(), g)
+      await click('#juice')
+      await page.locator(wheel).press('Space')
+      assert(await page.locator('#cancel-pump').isVisible())
+      await page.keyboard.press('Space')
+    }
     juiceWheel(g, 4)
     if (!phone) await click('#skip')
     await done()

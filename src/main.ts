@@ -53,6 +53,7 @@ let busy = false,
   ready = false
 let percent = 0
 let choosing: JuiceMode = null
+let pumpWheel: number | undefined
 let warned = false
 function save() {
   try {
@@ -85,7 +86,7 @@ const lines = many('.line')
 const holds = many('.hold')
 
 function renderIdle(wheel?: number) {
-  render(game, ready, busy, percent, choosing, wheel)
+  render(game, ready, busy, percent, choosing, pumpWheel ?? wheel, pumpWheel !== undefined)
 }
 
 function act() {
@@ -97,6 +98,7 @@ function chooseJuice(mode: JuiceMode) {
   if (busy || !ready) return
   if (mode === 'invest' && !canPreviewJuice(game)) return
   if (mode === 'withdraw' && !canWithdraw(game)) return
+  pumpWheel = undefined
   choosing = mode === choosing ? null : mode
   stage.preview(-1)
   audio.click(!!choosing)
@@ -104,6 +106,14 @@ function chooseJuice(mode: JuiceMode) {
 }
 el('#juice').onclick = () => chooseJuice('invest')
 el('#withdraw').onclick = () => chooseJuice('withdraw')
+
+// A tap outside the wheel controls dismisses the quote without activating what is behind it.
+document.addEventListener('click', (event) => {
+  if (pumpWheel === undefined || (event.target as Element).closest('.hold.can-juice:enabled')) return
+  event.preventDefault()
+  event.stopPropagation()
+  chooseJuice(null)
+}, true)
 
 function changeHold(i: number) {
   if (busy || !hold(game, i)) return
@@ -158,6 +168,13 @@ function panel(name: string) {
 let epoch = 0
 async function pour(i: number) {
   if (busy || !ready || !choosing) return
+  if (choosing === 'invest' && pumpWheel !== i) {
+    pumpWheel = i
+    audio.click()
+    renderIdle()
+    return
+  }
+  pumpWheel = undefined
   const before = structuredClone(game)
   const draining = choosing === 'withdraw'
   const transfers = draining ? withdrawWheel(game, i, percent) : juiceWheel(game, i, percent)
@@ -177,7 +194,7 @@ async function pour(i: number) {
   audio.unlock()
   try {
     // Keep only the committed wheel's gauges during the animation, including on touch.
-    renderLocks(before, false, percent, mode, i, true)
+    renderLocks(before, false, percent, mode, i, 'commit')
     if (!percent) previewRisk(before, game, draining, true)
     if (draining) {
       beginWithdrawal(transfers)
@@ -390,6 +407,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Space') {
+    if (choosing && (e.target as Element).closest?.('.hold, #cancel-pump')) return
     if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #run-level')) return
     if (
       e.target === el('#wallet') ||
@@ -419,7 +437,7 @@ cells.forEach(
 )
 let touchPreview = 0
 function previewControl(action: 'lock' | 'line', i: number) {
-  if (busy) return
+  if (busy || pumpWheel !== undefined) return
   if (action === 'lock' && choosing) {
     renderIdle(i < 0 ? undefined : i)
     return

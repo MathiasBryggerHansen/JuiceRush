@@ -12,7 +12,6 @@ import {
   type Game,
   type JuiceMode,
 } from '../engine/game'
-import { boosts } from '../engine/effects'
 import { el, icon } from './layout'
 
 const key = 'juice-rush.guide'
@@ -74,7 +73,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
     tips.push([
       'pumping',
       '#holds',
-      'Choose a wheel to buy the upgrades shown. Tap Pump again to cancel for free.',
+      'Pick a wheel to preview. Tap again to confirm or tap away to cancel.',
     ])
   } else if (g.lines.length < 3) {
     tips.push(['pick', '#lines', 'Select three paths. A fourth replaces the oldest selection.'])
@@ -140,7 +139,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       'This spin costs ' + coinCost(g) + ' coins. Lines collect juice. Matches pay coins.',
     ])
     if (g.boosts?.length)
-      tips.push(['boost', '#task-help', 'This turn only · ' + g.boosts.map((f) => boosts[f]).join(' + ')])
+      tips.push(['boost', '#task-help', 'Tap the gold heading above your tasks to review your boosts.'])
     if (g.tasks.some((t) => t.kind === 'collect'))
       tips.push([
         'collect',

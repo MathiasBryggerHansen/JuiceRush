@@ -87,10 +87,23 @@ try {
   })
   await page.evaluate((game) => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), fixture)
   await reload()
+  await page.click('#tips')
+  assert.equal(await page.locator('#tips').getAttribute('aria-pressed'), 'false')
   await page.click('#spin')
   await finish()
   assert.deepEqual((await read()).boosts, [3])
+  const notice = page.locator('#boost-notice')
+  assert(await notice.isVisible())
+  assert.match(await notice.innerText(), /Cherry task complete/i)
+  assert.match(await notice.innerText(), /All Cherries wild/)
+  assert.match(await notice.innerText(), /Next regular turn only/i)
+  assert.match(await page.innerText('#spin-result'), /Next regular turn only · All Cherries wild/)
+  await shot('reward')
+  await page.click('#last')
+  assert.match(await page.innerText('#modal'), /Next regular turn only · All Cherries wild/)
+  await page.click('#close')
   await reload()
+  assert(await notice.isHidden())
   await page.waitForSelector('#task-help.boosted')
   await shot('boost')
   for (const [width, height] of [
@@ -109,6 +122,27 @@ try {
       ),
     )
   }
+  const stacked = createGame(15)
+  stacked.juice[1] = 280
+  stacked.tasks[0].goal = stacked.tasks[1].goal = 1
+  stacked.tasks[0].special = stacked.tasks[1].special = true
+  await page.evaluate((game) => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), stacked)
+  await reload()
+  await page.click('#spin')
+  await finish()
+  assert.match(await notice.innerText(), /All Cherries wild/)
+  assert.match(await notice.innerText(), /Triple zigzag wins/)
+  await shot('stacked')
+  for (const [width, height] of [[320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    assert(await page.locator('#risk').isVisible())
+    const box = await notice.boundingBox()
+    assert(box.y >= 0 && box.y + box.height <= (await page.locator('#console').boundingBox()).y)
+    await shot('stacked-' + width)
+  }
+  await page.click('#spin')
+  await finish()
+  assert(await notice.isHidden())
   await page.click('#help')
   await page.click('#reset-guide')
   assert.equal(await page.locator('#tips').getAttribute('aria-pressed'), 'true')
