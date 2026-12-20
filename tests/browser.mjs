@@ -533,7 +533,9 @@ try {
   await load(baskets)
   await shot('basket-reels')
   assert.equal(await text('.task .next'), 'Next +' + (cost(baskets)[3] + 3))
-  assert.equal(await page.locator('.task').nth(1).locator('.next').innerText(), 'Next ' + cost(baskets)[0] + '/6')
+  const lemonTask = page.locator('.task').nth(1)
+  assert.equal(await lemonTask.locator('.next').innerText(), 'Next ' + (cost(baskets)[0] + 5) + '/6')
+  assert.match(await lemonTask.getAttribute('title'), /Includes \+5 from baskets/)
   await click('.cell[data-i="5"][data-r="1"]')
   assert.match(await text('.inspector'), /Grape, Lemon, Orange, Cherry, Kiwi, Blueberry/)
   assert.match(await text('.inspector'), /Max tier/i)
@@ -550,8 +552,9 @@ try {
   for (const key of ['x', 'y', 'width', 'height'])
     assert(Math.abs(payoutBox[key] - taskBoxAtPayout[key]) < 1)
   await checkReplacement(0)
-  // Basket contents help Collect, but only actual Lemons count for Use.
-  assert.equal(await text('.task:nth-child(2) .counter span'), 'Used ' + cost(baskets)[0] + '/6')
+  // The same baskets finish the one-spin Lemon goal before the reels move.
+  await checkReplacement(1)
+  await page.locator('.task-payout strong').filter({ hasText: /\+24 lemon/i }).waitFor()
   assert.equal(await page.evaluate(() => window.rolling), 0)
   await page.waitForFunction(() => window.rolling > 0)
   assert.equal(await page.locator('.task-payout').count(), 0)

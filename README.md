@@ -51,7 +51,7 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 
 ## Tasks and boosts
 
-Collect tasks carry progress across regular spins unless the goal says “in one spin”. In that case, only the selected lines crossing the target fruit on that spin count. Both types of Collect task settle before the reels move. Match settles when they stop. Replacements start counting next turn. Each task also pays 5 coins plus 1 per completed level.
+Both types of Collect task count fruit in Grape baskets before the reels move. A goal marked “in one spin” counts each selected crossing once, before boosts and other bonus juice. Other Collect goals include those bonuses and carry progress across regular spins. Match settles when the reels stop. Replacements start counting next turn. Each task also pays 5 coins plus 1 per completed level.
 
 The opening Cherry task and around one in four replacements carry a gold bolt. Special tasks grant a boost on the following regular turn. Multiple boosts can combine. Challenge spins pause them.
 
@@ -101,7 +101,7 @@ Select **Paytable → Powers** to try five tiers and different examples, or open
 | --- | --- |
 | Lemon · Zest Rush | On either active zigzag, the strongest real Lemon in a winning streak multiplies that streak by 1.5×, 2×, 3×, 5× or 8×. Straight lines pay their ordinary value. |
 | Orange · Vitamin Boost | The strongest Orange visible before Pump discounts other fruit on that wheel by 15%, 30%, 45%, 60% or 75%. Round the final price to the nearest juice. |
-| Grape · Fruit Basket | Each selected line through a basket collects one Grape plus one of each fruit inside. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. Basket contents count toward Collect totals that carry over. Legendary, Royal and Overflow challenges count it on locked or landed wheels. Only the Grape counts for cost, one-spin tasks and matches. |
+| Grape · Fruit Basket | Each selected line through a basket collects one Grape plus one of each extra fruit. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. All contents count toward both types of Collect task. Legendary, Royal and Overflow challenges count them on locked or landed wheels. Only the Grape counts for cost and matches. |
 | Cherry · Wild Cherry | Tiers 1 through 5 unlock Lemon, Orange, Grape, Kiwi and Blueberry in order. At least one real fruit must anchor a win. The highest combined direct payout wins on each line with no overlapping streaks. A substitute contributes no tiers. Costs and collections count the real symbol. |
 | Kiwi · Kiwi Flavor | On Spin, each upgraded Kiwi on a locked wheel generates 1, 2, 4, 60 or 200 juice per live neighbor in that neighbor’s own tank. Preview with Lock. No match or selected line is needed. |
 | Blueberry · Royal Fortune | Each non-Blueberry streak uses the strongest neighboring Blueberry multiplier of 1.25×, 1.5×, 2×, 3× or 6×. A Blueberry can be off the selected lines and boost several streaks. |

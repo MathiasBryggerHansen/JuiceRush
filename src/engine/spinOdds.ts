@@ -1,7 +1,7 @@
 import { boost } from './effects'
 import {
   FRUITS, LINES, MAX_TIER, WILD_ORDER, activeSymbol, lineHits, overflowRisks, slot,
-  completionBonus, counts, regularCollection, spinBalances, stakeAmount,
+  completionBonus, regularTicket, spinBalances, stakeAmount,
   type Game, type Wheel,
 } from './game'
 import { triggerRates } from './legendary'
@@ -94,8 +94,7 @@ function lineTable(g: Game, line: number, stops: number[][]) {
 // rewards have been credited. Only Match rewards depend on the landed board.
 function availableStakes(g: Game) {
   const bank = spinBalances(g)
-  const collected = regularCollection(g)
-  const visible = counts(g)
+  const { sources, collected } = regularTicket(g)
   const amounts = bank.map((n, f) => n + collected[f])
   const matches: { f: number; goal: number; bonus: number[] }[] = []
   for (const t of g.tasks) {
@@ -103,7 +102,7 @@ function availableStakes(g: Game) {
     const bonus = completionBonus(bank, f, rulesFor(g).taskBonus)
     bonus[f] = t.reward
     if (t.kind === 'match') matches.push({ f, goal: t.goal, bonus })
-    else if ((t.kind === 'include' ? visible[f] : t.progress + collected[f]) >= t.goal)
+    else if ((t.kind === 'include' ? sources[f].length : t.progress + collected[f]) >= t.goal)
       bonus.forEach((v, i) => amounts[i] += v)
   }
   const eligible = amounts.map(n => !!stakeAmount(n))

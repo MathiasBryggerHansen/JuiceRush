@@ -263,8 +263,11 @@ export function coinCost(g: Game, lines = g.lines, bet = g.bet) {
   })
   return price * bet
 }
-export function regularCollection(g: Game) {
-  const out = collectionSources(g).map((cells) => collectCredit(g, cells))
+// One-spin goals count each crossing, baskets included. Only juice and
+// cumulative goals get the additional credit from boosts and reel modules.
+export function regularTicket(g: Game) {
+  const sources = collectionSources(g)
+  const out = sources.map((cells) => collectCredit(g, cells))
   for (const [i, w] of g.wheels.entries()) {
     if (w.module === 'fountain')
       w.strip.forEach((f, k) => {
@@ -275,7 +278,10 @@ export function regularCollection(g: Game) {
         if (activeSymbol(w, LINES[l][i]) >= 0) out.forEach((_, f) => out[f]++)
       }
   }
-  return out
+  return { sources, collected: out }
+}
+export function regularCollection(g: Game) {
+  return regularTicket(g).collected
 }
 export function affordable(g: Game, lines = g.lines) {
   return lines.length === 3 && coinCost(g, lines) <= g.coins
@@ -817,11 +823,11 @@ function payCompletion(res: Result, fruit: number, payout: number, bonus: number
   })
 }
 
-function advance(g: Game, res: Result, visible: number[], collected: number[], special: number[]) {
+function advance(g: Game, res: Result, ticket: ReturnType<typeof regularTicket>, special: number[]) {
   g.tasks.forEach((t, index) => {
     const f = t.fruit
-    if (t.kind === 'collect') t.progress += collected[f]
-    if (t.kind === 'include') t.progress = visible[f]
+    if (t.kind === 'collect') t.progress += ticket.collected[f]
+    if (t.kind === 'include') t.progress = ticket.sources[f].length
     if (t.kind === 'match')
       t.progress = Math.max(
         t.progress,
@@ -934,9 +940,8 @@ export function spin(g: Game, percent?: number): Result | null {
   const bet = betting ? betQuote(g, percent) : null
   if (betting ? !bet || bet.chance <= 0 || bet.chance >= 1 : !affordable(g)) return null
   const risks = betting ? [] : overflowRisks(g).risks
-  const visible = counts(g)
   const free = g.freeSpins ?? 0
-  const ticketCollection = regularCollection(g)
+  const collection = regularTicket(g)
   const price = bet ? 0 : coinCost(g)
   const multiple = bet || free ? 1 : g.bet
   const master = g.wheels.find((w) => w.module === 'master')
@@ -980,8 +985,8 @@ export function spin(g: Game, percent?: number): Result | null {
     coins += h.paid
   }
   if (!bet) {
-    res.collected = ticketCollection
-    res.rewards = [...ticketCollection]
+    res.collected = collection.collected
+    res.rewards = [...collection.collected]
     res.echoCoins = g.echoCoins ?? 0
     coins += res.echoCoins
     delete g.echoCoins
@@ -1008,10 +1013,10 @@ export function spin(g: Game, percent?: number): Result | null {
     else g.freeSpins = free - 1
   } else {
     if (g.boosts) res.boosts = g.boosts
-    // Collect and Use replacements appear before the reels stop. Quote all new tasks
+    // Collect replacements appear before the reels stop. Quote all new tasks
     // from the same previous spins so the prizes can't reveal this roll early.
     const income = cap(coins + sum(flavor))
-    advance(g, res, visible, ticketCollection, special)
+    advance(g, res, collection, special)
     g.taskHistory.push(income)
     if (g.taskHistory.length > taskWindow) g.taskHistory.shift()
     const earned = res.completed.filter((t) => t.special).map((t) => t.fruit)

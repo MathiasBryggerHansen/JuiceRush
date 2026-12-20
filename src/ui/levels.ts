@@ -26,6 +26,7 @@ import { displayTier } from '../render/fruit'
 import { scene, setWorld } from '../render/world'
 import { el, icon, pic, coin, treasure } from './layout'
 import { modal, openDialog } from './panels'
+import { showReels } from './reels'
 
 const themes: Record<string, [string, number]> = {
   zestUp: ['Zest Rush', 0],
@@ -205,4 +206,19 @@ export function upgradePanel(g: Game, stake = 0, selected?: Module, focus?: numb
       <button id="back-upgrades" class="secondary">‹ Other upgrades</button>`
   }
   openDialog(roll ? 'Reel upgrade' : 'Upgrade spin', html, 'world-panel draft upgrade-panel')
+  const map = document.createElement('button')
+  map.id = 'upgrade-map'
+  map.innerHTML = icon('map') + ' Reel map'
+  el('#close').before(map)
+  map.onclick = () => {
+    showReels(g)
+    const back = el('#close')
+    back.setAttribute('aria-label', 'Back to upgrade')
+    back.innerHTML = '<span>‹ Back to upgrade</span>' + icon('x')
+    back.focus({ preventScroll: true })
+    modal().addEventListener('close', () => {
+      upgradePanel(g, stake, selected, focus)
+      el('#upgrade-map').focus({ preventScroll: true })
+    }, { once: true })
+  }
 }

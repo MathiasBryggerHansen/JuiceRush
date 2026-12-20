@@ -55,7 +55,7 @@ function targets(o: Offer) {
 }
 
 // Regular tasks preview the ticket. Legendary counts only locked or settled wheels.
-export function showCrossings(g: Game, targets: number[], landed?: number[], rolling = false, used: number[] = []) {
+export function showCrossings(g: Game, targets: number[], landed?: number[], rolling = false) {
   const values = FRUITS.map(() => 0)
   const markers: string[] = []
   many('.cell').forEach((cell) => {
@@ -65,7 +65,7 @@ export function showCrossings(g: Game, targets: number[], landed?: number[], rol
     const f = activeSymbol(g.wheels[i], row)
     const collected = collectionFruits(f, fruitTier(g.wheels[i],slot(g.wheels[i],row))).filter((fruit) => targets.includes(fruit))
     const weight =
-      (settled || !rolling) && (collected.length || used.includes(f))
+      (settled || !rolling) && collected.length
         ? g.lines.filter((line) => LINES[line][i] === row).length
         : 0
     cell.classList.toggle('wanted', !!landed && weight > 0)

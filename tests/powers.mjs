@@ -208,7 +208,7 @@ try {
   assert.equal(result.hits[0].paid, 54)
   for (const [f, label] of [
     [4, '+32 Flavor'],
-    [2, '+1 Basket'],
+    [2, '+2 Basket'],
     [3, 'Wild'],
     [0, '×3 Zest'],
     [5, '×2 Royal'],

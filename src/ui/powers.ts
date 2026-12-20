@@ -48,7 +48,7 @@ export function effect(f: number, t: number, r = RULES) {
 const rules = [
   'Zest applies to a real Lemon in a winning zigzag. Cherry substitutes bring no Lemon tiers. Multiply by Royal and the line combo before rounding.',
   'Only the strongest live Orange already visible before pumping counts. Discounts rise by 15% per tier up to 75%. Round the discounted price to the nearest juice.',
-  'Basket contents count toward Collect totals that carry over. Legendary challenges count them when locked or landed. A basket can help both targets at once. Only the Grape counts for one-spin tasks and matches.',
+  'Every fruit in the basket counts toward Collect tasks, including one-spin goals. A locked or landed basket can help both challenge targets at once. Only the Grape counts for matches.',
   'One real fruit must anchor the match. Each wild fills one spot per line without lending its tiers. The game chooses the highest combined match payout. Costs and both types of Collect task still count Cherries.',
   'Flavor counts the eight surrounding positions, including diagonals, regardless of lines. Each locked Kiwi pays independently. Dry fruit earns nothing. Preview with Lock. The juice arrives on Spin.',
   'A Blueberry can be off the selected lines and boost several streaks. Each streak uses the highest nearby Royal multiplier, which multiplies with Zest. Upgraded Blueberry matches can still offer Royal challenges.',
@@ -123,7 +123,7 @@ function example(game: Game, f: number, t: number, m: number) {
       `<div class="basket-demo">${center}<div>${fruits.map((id) => pic(id)).join('')}</div></div>`,
       `Collect · ${crossings * fruits.length} fruit`,
       `+${crossings} of each`,
-      `${fruits.map((id) => FRUITS[id]).join(', ')}<br>Collect · <b>${crossings} Grape juice</b>`,
+      `${fruits.map((id) => FRUITS[id]).join(', ')}<br>Counts for <b>both Collect goals</b>`,
     )
   }
   if (f === 3) {

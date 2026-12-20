@@ -138,6 +138,32 @@
 #modal.upgrade-panel p {
   margin: 0.55em 0;
 }
+#upgrade-map {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  margin: 0 .75em 0 auto;
+  padding: 0 .85em;
+  height: 34px;
+  border: 1px solid #679acc;
+  border-radius: 10px;
+  background: #192042;
+  color: var(--cyan);
+  font-weight: bold;
+  white-space: nowrap;
+}
+@media (max-width: 375px) {
+  #modal.upgrade-panel .window-head {
+    padding-inline: .65em;
+  }
+  #modal.upgrade-panel .window-head h2 {
+    font-size: 1em;
+  }
+  #upgrade-map {
+    padding-inline: .55em;
+    margin-right: .5em;
+  }
+}
 .upgrade-panel :is(.stake-strip, .odds-grid, .install-grid) {
   margin-block: min(1em, 1.6svh);
 }

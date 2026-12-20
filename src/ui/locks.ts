@@ -123,7 +123,7 @@ export function renderLocks(
     let details = tier > base ? `power tier ${tier}, base tier ${base}` : status
     if (f === 2 && tier)
       details +=
-        ', collects ' +
+        ', collects 1 of each per line · ' +
         collectionFruits(f, tier)
           .map((id) => FRUITS[id])
           .join(', ')

@@ -5,6 +5,20 @@ dialog.reel-map {
 .reel-map .window-head {
   padding: 9px 13px 9px 17px;
 }
+@media (width >= 460px) or (height > 565px) {
+  .reel-map #close:has(span) {
+    width: auto;
+    padding-inline: .75em;
+    color: var(--cyan);
+    font-weight: bold;
+  }
+  .reel-map #close span + .icon {
+    display: none;
+  }
+  .reel-map .window-head:has(#close span) h2 {
+    font-size: min(1.55em, 5.5vw);
+  }
+}
 .reel-map .body {
   padding: 0;
 }
@@ -293,6 +307,9 @@ dialog.reel-map {
 /* On small portrait screens, share the top bar with the filters and
    replace the key with the selected fruit's details. */
 @media (width < 460px) and (max-height: 565px) {
+  .reel-map #close span {
+    display: none;
+  }
   dialog.reel-map .window-head {
     padding: 2px 4px;
     justify-content: end;

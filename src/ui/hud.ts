@@ -6,7 +6,7 @@ import { renderLocks } from './locks'
 import { previewCollection, renderLegendary, showCrossings } from './legendary'
 import {
   affordable,
-  regularCollection,
+  regularTicket,
   challengeBonus,
   stakeAmount,
   completionBonus,
@@ -114,7 +114,7 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
     t.kind === 'match'
       ? 'Longest winning streak'
       : t.kind === 'include'
-        ? 'Count each selected line through this fruit before the reels move. Reach the goal in one spin.'
+        ? `Each crossing counts once, including fruit in Grape baskets. No carryover or multipliers.${extra ? ' Includes +' + extra + ' from baskets.' : ''}`
         : `Each selected line through this fruit counts once when you press Spin. Progress carries over.${extra ? ' Includes +' + extra + ' from baskets or boosts.' : ''}`
   return `
     <div class="task" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
@@ -199,16 +199,15 @@ export function render(
   renderSpinOdds(ready && !busy && !need && !swap && !g.freeSpins &&
     !g.last?.offer && g.levelSpins < levelLength ? g : null, choosing, projected === g ? undefined : wheel ?? g.locks[0])
   const visible = counts(projected)
-  const collected = regularCollection(projected)
+  const { sources, collected } = regularTicket(projected)
   const ticket = coinCost(projected)
   const bank = spinBalances(
     percent || g.last?.offer?.overflow ? { ...projected, boosts: undefined } : projected,
   )
   const remaining = bank
   if (el('#legendary').hidden) {
-    const targets = g.tasks.filter((t) => t.kind === 'collect').map((t) => t.fruit)
-    const used = g.tasks.filter((t) => t.kind === 'include').map((t) => t.fruit)
-    showCrossings(projected, g.freeSpins ? [] : targets, undefined, busy, g.freeSpins ? [] : used)
+    const targets = g.tasks.filter((t) => t.kind !== 'match').map((t) => t.fruit)
+    showCrossings(projected, g.freeSpins ? [] : targets, undefined, busy)
   } else if (g.last?.offer) {
     if (projected !== g) previewCollection(projected, g.last.offer)
     // A stake only affects the primary tank, which never gets a bonus.
@@ -230,7 +229,7 @@ export function render(
     ? house(g.freeSpins)
     : g.tasks
         .map((t) => {
-          const count = (t.kind === 'collect' ? collected : visible)[t.fruit]
+          const count = t.kind === 'include' ? sources[t.fruit].length : collected[t.fruit]
           const extra = count - visible[t.fruit]
           return taskCard(t, completionBonus(remaining, t.fruit, rulesFor(g).taskBonus), {
             count,

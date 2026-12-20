@@ -71,6 +71,27 @@ describe('next spin Legendary trigger', () => {
     expect(spinOdds(g)).toBeCloseTo(.88 * .2, 12)
   })
 
+  it('includes a one-spin basket reward when checking whether a stake is possible', () => {
+    const g = createGame(52)
+    // One Blueberry and two wilds make a match. One juice alone cannot fund a stake.
+    g.juice[5] = 0
+    const rows = [
+      [5, 3, 3, 4, 0, 1, 2],
+      [0, 2, 1, 0, 2, 1, 4],
+      [1, 0, 2, 4, 1, 0, 2],
+    ]
+    g.locks = g.wheels.map((w, i) => {
+      w.strip.splice(0, 3, ...rows.map(row => row[i]))
+      if (i === 1 || i === 2) w.tiers[0] = 5
+      return i
+    })
+    expect(spinOdds(g)).toBe(0)
+    // A sixth Lemon completes the task and pays bonus juice to the empty Blueberry tank.
+    g.wheels[6].tiers[0] = 1
+    expect(spinOdds(g)).toBe(0.25)
+    expect(spin(g)!.completed.find(t => t.fruit === 0)?.bonus?.[5]).toBeGreaterThan(0)
+  })
+
   it('skips special spins and accounts for guaranteed Overflow', () => {
     const g = createGame(52)
     expect(spinOdds(g)).toBeCloseTo(.0338487870447, 11)

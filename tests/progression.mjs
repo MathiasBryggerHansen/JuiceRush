@@ -78,6 +78,9 @@ async function checkWalletAndRecovery() {
 async function upgrade(stake=0) {
   await page.click('[data-stake="'+stake+'"]')
   await checkDialog(page)
+  await page.click('#upgrade-map')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-roll="'+stake+'"]')
   const before = await save()
   await page.click('[data-roll]')
   await page.waitForSelector('[data-module]')
@@ -96,6 +99,27 @@ async function upgrade(stake=0) {
   await checkDialog(page)
   assert.equal((await save()).wheels[0].module,rolled.levelRoll.options[0])
 }
+async function checkUpgradeMap() {
+  const g = setup(1, 1, 20)
+  g.levelRoll = { stake: 0, credit: 0, count: 10, rank: 2, options: ['boost', 'magnet', 'roots'] }
+  await load(g)
+  await page.click('[data-module="magnet"]')
+  await page.click('[data-focus="4"]')
+  const before = await save()
+  for (const [width, height] of [[320,568], [568,320], [1280,800]]) {
+    await page.setViewportSize({ width, height })
+    await checkDialog(page)
+    await page.click('#upgrade-map')
+    await checkDialog(page)
+    assert.equal(await page.locator('#map .slot:visible').count(), 105)
+    await page.click('#map .slot:not(.live)')
+    assert.match(await page.innerText('.readout'), /above the window/)
+    await page.click('#close')
+    await page.waitForSelector('[data-focus="4"][aria-pressed="true"]')
+    assert.equal(await page.locator('[data-install][data-id="magnet"][data-choice="4"]:enabled').count(), 7)
+    assert.deepEqual(await save(), before)
+  }
+}
 function setup(seed, level, turn) {
   const g = createGame(seed)
   g.sound = false
@@ -110,6 +134,7 @@ function setup(seed, level, turn) {
 }
 try {
   await page.goto(server.resolvedUrls.local[0])
+  await checkUpgradeMap()
   await checkWalletAndRecovery()
   const g = setup(1, 1, 19)
   await load(g)

@@ -212,22 +212,33 @@ describe('Fruit powers', () => {
     w.dry = w.strip.map((_, k) => k === 1)
     expect(collectionCounts(g)).toEqual(cost(g))
   })
-  it('credits the paid basket to Collect only and leaves Use and matches unchanged', () => {
+  it('credits each basket crossing to both Collect goals without changing cost or matches', () => {
     const g = createGame(87)
     g.lines = [1, 3, 4]
     g.wheels[1].strip[1] = 2
     g.wheels[1].tiers[1] = 5
-    g.tasks.forEach((t) => (t.goal = 30))
+    g.tasks[1].progress = 3
     const ticket = cost(g)
     const result = spin(g)!
     expect(result.coinCost).toBe(21)
     expect(g.tasks[0].progress).toBe(ticket[3] + 3)
-    expect(g.tasks[1].progress).toBe(ticket[0])
+    expect(g.tasks[1].progress).toBe(ticket[0] + 3)
     const h = board([5, 3, 5])
     h.wheels[1].tiers[1] = 1
     h.wheels[1].strip[0] = 2
     h.wheels[1].tiers[0] = 5
     expect(scoreBoard(h, empty()).hits).toEqual([])
+  })
+  it('finishes a one-spin task with five Lemons and one basket even with Double Harvest', () => {
+    const g = createGame(87)
+    const w = g.wheels[0]
+    w.strip.splice(0, 3, 0, 1, 2)
+    w.tiers[2] = 1
+    w.module = 'harvest'
+    expect(counts(g)[0]).toBe(5)
+    const result = spin(g)!
+    expect(result.collected![0]).toBe(8)
+    expect(result.completed).toContainEqual(expect.objectContaining({ kind: 'include', fruit: 0, progress: 6 }))
   })
   it.each(WILD_ORDER.map((f, i) => [f, i + 1]))(
     'lets a tier-gated Cherry match fruit %i at tier %i without passing on its power',

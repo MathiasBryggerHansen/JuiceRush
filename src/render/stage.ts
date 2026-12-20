@@ -2,7 +2,7 @@ import { Application, BlurFilter, Container, Graphics, Sprite, Texture } from 'p
 import gsap from 'gsap'
 import {
   collectionSources,
-  regularCollection,
+  regularTicket,
   completionBonus,
   isBigWin,
   kiwiFlavor,
@@ -837,8 +837,7 @@ export class Stage {
   }
 
   private collectTicket(g: Game, tl: gsap.core.Timeline, offset: number, replaceTask: (i: number) => void) {
-    const sources = collectionSources(g)
-    const collected = regularCollection(g)
+    const { sources, collected } = regularTicket(g)
     const cards = document.querySelectorAll<HTMLElement>('#tasks .task')
     const reduced = this.reduceMotion.matches
     const travel = 0.4
@@ -848,13 +847,10 @@ export class Stage {
     const flights: { from: Point; to: Point; color: string; delay: number }[] = []
     g.tasks.forEach((t, i) => {
       if (t.kind === 'match') return
-      // Use starts from zero each ticket and excludes the extra fruit inside baskets.
-      const use = t.kind === 'include'
-      const cells = use
-        ? sources[t.fruit].filter(({ wheel, row }) => symbol(g.wheels[wheel], row) === t.fruit)
-        : sources[t.fruit]
-      const start = use ? 0 : t.progress
-      const total = use ? cells.length : start + collected[t.fruit]
+      const oneSpin = t.kind === 'include'
+      const cells = sources[t.fruit]
+      const start = oneSpin ? 0 : t.progress
+      const total = oneSpin ? cells.length : start + collected[t.fruit]
       const arrival = cells.length ? duration : 0
       const track = cards[i].querySelector<HTMLElement>('.track')!
       const bar = track.querySelector('i')!
@@ -870,7 +866,7 @@ export class Stage {
         () => {
           if (total >= t.goal) return replaceTask(i)
           cards[i].querySelector('.counter span')!.textContent =
-            `${use ? 'Used' : 'Total'} ${total}/${t.goal}`
+            `${oneSpin ? 'Last' : 'Total'} ${total}/${t.goal}`
           cards[i].querySelector('.next')!.textContent = ''
         },
         [],

@@ -5,10 +5,9 @@ import {
   affordable,
   betQuote,
   canMimic,
-  collectionCounts,
+  regularTicket,
   combinations,
   coinCost,
-  counts,
   juiceWheel,
   kiwiFlavor,
   lockPreview,
@@ -63,13 +62,12 @@ function matchScores(g: Game, masks: number[]) {
 }
 
 function taskScore(g: Game) {
-  const used = counts(g)
-  const collected = collectionCounts(g)
+  const { sources, collected } = regularTicket(g)
   let score = 0
   for (const t of g.tasks) {
     if (t.kind === 'match') continue
     const f = t.fruit
-    const amount = t.kind === 'include' ? used[f] : collected[f] + t.progress
+    const amount = t.kind === 'include' ? sources[f].length : collected[f] + t.progress
     const reward = t.reward * (g.juice[f] < reserve(f) ? 1.5 : 1)
     if (amount >= t.goal) score += reward
     else if (t.kind === 'collect' && t.left > 1) score += (reward * collected[f]) / (t.goal - t.progress)
