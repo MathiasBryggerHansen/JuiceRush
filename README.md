@@ -51,7 +51,7 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 
 ## Tasks and boosts
 
-Collect accumulates across regular tickets, Use needs all its crossings on one ticket, and Match needs a landed streak. Collect and Use settle before the reels move. Match settles when they stop. Replacements start counting next turn. Each task also pays 5 coins plus 1 per completed level.
+Collect tasks carry progress across regular spins unless the goal says “in one spin”. In that case, only the selected lines crossing the target fruit on that spin count. Both types of Collect task settle before the reels move. Match settles when they stop. Replacements start counting next turn. Each task also pays 5 coins plus 1 per completed level.
 
 The opening Cherry task and around one in four replacements carry a gold bolt. Special tasks grant a boost on the following regular turn. Multiple boosts can combine. Challenge spins pause them.
 
@@ -74,7 +74,7 @@ The [nine environments](src/assets/ARTWORK.md#level-environments) progress from 
 
 ## Completion bonuses
 
-New **Collect** and **Use** tasks pay 20% of your typical win. **Match** pays 60%. For example, with a typical win of 3,000, new tasks offer 600 or 1,800 juice before card effects. The main prize stays fixed once the task appears, even on a level change or reload.
+New **Collect** tasks of either type pay 20% of your typical win. **Match** pays 60%. For example, with a typical win of 3,000, new tasks offer 600 or 1,800 juice before card effects. The main prize stays fixed once the task appears, even on a level change or reload.
 
 Your typical win is the median of the previous ten paid spins, including zeroes. Each spin contributes its coin winnings and Kiwi juice income before ticket costs. Task prizes, bonus drops, free spins and challenge spins are excluded. All replacements on a turn use the same history from before that spin, so early task reveals give nothing away.
 
@@ -101,7 +101,7 @@ Select **Paytable → Powers** to try five tiers and different examples, or open
 | --- | --- |
 | Lemon · Zest Rush | On either active zigzag, the strongest real Lemon in a winning streak multiplies that streak by 1.5×, 2×, 3×, 18× or 65×. Straight lines pay their ordinary value. |
 | Orange · Vitamin Boost | The strongest Orange visible before Pump discounts other fruit on that wheel by 15%, 30%, 45%, 60% or 75%. Round the final price to the nearest juice. |
-| Grape · Fruit Basket | Each selected line through a basket collects one Grape plus one of each fruit inside. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. Collect tasks count the basket on payment. Legendary, Royal and Overflow challenges count it on locked or landed wheels. Only the Grape counts for cost, Use tasks and matches. |
+| Grape · Fruit Basket | Each selected line through a basket collects one Grape plus one of each fruit inside. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. Basket contents count toward Collect totals that carry over. Legendary, Royal and Overflow challenges count it on locked or landed wheels. Only the Grape counts for cost, one-spin tasks and matches. |
 | Cherry · Wild Cherry | Tiers 1 through 5 unlock Lemon, Orange, Grape, Kiwi and Blueberry in order. At least one real fruit must anchor a win. The highest combined direct payout wins on each line with no overlapping streaks. A substitute contributes no tiers. Costs and collections count the real symbol. |
 | Kiwi · Kiwi Flavor | On Spin, each upgraded Kiwi on a locked wheel generates 1, 2, 4, 60 or 200 juice per live neighbor in that neighbor’s own tank. Preview with Lock. No match or selected line is needed. |
 | Blueberry · Royal Fortune | After the reels stop, each upgraded Blueberry multiplies every neighboring non-Blueberry win by 1.25×, 1.5×, 2×, 6× or 20×. The Blueberry itself can be off the selected lines. |
@@ -221,7 +221,7 @@ Edit `RULES` at the top of `src/engine/levels.ts`. Arrays follow Lemon, Orange, 
 | `firstTier` / `tierGrowth` | The next tier costs 25, then 75, 225 and so on. A jump costs only the final tier’s price. |
 | `press` | 18 extra coins on top of three base tickets. |
 | `pressLives` | 3 refills per run, activated manually. |
-| `taskPercent` / `matchPercent` / `taskGrowth` | Collect and Use get 20% of the median, Match gets 60%. Minimum prizes and bonus drops gain 0.125 of their starting value each level. |
+| `taskPercent` / `matchPercent` / `taskGrowth` | Both types of Collect task get 20% of the median, Match gets 60%. Minimum prizes and bonus drops gain 0.125 of their starting value each level. |
 | `bonusTypes` / `taskBonus` | 1, 1, 1, 2, 2, 3 other tanks by primary fruit. Task bonuses start at 20, 15, 15, 10, 10, 5 by receiving fruit. |
 | `zest`, `discount`, `discountLimit`, `flavor`, `royal` | Upgrade coefficients used by the engine and the in-game effect descriptions. |
 
@@ -239,7 +239,7 @@ Run `node tests/task-study.mjs 300 10` to replay 6,600 runs across ten levels. T
 
 For each completed task where the typical win was at least 1,000, the study divides its main prize by the typical win at the start of the completion turn. The table shows median ratios at Level 10. They can differ from the advertised percentages because prizes stay fixed while scores change, and prize cards can raise or lower the payout. Clear rates use all starting seeds. Each cell lists Smart then Careful.
 
-| Prize rules | Collect and Use | Match | Cleared Level 10 |
+| Prize rules | Collect (both types) | Match | Cleared Level 10 |
 | --- | ---: | ---: | ---: |
 | Previous linear | 1.3% / 1.8% | 4.0% / 4.4% | 68.7% / 43.0% |
 | Frozen minimum | 1.4% / 2.0% | 3.9% / 5.5% | 70.0% / 38.3% |

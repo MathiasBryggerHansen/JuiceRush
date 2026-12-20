@@ -36,7 +36,7 @@ export function taskName(t: Task) {
   return t.kind === 'collect'
     ? `Collect ${t.goal} ${name}`
     : t.kind === 'include'
-      ? `Use ${t.goal} ${name} in one spin`
+      ? `Collect ${t.goal} ${name} in one spin`
       : `Match ${t.goal} ${name} in a row`
 }
 export function tankAmounts(xs: number[]) {

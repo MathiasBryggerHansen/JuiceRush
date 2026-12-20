@@ -6,7 +6,7 @@ import { modal, openDialog } from './panels'
 
 const topics = {
   lines: ['Paylines & cost', 'What will I spend?', icon('lines')],
-  tasks: ['Active tasks', 'Collect, Use or Match?', icon('tasks')],
+  tasks: ['Active tasks', 'Collect or Match?', icon('tasks')],
   wins: ['Winning streaks', 'What pays out?', icon('trophy')],
   wheels: ['Wheel controls', 'Lock, Pump & Drain', icon('up')],
   powers: ['Fruit powers', 'Try all six upgrades', pic(2, 2)],
@@ -89,7 +89,7 @@ function kiwiExample(g: Game, n: number) {
 function taskRules(g: Game) {
   const r = rulesFor(g)
   return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump still spends juice. Tasks and challenges start on spin four.</p>' : ''}
-    <p class="rule-lead"><b>Collect</b> and <b>Use</b> count the fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks where they stop.</p>
+    <p class="rule-lead"><b>Collect</b> tasks count fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks where they stop.</p>
     <div class="rule-split">
       <div class="rule-example">
         <h4>${pic(4)} Collect 8 Kiwis</h4>
@@ -100,7 +100,7 @@ function taskRules(g: Game) {
       </div>
       <div class="rule-list">
         <h4>Collect · across spins</h4><p>Each selected line through the target fruit adds 1 to your <b>Total</b>. Two lines through one Kiwi give +2. Each spin’s gain rounds to the nearest whole fruit after all bonuses. You keep that progress even without a match.</p>
-        <h4>Use · one spin</h4><p>Reach the whole target in one go. For “Use 6 Grapes”, four now and two later won’t work. <b>Last</b> shows the previous count.</p>
+        <h4>Collect · in one spin</h4><p>For “Collect 4 Blueberries in one spin”, two lines through each of two Blueberries count as four. <b>Last</b> shows the previous count. It doesn’t carry over.</p>
         <h4>Match · after the spin</h4><p>Land a winning streak on one chosen line. <b>Best</b> shows your longest streak for this task. Separate pairs can’t add up to four.</p>
       </div>
     </div>
@@ -109,10 +109,10 @@ function taskRules(g: Game) {
       ? `<b>${g.taskHistory.length}/${taskWindow} paid spins</b> recorded. New tasks use the level minimum until you have ${taskWindow}.`
       : `<b>Typical win · ${typicalWin(g.taskHistory).toLocaleString('en-US')}</b> across your last ${taskWindow} paid spins.`}
     We take the median of match winnings and Kiwi income, including zeroes. Task prizes, bonus drops and challenge spins stay out of the calculation.</p>
-    <p>New Collect and Use tasks pay <b>${r.taskPercent}%</b> of that median. Match pays <b>${r.matchPercent}%</b>. You get the higher of that amount and the level minimum (×${taskScale(g)} the starting prize), then prize cards apply. The main prize stays fixed once shown. Bonus drops follow the current level and cards.</p>
+    <p>Both types of Collect task pay <b>${r.taskPercent}%</b> of that median. Match pays <b>${r.matchPercent}%</b>. You get the higher of that amount and the level minimum (×${taskScale(g)} the starting prize), then prize cards apply. The main prize stays fixed once shown. Bonus drops follow the current level and cards.</p>
     <p>Gold lightning marks a special task. Its boost applies to your next regular turn, including preparation. Earn several together to combine them. Challenges pause boosts. Decline an offer to use a Pump boost. ${open('boosts','See all six boosts')}</p>
-    ${question('What do Next, the stripes and the clock mean?', `<p><b>Next</b> and the stripes preview progress for the lines you’ve selected. A <b>×2</b> or <b>×3</b> marker shows where two or three lines share a fruit. Changing lines is free.</p><p>The clock shows how many regular spins you have left. You can finish on the last one. ${link('challenges')} pause all three timers.</p><p>Collect and Use pay before the wheels move. Match pays after they stop. Completed and expired tasks are replaced immediately. Expired tasks pay nothing. New tasks start counting on the next regular spin.</p>`)}
-    ${question('Do baskets, wilds and dry fruit count?', `<p>Each line through a Grape basket adds one of every fruit inside to Collect. Use counts only the Grape. A Wild Cherry can fill a Match, but counts as Cherry for Collect and Use. Dry fruit never counts.</p><button data-guide="2">Try a Fruit Basket →</button>`)}
+    ${question('What do Next, the stripes and the clock mean?', `<p><b>Next</b> and the stripes preview progress for the lines you’ve selected. A <b>×2</b> or <b>×3</b> marker shows where two or three lines share a fruit. Changing lines is free.</p><p>The clock shows how many regular spins you have left. You can finish on the last one. ${link('challenges')} pause all three timers.</p><p>Collect tasks pay before the wheels move. Match pays after they stop. Completed and expired tasks are replaced immediately. Expired tasks pay nothing. New tasks start counting on the next regular spin.</p>`)}
+    ${question('Do baskets, wilds and dry fruit count?', `<p>For tasks that carry over, each line through a Grape basket adds one Grape and one of every fruit inside. For one-spin tasks, only the Grape counts. A Wild Cherry can fill a Match, but always counts as a Cherry for Collect. Dry fruit never counts.</p><button data-guide="2">Try a Fruit Basket →</button>`)}
     ${question('Which tanks get bonus juice?', `<p>Completing a task pays the main prize plus the drops shown. Lemon, Orange and Grape tasks help one other tank, Cherry and Kiwi help two, and Blueberry helps three.</p><p>The lowest other balances after payment get the bonus, before winnings. Ties follow tank order. Several tasks can help the same tank.</p><p>Rarer fruit gets less bonus juice. For example, a Grape task can give +${r.taskBonus[3]} Cherry or +${r.taskBonus[5]} Blueberry, depending on which tank is lowest.</p><h4>Bonus by receiving tank · Level ${levelOf(g)}</h4>${fruitValues(r.taskBonus, '+')}`)}
     <div class="rule-links">${link('lines')} ${link('wins')} ${open('last', 'Spin breakdown')}</div>`
 }
@@ -157,7 +157,7 @@ function topicBody(g: Game, page: Topic) {
       <div class="rule-powers">${[
         'Boost Lemon wins on a zigzag.',
         'Discount other upgrades on this wheel.',
-        'Add extra fruit to Collect and challenges.',
+        'Add fruit to challenges and Collect totals that carry over.',
         'Fill gaps in a winning streak.',
         'Lock to refill neighboring fruit before payment.',
         'Boost nearby wins of other fruit, even diagonally.',

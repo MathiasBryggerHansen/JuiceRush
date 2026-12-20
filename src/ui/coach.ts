@@ -144,7 +144,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       tips.push([
         'collect',
         '#tasks',
-        'Collect adds the fruit on your lines before they move. Stripes show your next gain.',
+        'Total carries over between spins. Stripes show how much your lines will add.',
       ])
     if (canWithdraw(g) && !g.wheels.some((w) => w.module))
       tips.push([
@@ -164,7 +164,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       }
     }
     if (g.tasks.some((t) => t.kind === 'include'))
-      tips.push(['use', '#tasks', 'Use needs the whole target on one ticket. Try overlapping lines.'])
+      tips.push(['use', '#tasks', 'Collect the full amount in one spin. Try overlapping lines on the same fruit.'])
     tips.push(zigzagLesson)
     tips.push(['lock', '#holds', 'Lock a wheel for one spin. It must move next time.'])
     tips.push(['match', '#tasks', 'Match checks the landed streak. Separate pairs can’t add up to a win.'])
