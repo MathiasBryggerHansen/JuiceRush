@@ -7,7 +7,7 @@ import {
   canMimic,
   collectionCounts,
   combinations,
-  cost,
+  coinCost,
   counts,
   juiceWheel,
   kiwiFlavor,
@@ -91,26 +91,18 @@ export function planTicket(g: Game, seekMatches = true) {
   const choices = masks.map((mask) => {
     const locks = g.wheels.flatMap((_, i) => (mask & (1 << i) ? [i] : []))
     const { income } = kiwiFlavor(g, locks)
-    const bank = g.juice.map((n, f) => n + income[f])
-    return { mask, locks, bank, bonus: sum(income) - locks.length * 0.6 }
+    return { mask, locks, bonus: sum(income) - locks.length * 0.6 }
   })
   let best: { lines: number[]; locks: number[]; score: number } | undefined
   for (const lines of combinations) {
-    const bill = cost(g, lines)
+    const price = coinCost(g,lines)
+    if (price > g.coins) continue
     const tasks = taskScore({ ...g, lines })
     const [a, b, c] = lines
     for (const { mask, locks, bank, bonus } of choices) {
       let score = tasks + bonus
       if (scores) score += scores[a][mask] + scores[b][mask] + scores[c][mask]
-      for (let f = 0; f < bank.length; f++) {
-        const left = bank[f] - bill[f]
-        if (left < 0) {
-          score = -Infinity
-          break
-        }
-        // Increasing penalty for spending the last few crossings.
-        score -= bill[f] + (15 * typicalCost(f)) / (left + 1)
-      }
+      score -= price
       if (score > (best?.score ?? -Infinity)) best = { lines, locks, score }
     }
   }
@@ -146,11 +138,11 @@ export function prepareTicket(g: Game, seekMatches = true) {
     // wheel if the returned juice and free crossings actually rescue us.
     let drain = -1
     for (const i of g.wheels.keys()) {
-      const { ready, wheel, juice } = withdrawPreview(g, i)
+      const { ready, wheel, coins } = withdrawPreview(g, i)
       if (!ready) continue
       const wheels = [...g.wheels]
       wheels[i] = wheel
-      const rescued = planTicket({ ...g, wheels, juice }, seekMatches)
+      const rescued = planTicket({ ...g, wheels, coins }, seekMatches)
       if (rescued && (!plan || rescued.score > plan.score)) {
         plan = rescued
         drain = i

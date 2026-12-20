@@ -53,22 +53,22 @@ try {
   await page.waitForSelector('#modal[open]')
   await page.click('#close')
   await page.click('#withdraw')
-  await page.waitForSelector('#perks .proposed')
+  await page.waitForSelector('.can-drain')
   await shot('drain')
   await page.click('#perks button:first-child')
-  assert.match(await page.innerText('#modal'), /After Drain/)
+  assert.match(await page.innerText('#modal'), /Drain here/)
   await page.click('#close')
   await page.click('.hold[data-i="0"]')
   await finish()
-  assert.equal((await read()).wheels[0].passive.tier, 1)
+  assert((await read()).withdrawn.some(Boolean))
   await reload()
-  assert.equal(await page.locator('#perks b').count(), 1)
+  assert.equal(await page.locator('#perks b').count(), 0)
   await shot('wheel')
   const fixture = createGame(124)
   fixture.tasks[0].special = true
   fixture.tasks[0].progress = 9
   fixture.wheels.forEach((w, i) => {
-    w.passive = { tier: 3, fruits: [2, 1, i % 6] }
+    w.module = ['golden','juicer','press','watch','citrus','lemonade','phoenix'][i]
   })
   await page.evaluate((game) => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), fixture)
   await reload()

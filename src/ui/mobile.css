@@ -326,13 +326,16 @@
   .task .task-rewards:has(.bonus-drops) small:first-child span {
     display: none;
   }
-  /* All three bonuses get their own line when the reward row is crowded. */
+  /* Give bonus drops their own line when the reward row is crowded. */
+  .task:has(.large-prize .bonus-drops),
   .task:has(.bonus-drops .droplet:nth-child(3)) {
     gap: 0.35cqw;
   }
+  .task .task-rewards.large-prize,
   .task .task-rewards:has(.bonus-drops .droplet:nth-child(3)) {
     padding: 0 1cqw 2.85cqw;
   }
+  .task .large-prize .bonus-drops,
   .task .bonus-drops:has(.droplet:nth-child(3)) {
     position: absolute;
     margin: 0;

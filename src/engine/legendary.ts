@@ -1,3 +1,5 @@
+import { fruitTier, stopsFor } from './modules'
+import { modifier, rulesFor } from './levels'
 import type { Game, Hit } from './game'
 import { combinations, LINES } from './lines'
 import { collectionFruits } from './collection'
@@ -12,12 +14,13 @@ const TRIGGERS = [
   [25, 45, 65, 85, 100],
 ]
 
-type TankRisk = { fruit: number; rate: number }
+type TankRisk = { fruit: number; rate: number; boost?: number }
 
 // Only checked after every Overflow misses. Use the tank's own pre-spin
 // percentage, before accounting for other tanks being checked first.
 export function triggerRates(fruit: number, risks: TankRisk[]) {
-  const boost = risks.find((r) => r.fruit === fruit)?.rate ?? 0
+  const risk = risks.find((r) => r.fruit === fruit)
+  const boost = risk?.boost ?? risk?.rate ?? 0
   const rates = TRIGGERS[fruit].map((base) => Math.min(100, base + boost))
   return { boost, rates }
 }
@@ -29,6 +32,7 @@ export interface Offer {
   otherGoal: number
   tier: number
   multiplier: number
+  difficulty?: number
   royal?: boolean
   // Excess already removed from a tank for a mandatory challenge.
   overflow?: number
@@ -62,19 +66,20 @@ function probabilities(
   const wheels = g.wheels.map((w, i) => {
     const counts = new Map<number, number>()
     let fixed = 0
-    for (let stop = 0; stop < w.strip.length; stop++) {
+    const stops = stopsFor(w)
+    for (const stop of new Set([...stops, w.stop])) {
       let pair = 0
       for (const l of lines) {
         const k = (stop + LINES[l][i]) % w.strip.length
         if (w.dry?.[k]) continue
-        const fruits = collectionFruits(w.strip[k], w.tiers[k])
+        const fruits = collectionFruits(w.strip[k], fruitTier(w, k))
         if (fruits.includes(a)) pair += width
         if (fruits.includes(b)) pair++
       }
       if (stop === w.stop) fixed = pair
-      counts.set(pair, (counts.get(pair) ?? 0) + 1)
+      if (stops.includes(stop)) counts.set(pair, (counts.get(pair) ?? 0) + 1)
     }
-    return { fixed, stops: [...counts], w }
+    return { fixed, stops: [...counts], w, size: stops.length }
   })
   const tables = Array.from({ length: 8 }, () => new Float64Array(width * width))
   tables[0][0] = 1
@@ -100,7 +105,7 @@ function probabilities(
         if (!table[j]) continue
         for (const [offset, n] of stops) next[j + offset] += n * table[j]
       }
-      walk(i + 1, total * w.strip.length, lockMask)
+      walk(i + 1, total * wheels[i].size, lockMask)
     }
     // Holding a wheel with no target fruit can never improve a collection.
     if (planning ? !w.cooldown && fixed > 0 : g.locks.includes(i)) {
@@ -116,7 +121,9 @@ function probabilities(
 // the player could check with the odds preview, including basket contents.
 export function bestCollectionPlan(g: Game, offer: Offer) {
   const target = index(offer.goal, offer.otherGoal)
-  let chance = 0, same = 0, mask = 0
+  let chance = 0,
+    same = 0,
+    mask = 0
   let best = g.lines
   for (const lines of combinations) {
     const original = lines.every((l) => g.lines.includes(l))
@@ -163,7 +170,12 @@ export function collectionGoals(g: Game, fruit: number, other: number) {
   return choices
 }
 
-export function makeOffer(g: Game, hits: Hit[], risks: TankRisk[], draw: (n: number) => number): Offer | undefined {
+export function makeOffer(
+  g: Game,
+  hits: Hit[],
+  risks: TankRisk[],
+  draw: (n: number) => number,
+): Offer | undefined {
   const paid = hits.filter((h) => h.paid > 0).sort((a, b) => b.length - a.length || b.fruit - a.fruit)
   const seen = new Set<number>()
   for (const { fruit, length, tier } of paid) {
@@ -180,6 +192,7 @@ export function challenge(
   fruit: number,
   tier: number,
   draw: (n: number) => number,
+  overflow = false,
 ): Offer | undefined {
   // Try the other pairs if the first one has no playable target.
   const first = draw(5)
@@ -202,7 +215,8 @@ export function challenge(
         otherGoal: hardest.otherGoal,
         tier,
         royal: true,
-        multiplier: 5 + 0.25 * tier,
+        difficulty: hardest.chance,
+        multiplier: challengeReturn(hardest.chance, tier, false, true, modifier(g, 'payout')),
       }
     }
   }
@@ -211,6 +225,35 @@ export function challenge(
   // players a chance and useful locks can make a big difference.
   const distance = (c: (typeof choices)[number]) => Math.abs(c.chance - target) + Math.max(0, 0.2 - c.start)
   const { goal, otherGoal, chance } = choices.sort((a, b) => distance(a) - distance(b))[0]
-  const base = chance >= 0.74 ? 1.5 : chance >= 0.45 ? 2 : 3
-  return { fruit, other, goal, otherGoal, tier, multiplier: base + 0.25 * tier }
+  return {
+    fruit,
+    other,
+    goal,
+    otherGoal,
+    tier,
+    difficulty: chance,
+    multiplier: challengeReturn(chance, tier, overflow, false, modifier(g, 'payout')),
+  }
+}
+
+// Price the offer once against the best playable setup. Changing lines can't inflate the prize.
+export function challengeReturn(
+  chance: number,
+  tier: number,
+  overflow: boolean,
+  royal: boolean,
+  scale: number,
+) {
+  const band = [0.75, 0.6, 0.45, 0.35, 0.25, 0].findIndex((x) => chance >= x)
+  const base = overflow
+    ? [1.2, 1.5, 1.8, 2, 2.5, 3][band]
+    : royal
+      ? 8 + tier
+      : [2, 2.5, 3, 4, 5, 6][band] + tier / 2
+  return Math.max(overflow ? 1.2 : royal ? 8 : 2, Math.ceil(base * scale * 10 - 1e-9) / 10)
+}
+
+export function bonusAmounts(g: Pick<Game, 'cards'>, o: Offer, stake: number) {
+  const [crossings, percent] = o.overflow ? [3, 2] : o.royal ? [20, 50] : [10, 25]
+  return rulesFor(g).cost.map((price) => crossings * price + Math.round((stake * percent) / 100))
 }

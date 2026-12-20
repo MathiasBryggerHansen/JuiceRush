@@ -3,7 +3,7 @@ import {
   affordable,
   betQuote,
   combinations,
-  completionBonus,
+  challengeBonus,
   collectionCounts,
   counts,
   createGame,
@@ -50,7 +50,7 @@ describe('legendary collection', () => {
     const longer = { ...orange, length: 4 }
     const base = makeOffer(g, [orange, longer], [], roll)!
     expect(base.fruit).toBe(1)
-    expect(makeOffer(g, [{ ...longer, tier: 3 }], [], roll)!.multiplier).toBe(base.multiplier + 0.75)
+    expect(makeOffer(g, [{ ...longer, tier: 3 }], [], roll)!.multiplier).toBe(base.multiplier + 1.5)
   })
   it('adds the matching tank’s full Overflow rate, respecting level thresholds and the 100% cap', () => {
     const g = createGame(1)
@@ -80,7 +80,7 @@ describe('legendary collection', () => {
     expect(boosted.last!.offer?.fruit).toBe(1)
     expect(boosted.last!.offer?.overflow).toBeUndefined()
     const forced = play(2, 5000)
-    expect(forced.last!.offer).toMatchObject({ fruit: 2, overflow: 4959 })
+    expect(forced.last!.offer).toMatchObject({ fruit: 2, overflow: 4962 })
     expect(spin(forced)!.offer).toBeUndefined()
   })
   it('preserves a banked win when declining or playing an ordinary spin', () => {
@@ -120,8 +120,8 @@ describe('legendary collection', () => {
     const o = g.last!.offer!
     const start = serialize(g)
     const quote = betQuote(g, 80)!
-    expect(g.juice[o.fruit]).toBe(77)
-    expect(quote).toMatchObject({ stake: 61, payout: 92 })
+    expect(g.juice[o.fruit]).toBe(49)
+    expect(quote).toMatchObject({ stake: 39, payout: 78 })
     expect(serialize(g)).toBe(start)
     const prior = [...g.juice]
     const tasks = structuredClone(g.tasks)
@@ -152,6 +152,7 @@ describe('legendary collection', () => {
     g.lines = []
     g.wheels[1].stop = g.wheels[1].strip.indexOf(fruit)
     hold(g, 1)
+    g.juice[fruit]=140
     const bank = g.juice[fruit]
     const plan = lockPreview(g, 1, 80)
     expect(plan.ticket[fruit]).toBe(112)
@@ -181,8 +182,8 @@ describe('legendary collection', () => {
     expect(b.won).toBe(true)
     expect(result.total).toBeGreaterThan(b.payout)
     expect(b.payout).toBe(quote.payout)
-    expect(b.bonus).toEqual(completionBonus(preview.juice, b.fruit, true))
-    expect(b.bonus!.filter(Boolean)).toEqual([6])
+    expect(b.bonus).toEqual(challengeBonus(g,b,b.stake,preview.juice))
+    expect(b.bonus!.filter(Boolean)).toEqual([10+Math.round(b.stake/4)])
     expect(result.refill).toBeUndefined()
     expect(g.juice).toEqual(
       preview.juice.map((n, f) => n - (f === b.fruit ? quote.stake : 0) + result.rewards[f]),
@@ -293,6 +294,8 @@ describe('forced overflow', () => {
     old.juice[5] = 2400
     const r = spin(old)!
     r.offer!.overflow = 2327
+    delete r.offer!.difficulty
+    r.offer!.multiplier=2
     old.juice[5] = 55 + r.rewards[5]
     const g = restore(JSON.stringify({ ...old, version: 3 }))!
     expect(g.juice[5]).toBe(Math.ceil(old.juice[5] / 2))
@@ -310,7 +313,7 @@ describe('forced overflow', () => {
     g.juice[0] = 1000
     g.juice[5] = 2400
     const { risks, chance } = overflowRisks(g)
-    expect(risks[0]).toMatchObject({ fruit: 5, rate: 60, stake: 2369, ticket: 3 })
+    expect(risks[0]).toMatchObject({ fruit: 5, rate: 60, stake: 2372, ticket: 0 })
     expect(risks[1].chance).toBeCloseTo(0.4 * 0.28)
     expect(chance).toBeCloseTo(1 - 0.4 * 0.72)
 
@@ -322,26 +325,26 @@ describe('forced overflow', () => {
   it('returns the advertised payout once on a win without retriggering', () => {
     const g = createGame(22)
     g.juice[5] = 2400
-    expect(spin(g)?.offer?.overflow).toBe(2369)
-    expect(betQuote(g)?.payout).toBe(7107)
-    const bonus = completionBonus(g.juice, 5, true)
+    expect(spin(g)?.offer?.overflow).toBe(2372)
+    expect(betQuote(g)?.payout).toBe(4744)
+    const bonus = challengeBonus(g,g.last!.offer!,2372)
     const result = spin(g)!
-    expect(result.gamble).toMatchObject({ won: true, stake: 2369, payout: 7107 })
+    expect(result.gamble).toMatchObject({ won: true, stake: 2372, payout: 4744 })
     expect(result.gamble?.bonus).toEqual(bonus)
-    expect(bonus.filter(Boolean)).toEqual([6, 6, 6])
-    expect(result.total).toBe(7107 + 18 + result.hits.reduce((n, h) => n + h.paid, 0))
+    expect(bonus.filter(Boolean)).toEqual([50, 50, 50])
+    expect(result.total).toBe(result.gamble!.payout + 150)
     expect(result.offer).toBeUndefined()
-    expect(g.juice[5]).toBe(28 + 7107)
+    expect(g.juice[5]).toBe(28 + result.gamble!.payout + 3)
     expect(restore(serialize(g))).toEqual(g)
   })
   it('escrows once, cannot be declined or resized, and survives reload', () => {
     const g = createGame(13)
     g.juice[5] = 2400
     const result = spin(g)!
-    expect(result.offer).toMatchObject({ fruit: 5, overflow: 2369 })
+    expect(result.offer).toMatchObject({ fruit: 5, overflow: 2372 })
     expect(g.juice[5]).toBe(28 + result.rewards[5])
     const quote = betQuote(g)!
-    expect(quote).toMatchObject({ stake: 2369, payout: 4738 })
+    expect(quote).toMatchObject({ stake: 2372, payout: 3558 })
     const saved = serialize(g)
     expect(decline(g)).toBe(false)
     expect(press(g)).toBe(false)
@@ -353,7 +356,7 @@ describe('forced overflow', () => {
     const bank = [...other.juice],
       tasks = structuredClone(other.tasks)
     const b = spin(other)!
-    expect(b.gamble).toMatchObject({ won: false, stake: 2369, overflow: 2369 })
+    expect(b.gamble).toMatchObject({ won: false, stake: 2372, overflow: 2372 })
     expect(b.cost).toEqual(empty())
     expect(other.juice).toEqual(bank.map((n, f) => n + b.rewards[f]))
     expect(other.tasks).toEqual(tasks)

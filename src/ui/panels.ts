@@ -1,9 +1,10 @@
-import { rulesFor, modifier } from '../engine/levels'
+import { rulesFor, levelOf } from '../engine/levels'
 import { boosts } from '../engine/effects'
 import { perkLabel } from './perks'
 import { triggerRates, type Gamble } from '../engine/legendary'
 import {
   FRUITS,
+  MAX_TIER,
   NAMES,
   RULES,
   UPGRADES,
@@ -12,7 +13,7 @@ import {
   overflowRisks,
   slot,
   upgradeCost,
-  withdrawalValue,
+  saleValue, pressValue, sum,
   type JuiceMode,
   type Game,
   type Hit,
@@ -53,6 +54,8 @@ export function tankAmounts(xs: number[]) {
 
 const hitName = (h: Hit) =>
   `${NAMES[h.line]} · Wheels ${h.start + 1}–${h.start + h.length} · ${h.length} ${plural[h.fruit]}`
+export const heldMessage = (h: Hit) =>
+  h.fruit === 3 || h.wilds?.length ? 'HELD — NEED NEW FRUIT' : 'HELD — MUST IMPROVE'
 export function paytable(g: Game, fruit = 4, tier = 2) {
   const r = rulesFor(g)
   const lives = livesLeft(g)
@@ -64,31 +67,26 @@ export function paytable(g: Game, fruit = 4, tier = 2) {
     <button data-page="lives" aria-pressed="false">${icon('drop')} Lives</button>
   </div>
   <div data-pane="powers">${powerGuide(g, fruit, Math.min(5, tier))}</div>
-  <div data-pane="payouts" hidden>${payouts(g.recent, r)}</div>
+  <div data-pane="payouts" hidden>${payouts(g.recent, r, levelOf(g))}</div>
   <div data-pane="legendary" hidden><p>Overflow goes first. If no tank overflows, each fruit gets one chance based on its longest paid match. The odds below include that tank’s pre-spin Overflow rate in percentage points.</p>
     ${chance === 1 ? '<p><b>Overflow is guaranteed at these balances. Optional challenges are unavailable.</b></p>' : ''}
-    <p>Each tier in the match adds ${0.25 * modifier(g, 'payout')}× to the stake multiplier. A substitute Cherry adds no tiers.</p>
+    <p>Legendary returns at least 2× and adds 0.5× per matching tier before card effects. Harder targets pay more. A substitute Cherry adds no tiers.</p>
     <p>Land both targets in one spin. Locked fruit already counts. An orange glow marks each fruit that counts on your selected lines.</p>
-    <p>Winning adds ${r.legendaryBonus} juice to each tank marked by the bonus drops. The staked fruit determines how many tanks receive juice, including in Royal and Overflow challenges.</p>
-    <p><b>Royal Challenge</b> · An upgraded Blueberry match can offer harder targets with a ${5 * modifier(g, 'payout')}× base return. You can decline it for free.</p>
+    <p>Each bonus tank gets a share of the stake plus a multiple of its own level price.</p><div class="notice">Overflow · 2% + 3× price<br>Legendary · 25% + 10× price<br>Royal · 50% + 20× price</div>
+    <p><b>Royal Challenge</b> · An upgraded Blueberry match can offer harder targets with an 8× minimum and +1× per matching tier. You can decline it for free.</p>
     ${FRUITS.map((name, f) => `<div class="odds-row" style="--juice:${colors[f]}">${pic(f)}<div><b style="color:var(--juice)">${name}</b>${stakeTip(triggerRates(f, risks))}</div></div>`).join('')}
   </div>
   <div data-pane="lives" hidden>
     <div class="notice press-status">${strawberries(lives, r.pressLives)}<b>Juice Press · ${lifeCount(lives)}</b></div>
-    <p>You start each run with <b>three fresh strawberries</b>. Each Juice Press refill dries up one strawberry, even if it fills several tanks. Each low tank gets its highest current ticket cost plus ${r.press} juice. Refills don’t use a spin.</p>
-    <h3>When to use a life</h3>
-    <p>Use <b>Swap lines</b> to find an affordable ticket for free. If none of the ten combinations is affordable, choose <b>Juice Press</b> to refill low tanks.</p>
-    <h3>Automatic refills</h3>
-    <p>After a spin with a juiced wheel, the Press spends one life if you can’t afford any combination and have no Legendary offer. If you drained the last copy of a fruit, the Press also covers any shortfall for one revival and up to three crossings after the spin. Both refills together cost just one life.</p>
-    <h3>After the last strawberry</h3>
-    <p>Keep playing with your remaining juice. The Press can’t refill any more tanks. If you can’t afford a spin, try <b>Drain</b> if available or start a <b>New run</b> with three fresh lives.</p>
+    <p>Each strawberry buys a refill of ${pressValue(g)} coins. Use the Press if no three lines are affordable at ×1.</p>
+    <p>Check Drain first. Selling fruit may save a life. When no ticket, sale or life can keep you playing, the run ends.</p>
   </div>
   <button class="breakdown-link" data-open="last">${icon('book')} Spin breakdown →</button>`
 }
-function payouts(hits: Hit[], r: typeof RULES) {
+function payouts(hits: Hit[], r: typeof RULES, level: number) {
   return `${hits.length ? `<div class="notice"><b>Most recent matches</b>${hits.map((h) => `<div>${hitName(h)} · +${amount(h.paid)}</div>`).join('')}</div>` : ''}
-    <p>Match three or more in a row anywhere on a selected line. These are base payouts before powers or fees. Each extra winning line adds ${r.extraLine}× to the combo.</p>
-    <div class="paygrid"><table><thead><tr><th>Fruit</th><th>Cost</th>${r.streak
+    <p>Match three or more in a row anywhere on a selected line. These are coin payouts at ×1 before powers or fees. Each extra winning line adds ${r.extraLine}× to the combo.</p>
+    <div class="paygrid"><table><thead><tr><th>Fruit</th><th>Extra</th>${r.streak
       .slice(3)
       .map((x, i) => `<th>${i + 3}<span> in row</span><small>×${x}</small></th>`)
       .join('')}</tr></thead>
@@ -96,7 +94,7 @@ function payouts(hits: Hit[], r: typeof RULES) {
       (
         name,
         f,
-      ) => `<tr><th aria-label="${name}" style="color:${colors[f]}"><button data-guide="${f}" aria-label="Explore ${name} powers">${pic(f)}<span>${name}</span></button></th><td>${r.cost[f]}</td>
+      ) => `<tr><th aria-label="${name}" style="color:${colors[f]}"><button data-guide="${f}" aria-label="Explore ${name} powers">${pic(f)}<span>${name}</span></button></th><td>+${r.cost[f]-level}</td>
       ${r.streak
         .slice(3)
         .map(
@@ -105,7 +103,7 @@ function payouts(hits: Hit[], r: typeof RULES) {
         )
         .join('')}</tr>`,
     ).join('')}</tbody></table></div>
-    <p>Cost is juice per crossing. Choose a fruit above to see its powers.</p>`
+    <p>Extra is the coin surcharge per live crossing. Choose a fruit above to see its powers.</p>`
 }
 export function gambleSummary(b: Gamble) {
   const name = b.overflow ? 'Overflow' : b.royal ? 'Royal' : 'Legendary'
@@ -118,8 +116,8 @@ export function breakdown(g: Game) {
   const r = g.last
   if (!r) return '<p>Spin to see your payouts, fees, bonuses and task rewards here.</p>'
   const b = r.gamble
-  const payment = r.free ? 'On the house · Free spin' : b ? `Staked ${exact(b.stake)} ${FRUITS[b.fruit]} juice` : `Paid ${tankAmounts(r.cost)}`
-  return `<div class="notice"><b>Spin ${g.stats.spins} · ${r.combo}× combo</b><div>${payment}</div>${r.boosts ? '<div>Boosts · ' + r.boosts.map(f => boosts[f]).join(' + ') + '</div>' : ''}${r.legacyJuice ? '<small>This spin was played before juice amounts were halved.</small>' : ''}${r.absorbed.some(Boolean) ? `<div>Absorbed ${tankAmounts(r.absorbed)}</div>` : ''}${r.withdrawn ? `<div>Drained ${tankAmounts(r.withdrawn)}</div>` : ''}<div>Won ${tankAmounts(r.rewards)}</div>${r.flavor ? `<div>Includes Kiwi Flavor before payment · ${tankAmounts(r.flavor)}</div>` : ''}${r.refill ? `<div>Juice Press ${tankAmounts(r.refill)}</div>` : ''}</div>
+  const payment = r.free ? 'On the house · Free spin' : b ? `Staked ${exact(b.stake)} ${FRUITS[b.fruit]} juice` : r.coinCost === undefined ? `Paid ${tankAmounts(r.cost)}` : `Paid ${exact(r.coinCost)} coins`
+  return `<div class="notice"><b>Spin ${g.stats.spins} · ${r.combo}× combo</b><div>${payment}</div>${r.coinWin === undefined ? '' : '<div>Won '+exact(r.coinWin)+' coins · '+exact(r.coinWin-r.coinCost!)+' net</div>'}${r.echoCoins?'<div>Includes Echo · '+exact(r.echoCoins)+' coins</div>':''}${r.boosts ? '<div>Boosts · ' + r.boosts.map(f => boosts[f]).join(' + ') + '</div>' : ''}${r.legacyJuice ? '<small>This spin was played before juice amounts were halved.</small>' : ''}${r.absorbed.some(Boolean) ? `<div>Absorbed ${tankAmounts(r.absorbed)}</div>` : ''}${r.withdrawn ? `<div>Drain · ${r.coinWin===undefined?tankAmounts(r.withdrawn):sum(r.withdrawn)+' coins'}</div>` : ''}<div>Won ${tankAmounts(r.rewards)}</div>${r.flavor ? `<div>Includes Kiwi Flavor before payment · ${tankAmounts(r.flavor)}</div>` : ''}${r.refill ? `<div>Juice Press ${tankAmounts(r.refill)}</div>` : ''}</div>
   ${
     b
       ? `<div class="notice"><b>${gambleSummary(b)}</b>
@@ -135,11 +133,11 @@ export function breakdown(g: Game) {
           h,
         ) => `<article><b style="color:${colors[h.fruit]}">${hitName(h)}</b> ${h.tier ? `· ${h.tier} upgrade tier${h.tier === 1 ? '' : 's'}` : ''}
     ${h.wilds?.length ? `<p>Wild Cherry → ${FRUITS[h.fruit]} on wheel${h.wilds.length > 1 ? 's' : ''} ${h.wilds.map((i) => i + 1).join(', ')}</p>` : ''}
-    ${h.zest ? `<p>Zest ×${h.zest} on this zigzag</p>` : ''}
+    ${h.zest ? `<p>Zest ×${h.zest} on this line</p>` : ''}
     ${h.multiplier ? `<p>Wheel and task effects ×${h.multiplier} included</p>` : ''}
     ${h.royal ? `<p>Royal Fortune ×${h.royal} included</p>` : ''}
     ${h.echo ? `<p>${amount(h.gross - h.echo)} base + ${amount(h.echo)} from grape retriggers</p>` : ''}
-    <p>${h.blocked ? 'HELD — MUST IMPROVE' : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${drop(h.fruit)} ${amount(h.paid)}`}</p>
+    <p>${h.blocked ? heldMessage(h) : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${amount(h.paid)} ${r.coinWin===undefined?FRUITS[h.fruit]:'coins'}`}</p>
     ${h.bonus.some(Boolean) ? `<p>${h.fruit === 1 ? 'Refund' : 'Juice Splash'} ${tankAmounts(h.bonus)}</p>` : ''}
     ${h.rescue ? `<p>Includes ${amount(h.rescue.amount)} extra ${FRUITS[h.rescue.fruit]} juice for the lowest tank.</p>` : ''}</article>`,
       )
@@ -159,7 +157,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     f = w.strip[k]
   const tier = w.tiers[k],
     discount = f === 1 ? plan.baseDiscount : plan.discount,
-    next = upgradeCost(tier, discount, r)
+    next = tier >= MAX_TIER ? null : upgradeCost(tier, discount, r)
   const destination = plan.transfers.find((t) => t.fruit === f)
   const dry = w.dry?.[k]
   const spent = g.pours.find((t) => t.wheel === i && t.row === row)
@@ -168,26 +166,27 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     if (g.last?.offer?.overflow) return 'Pump and Drain return after Overflow.'
     if (choosing === 'withdraw' && !dry) return 'Press Drain below this wheel to drain all its live fruit.'
     if (choosing === 'invest') {
+      if (next === null) return 'Pump skips this copy and looks for another of the same fruit.'
       if (!plan.ready) return 'Upgrades are unavailable for this wheel.'
-      if (!destination) return 'No affordable tier after reserving the spin cost or stake.'
+      if (!destination) return 'Insufficient juice after any reserved challenge stake.'
       if (destination.row !== row)
         return `The ${names[destination.row].toLowerCase()} ${FRUITS[f]} gets the juice first.`
       return `Pump for ${exact(destination.amount)} → Tier ${tier + destination.gained}. ${exact(plan.juice[f])} left in the tank.${destination.saved ? ` Save ${exact(destination.saved)} juice.` : ''}`
     }
     if (dry)
-      return 'No cost, matches, tasks or collections. Pay the next tier’s price to revive this copy. Reserve its spin cost too.'
+      return 'Pump to revive this copy. It contributes no juice while dry.'
     if (spent) return `Absorbed ${exact(spent.amount)} juice. This copy keeps the upgrade when it moves.`
     return 'You can Pump once and Drain once per turn. Both actions are independent of locks.'
   }
   return `<div class="identify ${dry ? 'dry' : ''}" style="--juice:${colors[f]}">${pic(f, tier, dry)}
     <div><h3>${FRUITS[f]}</h3><b>Wheel ${i + 1} · ${names[row]}</b>
-    <p>${drop(f)} ${dry ? 'Inactive · costs 0' : r.cost[f] + ' juice per line'}</p></div></div>
+    <p>${drop(f)} ${dry ? 'Inactive · costs 0' : '+1 juice per crossing'}</p></div></div>
     <div class="growth" style="--juice:${colors[f]}">
-      <div><b>${dry ? 'Shrivelled · Tier 0' : tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>Next · ${amount(next)} ${drop(f)}</span></div>
-      ${discount ? `<small class="saving">${plan.baseDiscount ? 'Total' : 'Orange'} · ${discount}% off Pump</small>` : ''}
-      ${dry ? '' : `<small>Drain <b>+${exact(withdrawalValue(f, tier, w.prices?.[k], r))} ${FRUITS[f]}</b> from this fruit.</small>`}
+      <div><b>${dry ? 'Shrivelled · Tier 0' : tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>${next === null ? 'Max tier' : `Next · ${amount(next)} ${drop(f)}`}</span></div>
+      ${discount && next !== null ? `<small class="saving">${plan.baseDiscount ? 'Total' : 'Orange'} · ${discount}% off Pump</small>` : ''}
+      ${dry ? '' : `<small>Drain <b>+${exact(saleValue(w,k,r))} coins</b> from this fruit.</small>`}
       <small>${hint()}</small>
-      ${w.passive ? `<small>Wheel · ${perkLabel(w)}</small>` : ''}
+      ${w.module ? `<small>Wheel · ${perkLabel(w)}</small>` : ''}
     </div>
     ${dry ? '' : `<p><b>${UPGRADES[f]}</b> · ${powers[f]}</p><p>${tier ? '' : 'At Tier 1 · '}${effect(f, tier || 1, r)}</p>`}
     <button class="guide-link" data-guide="${f}" data-tier="${tier || 1}">See ${FRUITS[f]} examples →</button>

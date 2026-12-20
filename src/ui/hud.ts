@@ -5,15 +5,17 @@ import { renderLocks } from './locks'
 import { previewCollection, renderLegendary, showCrossings } from './legendary'
 import {
   affordable,
-  collectionSources,
-  collectCredit,
+  regularCollection,
+  challengeBonus,
+  stakeAmount,
   completionBonus,
-  cost,
+  coinCost,
+  pressValue,
   counts,
   FRUITS,
   NAMES,
   sum,
-  gameOver,
+  recovery,
   spinBalances,
   livesLeft,
   stranded,
@@ -23,37 +25,41 @@ import {
   type Task,
 } from '../engine/game'
 import { colors } from '../render/fruit'
-import { amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
+import { coin, amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
 import { house, renderCoach } from './coach'
 import { boosts } from '../engine/effects'
 import { boostTitle } from './perks'
-import { taskName } from './panels'
+import { heldMessage, taskName } from './panels'
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function highlightLines() {
   if (reducedMotion.matches) return
   for (const node of many('.line[aria-pressed=true], #cost > div')) {
-    node.animate(
-      [{ filter: 'brightness(1.7) drop-shadow(0 0 4px #42f9ff)' }, { filter: 'none' }],
-      { duration: 480, easing: 'ease-out' },
-    )
+    node.animate([{ filter: 'brightness(1.7) drop-shadow(0 0 4px #42f9ff)' }, { filter: 'none' }], {
+      duration: 480,
+      easing: 'ease-out',
+    })
   }
 }
 
 export function showResult(r: Result) {
   if (r.total && !reducedMotion.matches) {
     el('#won').animate(
-      [{ scale: '1' }, { scale: '1.22', color: '#fff', textShadow: '0 0 .6em gold', offset: 0.3 }, { scale: '1' }],
+      [
+        { scale: '1' },
+        { scale: '1.22', color: '#fff', textShadow: '0 0 .6em gold', offset: 0.3 },
+        { scale: '1' },
+      ],
       { duration: 540, easing: 'ease-out' },
     )
   }
   // Announce the same outcome to players who can't see the reel and task effects.
-  const summary = [`${amount(r.total)} juice won`]
+  const summary = [`${amount(r.coinWin ?? 0)} coins won · ${amount(r.total)} juice gained`]
   if (r.combo > 1) summary.push(`${r.combo}× combo`)
   for (const h of r.hits) {
-    if (h.blocked) summary.push(`${NAMES[h.line]} held, must improve`)
-    if (h.fee) summary.push(`All-held fee ${h.fee} ${FRUITS[h.fruit]}`)
+    if (h.blocked) summary.push(`${NAMES[h.line]} ${heldMessage(h).toLowerCase()}`)
+    if (h.fee) summary.push(`All-held fee ${h.fee} coins`)
   }
   for (const t of r.completed) {
     summary.push(`${FRUITS[t.fruit]} task complete, +${t.reward}`)
@@ -65,7 +71,9 @@ export function showResult(r: Result) {
     const b = r.gamble
     summary.push(`Challenge ${b.won ? 'won, +' + b.payout : 'missed, lost ' + b.stake} ${FRUITS[b.fruit]}`)
   }
-  if (r.offer) summary.push(`${r.offer.royal ? 'Royal' : 'Legendary'} challenge unlocked for ${FRUITS[r.offer.fruit]}`)
+  if (r.offer?.overflow) summary.push('Overflow · mandatory recovery spin')
+  else if (r.offer)
+    summary.push(`${r.offer.royal ? 'Royal' : 'Legendary'} challenge unlocked for ${FRUITS[r.offer.fruit]}`)
   el('#spin-result').textContent = summary.join('. ')
 }
 
@@ -95,9 +103,9 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
     <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Next turn · ${boosts[t.fruit]}" aria-label="Next turn · ${boosts[t.fruit]}">${icon('bolt')}</button>` : ''}${taskName(t)}</h4>
     <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
     <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
-    <div class="task-rewards">
+    <div class="task-rewards${t.reward >= 1000 ? ' large-prize' : ''}">
       <small aria-label="${t.left} spins left">${icon('clock')}${t.left}<span>spin${t.left === 1 ? '' : 's'}</span></small>
-      <small>+${t.reward} ${drop(t.fruit)} ${bonusDrops(bonus)}</small>
+      <small title="Prize · +${t.reward.toLocaleString('en-US')} ${FRUITS[t.fruit]}">+${amount(t.reward)} ${drop(t.fruit)} ${bonusDrops(bonus)}</small>
     </div>
     </div>`
 }
@@ -113,9 +121,14 @@ export function render(
   const spinButton = el<HTMLButtonElement>('#spin')
   el<HTMLButtonElement>('#reels').disabled = busy
   const skipButton = el('#skip')
-  const spins = amount(g.stats.spins)
-  const won = amount(g.last?.total ?? 0)
-  el('#spins').textContent = spins
+  const spins = amount(g.coins)
+  const showJuice = !!g.last && (g.last.gamble?.won || g.last.coinWin === undefined)
+  const won = amount(showJuice ? g.last!.total : (g.last?.coinWin ?? 0))
+  el('#last span').textContent = showJuice ? 'Juice won' : 'Last win'
+  el('#coins').textContent = spins
+  el('#wallet').title = g.coins.toLocaleString('en-US') + ' coins · ' + g.stats.spins + ' spins · Change bet'
+  el('#last').title =
+    'Last win · ' + amount(g.last?.coinWin ?? 0) + ' coins · ' + amount(g.last?.total ?? 0) + ' juice'
   el('#won').textContent = won
   el('#score').classList.toggle('compact', spins.length + won.length > 3)
   renderRisk(g, !!percent, busy)
@@ -129,7 +142,9 @@ export function render(
     many('#lives .berry').forEach((berry, i) => berry.classList.toggle('spent', i >= lives))
   }
   const need = !busy && stranded(g)
-  el('#game').classList.toggle('game-over', ready && need && !choosing && gameOver(g))
+  const rescue = need && !lives && !g.last?.offer && g.levelSpins < levelLength ? recovery(g) : undefined
+  const over = need && !lives && !rescue && !g.last?.offer && g.levelSpins < levelLength
+  el('#game').classList.toggle('game-over', ready && !choosing && over)
   const pick = !busy && !need && g.lines.length < 3
   const swap = !busy && !need && !pick && !affordable(g)
   spinButton.classList.toggle('alt', need || pick || swap)
@@ -139,8 +154,10 @@ export function render(
     ? 'Select an affordable set of paylines'
     : need
       ? lives
-        ? 'Spend one life to refill low tanks'
-        : 'No Juice Press lives left. Review restart options.'
+        ? 'Spend one life for ' + pressValue(g) + ' coins'
+        : rescue
+          ? 'Preview a sale to fund another spin'
+          : 'No Juice Press lives left. Review restart options.'
       : pick
         ? 'Pick three paylines'
         : 'Spin [Space]'
@@ -148,20 +165,24 @@ export function render(
     ? `<span>${icon('spin')}</span>`
     : need
       ? lives
-        ? `<span>${icon('drop')} Juice Press</span><small>Refill · 1 life</small>`
-        : `<span>${icon('restart')} New run</span><small>No lives left</small>`
+        ? `<span>${icon('drop')} Juice Press</span><small>+${pressValue(g)} coins · 1 life</small>`
+        : rescue
+          ? `<span>${rescue.mode === 'invest' ? 'Pump' : 'Drain'} reel ${rescue.i + 1}</span><small>${rescue.mode === 'invest' ? 'Then Drain to continue' : 'Sell to continue'}</small>`
+          : `<span>${icon('restart')} New run</span><small>No lives left</small>`
       : pick
         ? `<span>Pick 3 lines</span>`
         : swap
-          ? `<span>Swap lines</span><small>Find affordable set</small>`
-          : `<span>${icon('spin')} Spin</span>`
+          ? `<span>${g.bet > 1 ? 'Reset bet' : 'Swap lines'}</span><small>${g.bet > 1 ? 'Back to ×1' : 'Find affordable set'}</small>`
+          : `<span>${icon('spin')} Spin</span><small>${coinCost(g)} coins</small>`
   renderLegendary(g, ready, busy, percent)
   const projected = renderLocks(g, busy, percent, choosing, wheel)
   const visible = counts(projected)
-  const collected = collectionSources(projected).map(cells => collectCredit(projected, cells))
-  const ticket = cost(projected)
-  const bank = spinBalances(percent || g.last?.offer?.overflow ? { ...projected, boosts: undefined } : projected)
-  const remaining = bank.map((n, f) => n - ticket[f])
+  const collected = regularCollection(projected)
+  const ticket = coinCost(projected)
+  const bank = spinBalances(
+    percent || g.last?.offer?.overflow ? { ...projected, boosts: undefined } : projected,
+  )
+  const remaining = bank
   if (el('#legendary').hidden) {
     const targets = g.tasks.filter((t) => t.kind === 'collect').map((t) => t.fruit)
     const used = g.tasks.filter((t) => t.kind === 'include').map((t) => t.fruit)
@@ -169,34 +190,44 @@ export function render(
   } else if (g.last?.offer) {
     if (projected !== g) previewCollection(projected, g.last.offer)
     // A stake only affects the primary tank, which never gets a bonus.
-    const bonus = completionBonus(bank, g.last.offer.fruit, true)
-    el('#legend-bonus').innerHTML =
-      `Win bonus ${bonusDrops(bonus)}${bonus.filter(Boolean).length > 1 ? ' each' : ''}`
+    const o = g.last.offer
+    const stake = o.overflow ?? stakeAmount(g.wager?.bank ?? projected.juice[o.fruit])
+    const bonus = challengeBonus(g, o, stake, bank)
+    el('#legend-bonus').innerHTML = `Win bonus ${bonusDrops(bonus)}`
   }
   const heading = el('#task-help')
-  heading.innerHTML = g.boosts?.length ? boostTitle(g.boosts)
+  heading.innerHTML = g.boosts?.length
+    ? boostTitle(g.boosts)
     : icon('tasks') + (g.freeSpins ? ' Free spins ' : ' Active tasks ') + icon('info')
   heading.dataset.open = g.boosts?.length ? 'boosts' : 'tasks'
-  heading.title = g.boosts?.length ? 'This turn · ' + g.boosts.map(f => boosts[f]).join(' + ') : 'How Collect, Use and Match work'
+  heading.title = g.boosts?.length
+    ? 'This turn · ' + g.boosts.map((f) => boosts[f]).join(' + ')
+    : 'How Collect, Use and Match work'
   heading.classList.toggle('boosted', !!g.boosts?.length)
-  el('#tasks .stack').innerHTML = g.freeSpins ? house(g.freeSpins) : g.tasks
-    .map((t) => {
-      const count = (t.kind === 'collect' ? collected : visible)[t.fruit]
-      const extra = count - visible[t.fruit]
-      return taskCard(t, completionBonus(remaining, t.fruit, false, rulesFor(g)), { count, extra, busy })
-    })
-    .join('')
+  el('#tasks .stack').innerHTML = g.freeSpins
+    ? house(g.freeSpins)
+    : g.tasks
+        .map((t) => {
+          const count = (t.kind === 'collect' ? collected : visible)[t.fruit]
+          const extra = count - visible[t.fruit]
+          return taskCard(t, completionBonus(remaining, t.fruit, rulesFor(g).taskBonus), {
+            count,
+            extra,
+            busy,
+          })
+        })
+        .join('')
   el('#selection').textContent = g.lines.length + '/3'
   many('.line').forEach((b, i) => {
     b.disabled = busy
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
-  el('#cost h3').textContent =
-    g.freeSpins ? 'On the house' : projected === g ? 'Spin cost' : choosing === 'withdraw' ? 'Cost after drain' : 'Cost after pump'
-  el('#cost>div').innerHTML = ticket
+  el('#cost h3').innerHTML =
+    `Collect juice <button id="bet-size" data-open="bank" ${busy || g.freeSpins || pending(g) || g.last?.offer ? 'disabled' : ''}>${coin} ×${g.bet} · ${ticket}</button>`
+  el('#cost>div').innerHTML = collected
     .map(
-      (n, f) => `<span style="--juice:${colors[f]}" class="${n > bank[f] ? 'short' : ''}"
-    title="${FRUITS[f]} · ${rulesFor(g).cost[f]} per crossing · ${n} required, ${bank[f]} available${bank[f] > projected.juice[f] ? ' including Kiwi Flavor' : ''}" aria-label="${FRUITS[f]} ${n}">${drop(f)}${n}</span>`,
+      (n, f) =>
+        `<span style="--juice:${colors[f]}" title="Collect ${n} ${FRUITS[f]} juice">${drop(f)}+${n}</span>`,
     )
     .join('')
   if (g.freeSpins && !busy && !choosing && !pick) spinButton.innerHTML = '<span>Free spin</span>'
@@ -204,9 +235,11 @@ export function render(
   if (choosing) spinButton.disabled = true
   if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
     spinButton.disabled = !ready || !!choosing
-    spinButton.title = pending(g) ? 'Choose your next level card' : 'Decline challenge and choose a card'
+    spinButton.title = pending(g) ? 'Continue to next level' : 'Decline challenge and play for a reel upgrade'
     spinButton.innerHTML =
-      '<span>Level up</span><small>' + (pending(g) ? 'Choose a card' : 'Skip challenge') + '</small>'
+      '<span>Level up</span><small>' +
+      (pending(g) ? (g.levelRoll ? 'Choose' : 'Upgrade spin') : 'Skip challenge') +
+      '</small>'
   }
   if (!ready) {
     spinButton.classList.add('alt')

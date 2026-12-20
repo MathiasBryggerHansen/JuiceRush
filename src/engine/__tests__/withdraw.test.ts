@@ -32,46 +32,15 @@ function drainedBlueberries() {
 }
 
 describe('wheel withdrawals', () => {
-  it('shares the final life between a stranded lock and a revival on the same spin', () => {
+  it.each([0,2,3])('never spends a Press on revival with %i lives spent', used => {
     const g = drainedBlueberries()
-    g.stats.presses = 2
-    g.juice = cost(g)
-    g.juice[5] = 9
-    g.juice[0] += 80
-    hold(g, 0)
-    juiceWheel(g, 0)
-    const refill = spin(g)!.refill!
-    expect(refill[5]).toBe(19)
-    expect(sum(refill)).toBeGreaterThan(19)
-    expect(g.stats.presses).toBe(3)
-  })
-
-  it('does not fund a revival without a life', () => {
-    const g = drainedBlueberries()
-    g.stats.presses = 3
+    g.stats.presses = used
+    expect(g.juice[5]).toBe(8)
     expect(spin(g)!.refill).toBeUndefined()
-    expect(g.juice[5]).toBe(9)
-    expect(g.stats.presses).toBe(3)
-  })
-
-  it('lets the Press fund a revival after the last copy dries without auto-reviving it', () => {
-    const g = drainedBlueberries()
-    expect(g.juice[5]).toBe(9)
-    const r = spin(g)!
-    expect(g.stats.presses).toBe(1)
-    expect(r.refill?.[5]).toBe(19)
-    expect(g.juice[5]).toBe(28)
-    expect(g.wheels.every((w) => w.dry?.[w.strip.indexOf(5)])).toBe(true)
+    expect(g.stats.presses).toBe(used)
+    expect(g.wheels.every(w=>w.dry?.[w.strip.indexOf(5)])).toBe(true)
     expect(restore(serialize(g))).toEqual(g)
-    const w = g.wheels[3]
-    w.stop = (w.strip.indexOf(5) + 14) % 15
-    g.lines = [1, 3, 4]
-    hold(g, 3)
-    expect(juiceWheel(g, 3).some((t) => t.fruit === 5)).toBe(true)
-    expect(g.juice[5]).toBe(3)
-    expect(cost(g)[5]).toBe(3)
   })
-
   it('revives one dry duplicate from the top per turn', () => {
     const g = createGame(33)
     const w = g.wheels[0]
@@ -92,7 +61,7 @@ describe('wheel withdrawals', () => {
     const bank = g.juice[offer.fruit]
     hold(g, 1)
     withdrawWheel(g, 1, 80)
-    expect(g.juice[offer.fruit]).toBeGreaterThan(bank)
+    expect(g.juice[offer.fruit]).toBe(bank)
     const saved = restore(serialize(g))!
     expect(saved).toEqual(g)
     const r = spin(saved, 80)!
@@ -117,6 +86,7 @@ describe('wheel withdrawals', () => {
     w.strip[14] = 0
     w.tiers[0] = 4
     g.juice[5] = 2
+    g.coins=0
     const unlocked = withdrawPreview(g, 1)
     hold(g, 1)
     hold(g, 2)
@@ -124,10 +94,11 @@ describe('wheel withdrawals', () => {
     expect(affordable(g)).toBe(false)
     const original = serialize(g)
     const p = withdrawPreview(g, 1)
-    expect(p.transfers.map((t) => t.amount)).toEqual([1, 270, 1])
+    expect(p.transfers.map((t) => t.amount)).toEqual([1, 135, 2])
     expect(serialize(g)).toBe(original)
     expect(withdrawWheel(g, 1)).toEqual(p.transfers)
-    expect(g.juice).toEqual([316, 43, 38, 40, 33, 3])
+    expect(g.juice).toEqual([45, 43, 38, 40, 33, 2])
+    expect(g.coins).toBe(138)
     expect(g.wheels[1].tiers[0]).toBe(0)
     expect(sum(counts(g))).toBe(18)
     expect(withdrawWheel(g, 1)).toEqual([])
@@ -137,12 +108,12 @@ describe('wheel withdrawals', () => {
     expect(cost(g)[5]).toBe(2)
   })
 
-  it('reserves the revived ticket and keeps both uses spent through reload until a valid spin', () => {
+  it('charges only the revival price and keeps both uses spent through reload until a valid spin', () => {
     const g = createGame(12)
     withdrawWheel(g, 1)
     expect(canPreviewJuice(g)).toBe(true)
     expect(canWithdraw(g)).toBe(false)
-    g.juice[5] = cost(g)[5] + 25
+    g.juice[5] = 24
     expect(lockPreview(g, 1).transfers.some((t) => t.fruit === 5)).toBe(false)
     g.juice[5]++
     expect(juiceWheel(g, 1).some((t) => t.fruit === 5)).toBe(true)
@@ -157,7 +128,7 @@ describe('wheel withdrawals', () => {
     expect(canWithdraw(saved)).toBe(false)
     saved.lines = g.lines
     const r = spin(saved)!
-    expect(r.withdrawn?.[5]).toBe(1)
+    expect(r.withdrawn?.[5]).toBe(2)
     expect(r.absorbed[5]).toBe(25)
     expect(canPreviewJuice(saved)).toBe(true)
     expect(canWithdraw(saved)).toBe(true)
@@ -167,7 +138,7 @@ describe('wheel withdrawals', () => {
   it('allows Drain after Pump without reopening Pump when the upgraded fruit dries', () => {
     const g = createGame(12)
     expect(juiceWheel(g, 1)).toHaveLength(3)
-    expect(withdrawWheel(g, 1).find((t) => t.fruit === 5)?.amount).toBe(15)
+    expect(withdrawWheel(g, 1).find((t) => t.fruit === 5)?.amount).toBe(30)
     expect(juiceWheel(g, 1)).toEqual([])
     expect(withdrawWheel(g, 0)).toEqual([])
     expect(g.locks).toEqual([])

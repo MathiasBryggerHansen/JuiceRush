@@ -3,10 +3,10 @@ import { preview, runnerImport } from 'vite'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 const {
-  module: { createGame, spin, cost },
+  module: { createGame, spin, regularCollection, RULES },
 } = await runnerImport('./src/engine/game.ts')
 const {
-  module: { chooseCard, offeredCards },
+  module: { offeredCards },
 } = await runnerImport('./src/engine/levels.ts')
 await mkdir('.artifacts', { recursive: true })
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -45,13 +45,58 @@ async function load(g) {
   await page.reload()
   await page.waitForSelector('main:not([inert])')
 }
+async function checkWalletAndRecovery() {
+  const g = createGame(1)
+  await load(g)
+  await page.click('#wallet')
+  await page.click('[data-bet="5"]')
+  assert.equal((await save()).bet,5)
+  assert.match(await page.innerText('#spin'), /105 coins/i)
+  await page.click('#spin')
+  await page.click('#skip')
+  await page.waitForSelector('#spin:enabled')
+  g.bet=5
+  spin(g)
+  assert.deepEqual(await save(),g)
+  const lost = createGame(1)
+  lost.coins = 0
+  lost.stats.presses = 3
+  await load(lost)
+  for(const action of ['Pump','Drain']) {
+    const text=await page.innerText('#spin')
+    const match=text.match(new RegExp(action+' reel ([1-7])','i'))
+    assert(match,text)
+    assert(await page.locator('#game-over img').isHidden())
+    await page.click('#spin')
+    await page.click('.hold[data-i="'+(Number(match[1])-1)+'"]')
+    await page.waitForSelector('#spin:enabled')
+  }
+  assert((await save()).coins>=21)
+}
+async function upgrade(stake=0) {
+  await page.click('[data-stake="'+stake+'"]')
+  const before = await save()
+  await page.click('[data-roll]')
+  await page.waitForSelector('[data-module]')
+  const rolled=await save()
+  assert.equal(rolled.coins,before.coins-stake)
+  assert.equal(rolled.levelRoll.options.length,3)
+  await page.reload()
+  await page.waitForSelector('[data-module]')
+  assert.deepEqual((await save()).levelRoll,rolled.levelRoll)
+  await page.click('[data-module]')
+  if (await page.locator('[data-focus]').count()) await page.click('[data-focus]')
+  await page.click('[data-install]:enabled')
+  await page.waitForSelector('[data-card]')
+  assert.equal((await save()).wheels[0].module,rolled.levelRoll.options[0])
+}
 function setup(seed, level, turn) {
   const g = createGame(seed)
   g.sound = false
   for (let i = 1; i < level; i++) {
     g.levelSpins = 20
     g.stats.spins += 20
-    assert(chooseCard(g, 0))
+    g.cards=[...g.cards,offeredCards(g)[0]]
   }
   g.levelSpins = turn
   g.stats.spins += turn
@@ -59,10 +104,11 @@ function setup(seed, level, turn) {
 }
 try {
   await page.goto(server.resolvedUrls.local[0])
+  await checkWalletAndRecovery()
   const g = setup(1, 1, 19)
   await load(g)
   await page.click('#spin')
-  await page.waitForSelector('.perk')
+  await upgrade(75)
   assert.equal(await page.locator('.perk').count(), 3)
   await shot('cards')
   const labels = await page.locator('.perks').innerText()
@@ -76,7 +122,10 @@ try {
   const next = await save()
   assert.equal(next.cards.length, 1)
   assert.equal(next.levelSpins, 0)
-  assert.deepEqual(await page.locator('#cost>div span').allTextContents(), cost(next).map(String))
+  assert.deepEqual(next.tasks.map(t => t.reward), [28, 24, 70])
+  const prizes = await page.locator('#tasks .task-rewards small:last-child').allTextContents()
+  assert.deepEqual(prizes.map(text => parseInt(text, 10)), [28, 24, 70])
+  assert.deepEqual(await page.locator('#cost>div span').allTextContents(), regularCollection(next).map(n=>'+'+n))
   await checkBackdrop('world-2')
   await shot('falls')
   await page.click('#run-level')
@@ -85,6 +134,20 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await checkBackdrop('world-phone-2')
   await shot('falls-phone')
+  const high = setup(1, 1, 10)
+  high.taskHistory = Array(10).fill(10000)
+  high.tasks.forEach(t => { t.left = 1 })
+  await load(high)
+  await page.click('#spin')
+  await page.waitForSelector('#tasks .large-prize')
+  const expected = [RULES.taskPercent, RULES.taskPercent, RULES.matchPercent].map(n => 100 * n)
+  assert.deepEqual((await save()).tasks.map(t => t.reward), expected)
+  await page.reload()
+  await page.waitForSelector('#tasks .large-prize')
+  const shown = await page.locator('#tasks .large-prize small:last-child').allTextContents()
+  assert.deepEqual(shown.map(text => parseInt(text.replaceAll(',', ''), 10)), expected)
+  assert(await page.locator('#tasks .large-prize').evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth)))
+  await shot('prizes-phone')
   // Sample the weather canvas during an offer and after it fades out.
   const jungle = setup(21, 2, 1)
   assert(spin(jungle).offer)
@@ -178,7 +241,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await load(setup(19, 5, 20))
   assert(await page.locator('#sunset canvas').isVisible())
-  await page.waitForSelector('.perk')
+  await upgrade()
   await shot('phone')
   await page.click('.perk:first-child')
   await page.waitForTimeout(300)
@@ -203,7 +266,7 @@ try {
   assert(await page.locator('#sunset .amber').evaluate((e) => Number(e.style.opacity) > 0.25))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.click('#spin')
-  await page.waitForSelector('.perk')
+  await upgrade()
   await page.click('.perk:first-child')
   assert.equal((await save()).cards.length, 7)
   await page.click('#restart')

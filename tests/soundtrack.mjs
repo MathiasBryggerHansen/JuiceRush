@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
-const { module: { createGame, spin } } = await runnerImport('./src/engine/game.ts')
+const { module: { install } } = await runnerImport('./src/engine/modules.ts')
+const { module: { createGame, spin, spinLevel } } = await runnerImport('./src/engine/game.ts')
 const { module: { chooseCard } } = await runnerImport('./src/engine/levels.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -46,11 +47,15 @@ async function playing(duration) {
 
 try {
   await page.goto(server.resolvedUrls.local[0])
-  const g = createGame(89)
+  // Both regular spins must return directly to the waiting loop, without a bonus cue.
+  const g = createGame(6)
   g.juice.fill(200)
   for (let level = 1; level <= 10; level++) {
     g.levelSpins = 20
     g.stats.spins += 20
+    assert(spinLevel(g,0))
+    assert(install(g,Math.max(0,g.wheels.findIndex(w=>!w.module)),g.levelRoll.options[0],5))
+    g.juice.fill(80)
     if (level % 2 === 0 || level === 9) {
       await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
       await page.reload()

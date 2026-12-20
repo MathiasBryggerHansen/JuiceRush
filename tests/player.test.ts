@@ -33,7 +33,7 @@ describe('balance players', () => {
     g.juice.fill(10)
     g.juice[5] = 0
     g.wheels[2].tiers[1] = 4
-    expect(stranded(g)).toBe(true)
+    expect(stranded(g)).toBe(false)
     expect(prepareTicket(g, seek)).toBe(true)
     expect(g.locks).toContain(2)
     expect(g.stats.presses).toBe(0)
@@ -45,17 +45,18 @@ describe('balance players', () => {
     const g = createGame(1)
     g.juice.fill(10)
     g.juice[5] = 0
+    g.coins=17
     expect(prepareTicket(g)).toBe(true)
     expect(g.withdrawn![5]).toBeGreaterThan(0)
     expect(g.stats.presses).toBe(0)
     expect(affordable(g)).toBe(true)
     const empty = createGame(1)
-    empty.juice.fill(0)
+    empty.coins=0
     expect(prepareTicket(empty)).toBe(true)
     expect(empty.stats.presses).toBe(1)
     expect(empty.withdrawn).toBeUndefined()
     const lost = createGame(1)
-    lost.juice.fill(0)
+    lost.coins=0
     lost.stats.presses = 3
     expect(prepareTicket(lost)).toBe(false)
   })

@@ -1,8 +1,29 @@
 import './levels.css'
-import { effects, FRUITS, levelLength, levelOf, offeredCards, pending, rulesFor } from '../engine/levels'
-import { cost, sum, type Game } from '../engine/game'
+import { upgradeArt } from './perks'
+import {
+  effects,
+  FRUITS,
+  levelLength,
+  levelOf,
+  offeredCards,
+  pending,
+  rulesFor,
+  taskScale,
+} from '../engine/levels'
+import {
+  levelFruit,
+  levelOdds,
+  modules,
+  needsFruit,
+  rarities,
+  stakePrice,
+  stakes,
+  thresholdsFor,
+  type Module,
+} from '../engine/modules'
+import { coinCost, baseTicket, symbol, tierAt, type Game } from '../engine/game'
 import { scene, setWorld } from '../render/world'
-import { el, icon, pic } from './layout'
+import { el, icon, pic, coin, treasure } from './layout'
 import { modal, openDialog } from './panels'
 
 const themes: Record<string, [string, number]> = {
@@ -23,7 +44,7 @@ const themes: Record<string, [string, number]> = {
 }
 function describe(id: string) {
   const f = FRUITS.indexOf(id)
-  if (f >= 0) return id + ' costs 1 more per crossing'
+  if (f >= 0) return id + ' adds 1 coin per crossing'
   return effects[id].label
 }
 export function renderLevel(g: Game, disabled: boolean) {
@@ -31,11 +52,13 @@ export function renderLevel(g: Game, disabled: boolean) {
   const button = el<HTMLButtonElement>('#run-level')
   button.disabled = disabled
   const label = pending(g)
-    ? 'Choose a card'
+    ? g.levelRoll
+      ? 'Choose'
+      : 'Upgrade spin'
     : g.levelSpins === levelLength
       ? 'After bet'
       : g.levelSpins + ' / ' + levelLength
-  button.title = 'Level ' + level + ' · ' + scene(level).name + ' · View rules and active cards'
+  button.title = 'Level ' + level + ' · ' + scene(level).name + ' · Upgrade target ' + FRUITS[levelFruit(g)]
   button.setAttribute('aria-label', button.title + ' · ' + label)
   button.classList.toggle('earned', pending(g))
   button.style.setProperty('--progress', (g.levelSpins / levelLength) * 100 + '%')
@@ -44,6 +67,8 @@ export function renderLevel(g: Game, disabled: boolean) {
     level +
     '</b><span>' +
     scene(level).name +
+    ' ' +
+    pic(levelFruit(g)) +
     '</span><strong>' +
     label +
     '</strong>' +
@@ -52,8 +77,10 @@ export function renderLevel(g: Game, disabled: boolean) {
 }
 function history(g: Game) {
   const r = rulesFor(g)
-  return `<div class="level-prices">${FRUITS.map((f, i) => `<span title="${f}">${pic(i)}${r.cost[i]}</span>`).join('')}</div>
-    <p>Juice per live crossing now. Dry fruit is free. Every 20 regular spins the base price rises by 1 for all fruit. Pick one permanent card from three. Challenges pause the count.</p>
+  return `<div class="level-prices">${FRUITS.map((f, i) => `<span title="${f}">${pic(i)}+${r.cost[i] - levelOf(g)}</span>`).join('')}</div>
+    <p>Extra coins per crossing. Base ticket ${baseTicket(g)} coins, rising by 6 each level.</p>
+    <p>After 20 regular spins, collect <b>${FRUITS[levelFruit(g)]}</b> on a special spin to earn a reel upgrade. Save coins to lower the targets or play for free. Then pick a permanent level card.</p>
+    <p>New task minimums and bonus drops are ×${taskScale(g)} before card effects. Recent wins can raise new prizes. Active tasks keep their main prize.</p>
     ${
       g.cards.length
         ? `<h3>Active cards</h3>${g.cards
@@ -68,13 +95,14 @@ function history(g: Game) {
 }
 export function levelPanel(g: Game) {
   const choosing = pending(g)
+  if (choosing && g.levelRoll?.installed === undefined) return upgradePanel(g)
   const level = levelOf(g) + Number(choosing)
   const world = scene(level)
   const cards = offeredCards(g)
     .map(([a, b], i) => {
       const [name, f] = themes[a] ?? [a.slice(5) + ' Rush', FRUITS.indexOf(a.slice(5))]
       const next = { ...g, cards: [...g.cards, [a, b]] }
-      const price = g.lines.length === 3 ? `Next ticket · ${sum(cost(next))} juice` : 'Choose card'
+      const price = g.lines.length === 3 ? `Next ticket · ${coinCost(next)} coins` : 'Choose card'
       return `<button class="perk" data-card="${i}" style="--delay:${i * 85}ms">
       <span class="perk-art">${pic(f, 4)}</span>
       <strong>${name}</strong><span class="gain"><i aria-label="Benefit">↑</i>${describe(a)}</span><span class="loss"><i aria-label="Penalty">↓</i>${describe(b)}</span>
@@ -86,11 +114,11 @@ export function levelPanel(g: Game) {
     `
     <div class="world-banner" style="background-image:linear-gradient(90deg,#0b052bdd,transparent),url('${world.url}')">
       <b>Level ${level}</b><strong>${world.name}</strong>
-      <span>${choosing ? 'Base cost rises to ' + level + ' juice per crossing' : g.levelSpins + ' of ' + levelLength + ' regular spins'}</span>
+      <span>${choosing ? 'Base ticket rises to ' + (baseTicket(g) + 6) + ' coins' : g.levelSpins + ' of ' + levelLength + ' regular spins'}</span>
     </div>
     ${
       choosing
-        ? `<p class="instruction">Choose one card. Both effects last for the rest of this run.</p>
+        ? `<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card.</p>
       <div class="perks">${cards}</div>
       <details class="previous"><summary>Current prices &amp; active cards</summary>${history(g)}</details>
       <button id="review-board">Inspect the machine first</button>`
@@ -102,4 +130,78 @@ export function levelPanel(g: Game) {
     'world-panel' + (choosing ? ' draft' : ''),
   )
   modal().setAttribute('aria-label', choosing ? 'Choose a level card' : 'Level rules')
+}
+
+export function upgradePanel(g: Game, stake = 0, selected?: Module, focus?: number) {
+  const roll = g.levelRoll
+  const fruit = levelFruit(g)
+  const world = scene(levelOf(g) + 1)
+  const banner = (
+    title: string,
+    text: string,
+  ) => `<div class="world-banner forge" style="background-image:linear-gradient(90deg,#0b052bf5,#0b052b38),url('${world.url}')">
+    <b>Level ${levelOf(g) + 1} · ${world.name}</b><strong>${title}</strong><span>${text}</span></div>`
+  let html: string
+  if (!roll) {
+    const goals = thresholdsFor(g, stake)
+    const odds = levelOdds(g, stake)
+    const price = stakePrice(g, stake)
+    const ready = g.lines.length === 3
+    html =
+      banner(
+        pic(fruit, 3) +
+          ' Collect ' +
+          ['Lemons', 'Oranges', 'Grapes', 'Cherries', 'Kiwis', 'Blueberries'][fruit],
+        coin +
+          ' ' +
+          g.coins.toLocaleString('en-US') +
+          ' coins available' +
+          (g.credit ? ' · ' + g.credit + ' Piggy Bank credit' : ''),
+      ) +
+      `<p class="instruction">Stake coins to lower the targets. Keep the highest rarity you reach. This spin only awards an upgrade.</p>
+      <div class="stake-strip">${stakes.map((n) => `<button data-stake="${n}" aria-pressed="${n === stake}" ${stakePrice(g, n) > g.coins ? 'disabled' : ''}>${n ? coin + ' ' + n : 'Free'}</button>`).join('')}</div>
+      <div class="odds-grid">${rarities
+        .map(
+          (label, i) => `<div data-rank="${i}">${treasure(i + 2)}<strong>${label}</strong>
+      <span>${i ? goals[i] + '+' : 'Minimum'}</span><b>${ready ? (odds[i] > 0 && odds[i] < 0.001 ? '<0.1' : +(odds[i] * 100).toFixed(1)) + '%' : '—'}</b></div>`,
+        )
+        .join('')}</div>
+      <p class="instruction">${ready ? 'Odds include your lines, Locks and baskets.' : 'Pick three lines on the machine first.'} ${g.locks.length} locked · ${g.coins - price} coins left after stake.</p>
+      <div class="decide"><button id="review-board" class="secondary">Adjust lines &amp; Locks</button>
+      <button class="primary" data-roll="${stake}" ${!ready || price > g.coins ? 'disabled' : ''}>Spin · ${price ? price + ' coins' : 'Free'}</button></div>`
+  } else if (!selected) {
+    html =
+      banner(
+        treasure(roll.rank + 2) + ' ' + rarities[roll.rank],
+        FRUITS[fruit] + ' ×' + roll.count + ' collected · ' + (roll.stake - roll.credit) + ' coins spent',
+      ) +
+      `<p class="instruction">Choose a permanent reel upgrade.</p><div class="perks">${roll.options
+        .map((id, i) => {
+          const [rank, name, description] = modules[id]
+          return `<button class="perk module" data-module="${id}" data-rank="${rank}" style="--delay:${i * 80}ms"><span class="perk-art">${upgradeArt(id)}</span><strong>${name}</strong><small>${rarities[rank]}</small><span>${description}</span><b>Choose →</b></button>`
+        })
+        .join('')}</div>`
+  } else {
+    const [, name, description] = modules[selected]
+    const full = g.wheels.every((w) => w.module)
+    const picking = needsFruit(selected) && focus === undefined
+    html =
+      banner(upgradeArt(selected) + ' ' + name, description) +
+      (needsFruit(selected)
+        ? `<p class="instruction">Choose a fruit</p><div class="stake-strip">${FRUITS.map((f, i) => (selected === 'mutation' && !i ? '' : `<button data-module="${selected}" data-focus="${i}" aria-label="${f}" aria-pressed="${focus === i}">${pic(i)}</button>`)).join('')}</div>`
+        : '') +
+      `<p class="instruction">${full ? 'Choose a reel to replace its upgrade.' : 'Install on an empty reel.'}</p>
+      <div class="install-grid">${g.wheels
+        .map(
+          (
+            w,
+            i,
+          ) => `<button data-install="${i}" data-id="${selected}" data-choice="${focus ?? ''}" ${picking || (!full && w.module) ? 'disabled' : ''}><b>R${i + 1}</b>
+      ${[0, 1, 2].map((r) => pic(symbol(w, r), tierAt(w, r), w.dry?.[(w.stop + r) % w.strip.length])).join('')}
+      <small>${w.module ? modules[w.module][1] : 'Install'}</small></button>`,
+        )
+        .join('')}</div>
+      <button id="back-upgrades" class="secondary">‹ Other upgrades</button>`
+  }
+  openDialog(roll ? 'Reel upgrade' : 'Upgrade spin', html, 'world-panel draft upgrade-panel')
 }

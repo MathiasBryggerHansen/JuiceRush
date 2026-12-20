@@ -2,7 +2,7 @@ import { Application, BlurFilter, Container, Graphics, Sprite, Texture } from 'p
 import gsap from 'gsap'
 import {
   collectionSources,
-  collectCredit,
+  regularCollection,
   completionBonus,
   kiwiFlavor,
   matchPowers,
@@ -37,6 +37,7 @@ import { infusion, liquid, motionBlur, plasma, shader, shrivel } from '../fx/sha
 import { artTier, colors, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
 import { taskCard } from '../ui/hud'
+import { heldMessage } from '../ui/panels'
 
 type Box = { x: number; y: number; width: number; height: number }
 type BasketFlight = Cell & { f: number; to: Point }
@@ -425,9 +426,9 @@ export class Stage {
             // Fade from the contracting skin into the permanent dried artwork.
             husk.position.copyFrom(sprite.position)
             husk.scale.set(this.size / husk.texture.width)
-            husk.alpha = Math.max(0, 2 * progress - 1)
+            husk.alpha = before.wheels[index].module==='immortality' ? 0 : Math.max(0, 2 * progress - 1)
             sprite.alpha = 1 - husk.alpha
-            const target = center(this.tanks[fruit].box)
+            const target = center(this.bounds(document.querySelector<HTMLElement>('#coins')!))
             stream(
               this.streams,
               this.pos(index, row),
@@ -440,7 +441,7 @@ export class Stage {
             )
             if (time >= 0.36 && !received.has(fruit)) {
               received.add(fruit)
-              this.fill(fruit, after.juice[fruit], 1)
+              this.fx.popup(this.pos(index,row),'+'+moves.filter(t=>t.fruit===fruit).reduce((a,t)=>a+t.amount,0)+' COINS','#ffdc55')
               this.audio.note(3 - row, 1 + strength)
             }
           }
@@ -640,6 +641,9 @@ export class Stage {
           this.drawBoard()
           this.audio.victory()
           cabinet.classList.add('legend-win')
+          const mode = after.last?.gamble
+          const label = cabinet.querySelector<HTMLElement>('#special-win')!
+          label.textContent = mode?.overflow ? 'Recovered!' : mode?.royal ? 'Royal win!' : ''
           // The settled collection already excludes dry and off-line fruit.
           // Each cell gets one highlight even if several paylines cross it.
           for (const cell of cabinet.querySelectorAll<HTMLElement>('.cell')) {
@@ -842,6 +846,7 @@ export class Stage {
 
   private collectTicket(g: Game, tl: gsap.core.Timeline, offset: number, replaceTask: (i: number) => void) {
     const sources = collectionSources(g)
+    const collected = regularCollection(g)
     const cards = document.querySelectorAll<HTMLElement>('#tasks .task')
     const reduced = this.reduceMotion.matches
     const travel = 0.4
@@ -857,7 +862,7 @@ export class Stage {
         ? sources[t.fruit].filter(({ wheel, row }) => symbol(g.wheels[wheel], row) === t.fruit)
         : sources[t.fruit]
       const start = use ? 0 : t.progress
-      const total = use ? cells.length : start + collectCredit(g, cells)
+      const total = use ? cells.length : start + collected[t.fruit]
       const arrival = cells.length ? duration : 0
       const track = cards[i].querySelector<HTMLElement>('.track')!
       const bar = track.querySelector('i')!
@@ -924,7 +929,7 @@ export class Stage {
     const bet = result.gamble
     const pending = before.juice.map(
       (n, f) =>
-        n + (result.flavor?.[f] ?? 0) - result.cost[f] - (bet?.fruit === f && !bet.overflow ? bet.stake : 0),
+        n + (result.collected?.[f] ?? 0) + (result.flavor?.[f] ?? 0) - result.cost[f] - (bet?.fruit === f && !bet.overflow ? bet.stake : 0),
     )
 
     const moving = before.wheels.length - before.locks.length
@@ -980,7 +985,7 @@ export class Stage {
       const cards = document.querySelectorAll<HTMLElement>('#tasks .task')
       const replaceTask = (i: number) => {
         const fresh = after.tasks[i]
-        cards[i].outerHTML = taskCard(fresh, completionBonus(pending, fresh.fruit, false, rulesFor(after)))
+        cards[i].outerHTML = taskCard(fresh, completionBonus(pending, fresh.fruit, rulesFor(after).taskBonus))
       }
       const rewardTask = (t: (typeof result.completed)[number], at: number) => {
         // Capture payout origins before the completed card leaves the DOM.
@@ -1017,7 +1022,7 @@ export class Stage {
         )
       const pay = () =>
         pending.forEach((n, f) => {
-          if (n !== before.juice[f] + (flavorEnd ? (result.flavor?.[f] ?? 0) : 0)) this.fill(f, n, -1)
+          if (n !== before.juice[f] + (flavorEnd ? (result.flavor?.[f] ?? 0) : 0)) this.fill(f, n, n>before.juice[f]?1:-1)
         })
       const ticketAt = flavorEnd ? flavorEnd + 0.14 : 0
       if (ticketAt) tl.call(pay, [], ticketAt)
@@ -1155,7 +1160,7 @@ export class Stage {
         tl.call(
           () => {
             this.preview(line, start, start + length)
-            if (blocked) this.fx.popup(mid, 'HELD — MUST IMPROVE', '#ffd341')
+            if (blocked) this.fx.popup(mid, heldMessage(hit), '#ffd341')
             else {
               this.lights.play('win', 0.76 + length * 0.103)
               gsap.killTweensOf(this, 'power')
@@ -1189,18 +1194,18 @@ export class Stage {
             this.audio.chord(strength)
             this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
             const gross = Math.round(rulesFor(after).base[f] * rulesFor(after).streak[length] * result.combo)
-            const base = gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)
+            const base = (gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)) * (bet || result.free ? 1 : before.bet)
             const change = hit.zest || hit.royal ? base.toLocaleString('en-US') + ' → ' : ''
             this.fx.popup(
               mid,
-              `${change}+${hit.paid.toLocaleString('en-US')} ${FRUITS[f].toUpperCase()} JUICE!`,
+              `${change}+${hit.paid.toLocaleString('en-US')} COINS!`,
               colors[f],
             )
           },
           [],
           cursor,
         )
-        credit(f, hit.paid, mid, cursor)
+        tl.call(() => this.fx.pour(mid,center(this.bounds(document.querySelector<HTMLElement>('#coins')!)),f,this.size),[],cursor)
         cursor += 0.76
       }
       for (const t of result.completed) {

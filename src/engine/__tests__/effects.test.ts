@@ -9,7 +9,6 @@ import {
   decline,
   juiceWheel,
   lockPreview,
-  withdrawPreview,
   withdrawWheel,
   scoreBoard,
   kiwiFlavor,
@@ -17,7 +16,9 @@ import {
   landedBoard,
 } from '../game'
 import { serialize, restore } from '../save'
-import { strength } from '../effects'
+import { moduleIds, install, levelOdds, stakes, needsFruit, modules } from '../modules'
+import { spinLevel } from '../game'
+import { chooseCard } from '../levels'
 
 describe('on the house', () => {
   it('keeps prizes but defers tickets, clocks, challenges and Overflow through reloads', () => {
@@ -53,73 +54,71 @@ describe('on the house', () => {
 })
 
 describe('wheel progression', () => {
-  it.each([
-    [0, 1],
-    [1, 1],
-    [2, 2],
-    [4, 3],
-    [7, 4],
-    [10, 5],
-    [14, 5],
-  ])('awards tiers for %i sacrificed tiers', (total, tier) => {
-    const g = createGame(1)
-    g.wheels[0].tiers[1] = total
-    const before = serialize(g)
-    const plan = withdrawPreview(g, 0)
-    expect(serialize(g)).toBe(before)
-    expect(plan.wheel.passive).toEqual({ tier, fruits: [3, 1, 4] })
-    withdrawWheel(g, 0)
-    expect(restore(serialize(g))?.wheels[0]).toEqual(plan.wheel)
+  it.each(moduleIds)('installs, persists and plays with %s', (id) => {
+    const g = createGame(52)
+    g.levelSpins = g.stats.spins = 20
+    expect(spinLevel(g, 0)).toBe(true)
+    const roll = g.levelRoll!
+    roll.options = [id, ...moduleIds.filter((k) => k !== id).slice(0, 2)]
+    expect(install(g, 3, id, needsFruit(id) ? 5 : undefined)).toBe(true)
+    expect(install(g, 2, id)).toBe(false)
+    expect(restore(serialize(g))).toEqual(g)
+    expect(chooseCard(g, 0)).toBe(true)
+    expect(g.wheels[3].module).toBe(id)
+    hold(g, 3)
+    const twin = restore(serialize(g))!
+    expect(spin(g)).toEqual(spin(twin))
+    expect(restore(serialize(g))).toEqual(g)
   })
-  it('keeps the best tier, drops old effects and skips already dry positions', () => {
-    const g = createGame(23)
-    const w = g.wheels[0]
-    w.passive = { tier: 4, fruits: [3, 1, 4] }
-    w.strip[0] = w.strip[1] = 0
-    w.dry = w.strip.map((_, k) => k === 2)
-    withdrawWheel(g, 0)
-    expect(g.wheels[0].passive).toEqual({ tier: 4, fruits: [0, 0] })
-    expect(strength(g.wheels[0], 0)).toBe(80)
-    expect(strength(g.wheels[0], 3)).toBe(0)
-    g.wheels[0].passive!.tier = 6
-    expect(restore(serialize(g))).toBeNull()
+  it.each(stakes)('quotes and settles %i coins exactly once on a locked board', (stake) => {
+    const g = createGame(12)
+    g.coins = 675
+    g.levelSpins = g.stats.spins = 20
+    g.locks = [0, 1, 2, 3, 4, 5, 6]
+    const before = serialize(g)
+    const odds = levelOdds(g, stake)
+    expect(serialize(g)).toBe(before)
+    expect(chooseCard(g, 0)).toBe(false)
+    expect(spinLevel(g, stake)).toBe(true)
+    expect(g.coins).toBe(675 - stake)
+    expect(odds[g.levelRoll!.rank]).toBe(1)
+    expect(modules[g.levelRoll!.options[0]][0]).toBe(g.levelRoll!.rank)
+    expect(new Set(g.levelRoll!.options).size).toBe(3)
+    expect(restore(serialize(g))).toEqual(g)
+    expect(spinLevel(g, stake)).toBe(false)
   })
   it('caps combined Pump discounts and refunds against the actual purchase', () => {
     const g = createGame(1)
-    g.wheels[0].passive = { tier: 3, fruits: [1, 1, 1] }
+    g.wheels[1].module = 'citrus'
+    g.wheels[1].strip[0] = 1
+    g.wheels[1].tiers[0] = 3
     expect(lockPreview(g, 0).baseDiscount).toBe(45)
     g.boosts = [1]
     expect(lockPreview(g, 0).baseDiscount).toBe(75)
     g.juice.fill(14)
     expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([6, 6, 6])
-    expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([3, 2, 3])
+    expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([3, 1, 3])
   })
   it('credits only live fruit for wheel and task lock income', () => {
     const g = createGame(12)
-    g.wheels[0].passive = { tier: 2, fruits: [4] }
+    g.wheels[0].module = 'kiwi'
     g.boosts = [4]
     g.wheels[0].dry = g.wheels[0].strip.map((_, k) => k === 2)
     hold(g, 0)
-    expect(kiwiFlavor(g).income).toEqual([0, 3, 0, 3, 0, 0])
-    expect(spin(g)!.flavor).toEqual([0, 3, 0, 3, 0, 0])
+    expect(kiwiFlavor(g).income).toEqual([0, 5, 0, 5, 0, 0])
+    expect(spin(g)!.flavor).toEqual([0, 5, 0, 5, 0, 0])
   })
   it('rounds Collect after Double Collect without changing Use, price or challenge counts', () => {
     const g = createGame(123)
-    g.wheels[0].passive = { tier: 3, fruits: [2] }
+    g.wheels[0].module = 'harvest'
+    g.tasks[0].goal = 11
     g.boosts = [2]
     expect(collectionCounts(g)[3]).toBe(4)
     expect(cost(g)[3]).toBe(4)
     spin(g)
-    expect(g.tasks[0].progress).toBe(9)
+    expect(g.tasks[0].progress).toBe(10)
     expect(g.tasks[1].progress).toBe(4)
     expect(restore(serialize(g))).toEqual(g)
-  })
-  it.each([[2, 4], [3, 5]])('combines wheel bonuses before rounding 4.%i plus 0.2', (tier, expected) => {
-    const g = createGame(123)
-    g.wheels[0].passive = { tier, fruits: [2] }
-    g.wheels[2].passive = { tier: 2, fruits: [2] }
-    spin(g)
-    expect(g.tasks[0].progress).toBe(expected)
   })
   it('rounds legacy Collect progress when restoring a run', () => {
     const g = createGame(123)
@@ -130,12 +129,12 @@ describe('wheel progression', () => {
     const g = createGame(12)
     g.lines = [0, 3]
     g.wheels.forEach((w, i) => w.strip.fill([0, 3, 0, 1, 2, 4, 5][i]))
-    g.wheels[1].passive = { tier: 1, fruits: [0, 3, 5] }
+    g.wheels[1].module = 'cherry'
     g.boosts = [0, 5]
     const hits = scoreBoard(g).hits
-    expect(hits.map((h) => h.multiplier)).toEqual([2.1, 6.9])
-    expect(hits.map((h) => h.paid)).toEqual([38, 124])
-    g.wheels[1].passive = undefined
+    expect(hits.map((h) => h.multiplier)).toEqual([2, 6])
+    expect(hits.map((h) => h.paid)).toEqual([36, 108])
+    delete g.wheels[1].module
     expect(scoreBoard(g).hits).toHaveLength(0)
     g.boosts = [3]
     expect(scoreBoard(g).hits).toHaveLength(2)

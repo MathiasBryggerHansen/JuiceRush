@@ -24,7 +24,7 @@ try {
     await shot('home-' + width)
     await fits('overview ' + width)
     await page.click('[data-step="1"]')
-    assert.match(await dialog.locator('.rule-caption').innerText(), /collect 2 Kiwis/)
+    assert.match(await dialog.locator('.rule-caption').innerText(), /Collect 2 Kiwi juice/)
     await page.click('[data-step="2"]')
     assert.equal(await dialog.locator('.focus-fruit').count(), 3)
     const links = await dialog.locator('.rule-index a').evaluateAll(nodes => nodes.map(n => n.hash))
@@ -64,10 +64,11 @@ try {
     assert.equal(await read(), start)
   }
   const { module: { createGame } } = await runnerImport('./src/engine/game.ts')
-  const { module: { chooseCard, rulesFor } } = await runnerImport('./src/engine/levels.ts')
+  const { module: { offeredCards, rulesFor } } = await runnerImport('./src/engine/levels.ts')
   const g = createGame(1)
   g.stats.spins = g.levelSpins = 20
-  assert(chooseCard(g, 0))
+  g.cards=[offeredCards(g)[0]]
+  g.levelSpins=0
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
   await page.reload()
   await page.waitForSelector('#spin:enabled')
@@ -75,7 +76,7 @@ try {
   await page.keyboard.press('Space')
   await page.waitForSelector('#modal[open] .rule-result')
   assert.deepEqual(await dialog.locator('.rule-count b').allTextContents(),
-    ['2 × ' + rulesFor(g).cost[4] + ' = ' + 2 * rulesFor(g).cost[4], '+2 → 7/8'])
+    ['2 × ' + (rulesFor(g).cost[4]-2) + ' = ' + 2 * (rulesFor(g).cost[4]-2), '+2 → 7/8'])
   await page.click('.rule-links a[href="#rules/lines"]')
   assert.equal(await dialog.locator('.rule-values b').count(), 6)
   await page.goto(server.resolvedUrls.local[0] + '#rules/tasks')

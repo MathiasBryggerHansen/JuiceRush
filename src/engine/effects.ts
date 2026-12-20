@@ -1,7 +1,5 @@
-import type { Game, Wheel } from './game'
+import type { Game } from './game'
 
-export const thresholds = [0, 2, 4, 7, 10]
-export type Passive = { tier: number; fruits: number[] }
 export const boosts = [
   'Triple zigzag wins',
   'Half-price Pump',
@@ -10,13 +8,6 @@ export const boosts = [
   'Juice from every lock',
   'Double match wins',
 ]
-export const passiveRate = [10, 5, 10, 1, 1, 5]
-
-export function strength(w: Wheel, fruit: number) {
-  const p = w.passive
-  return p ? p.tier * p.fruits.filter((f) => f === fruit).length * passiveRate[fruit] : 0
-}
-
 export function boost(g: Game, fruit: number) {
   return !!g.boosts?.includes(fruit)
 }

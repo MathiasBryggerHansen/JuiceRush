@@ -1,6 +1,7 @@
 import {
   empty,
   landedBoard,
+  MAX_TIER,
   slot,
   symbol,
   RULES,
@@ -13,7 +14,9 @@ import {
   type Result,
 } from './game'
 
-import { draft, levelLength, modifier, rulesFor } from './levels'
+import { challengeReturn, bonusAmounts } from './legendary'
+import { bets, moduleIds, needsFruit, stakes, startingCoins, syncOrchard, thresholdsFor } from './modules'
+import { draft, effects, levelLength, modifier, rulesFor, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
 const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
 const flag = (x: boolean) => typeof x === 'boolean'
@@ -55,7 +58,8 @@ function validBonus(f: number, bonus: number[] | undefined, amount: number | num
       bonus.filter(Boolean).length === RULES.bonusTypes[f])
   )
 }
-const validBoosts = (xs?: number[]) => xs === undefined ||
+const validBoosts = (xs?: number[]) =>
+  xs === undefined ||
   (Array.isArray(xs) && xs.length <= 3 && xs.every(fruit) && new Set(xs).size === xs.length)
 const task = (t: Task) =>
   (t.special === undefined || t.special === true) &&
@@ -83,7 +87,10 @@ function validStake(g: Game, r: Result) {
     !uint(o.tier) ||
     (o.royal !== undefined &&
       (o.royal !== true || o.fruit !== 5 || o.tier === 0 || o.overflow !== undefined)) ||
-    !(o.royal ? [5] : [1.5, 2, 3]).includes(o.multiplier / scale - 0.25 * o.tier)
+    (o.difficulty === undefined
+      ? !(o.royal ? [5] : [1.5, 2, 3]).includes(o.multiplier / scale - 0.25 * o.tier)
+      : !(o.difficulty >= 0.2 && o.difficulty <= 0.96) ||
+        o.multiplier !== challengeReturn(o.difficulty, o.tier, !!o.overflow, !!o.royal, scale))
   )
     return false
   if (o.overflow !== undefined) {
@@ -118,12 +125,20 @@ function validStake(g: Game, r: Result) {
   const won = gamble.collected[o.fruit] >= o.goal && gamble.collected[o.other] >= o.otherGoal
   return (
     gamble.won === won &&
-    (won ? validBonus(o.fruit, gamble.bonus, RULES.legendaryBonus) : gamble.bonus === undefined) &&
+    (won
+      ? validBonus(
+          o.fruit,
+          gamble.bonus,
+          r.coinWin === undefined
+            ? 6 /* legacy bonus */
+            : bonusAmounts({ cards: g.levelSpins ? g.cards : g.cards.slice(0, -1) }, o, gamble.stake),
+        )
+      : gamble.bonus === undefined) &&
     gamble.payout === (won ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(o.multiplier * gamble.stake)) : 0)
   )
 }
 // Receipts keep historical Zest payouts, including the previous Tier 4 and 5 values.
-const recordedZest = new Set([...RULES.zest, 5, 8].flatMap((n) => [n, 2 * n - 1]))
+const recordedZest = new Set([...RULES.zest, 5, 8].flatMap((n) => [n, 2 * n - 1, 4 * n - 3, 1 + (n - 1) / 2]))
 const hit = (h: Hit) =>
   fruit(h.fruit) &&
   (h.multiplier === undefined || (Number.isFinite(h.multiplier) && h.multiplier >= 1)) &&
@@ -184,7 +199,14 @@ export function restore(raw: string | null): Game | null {
       data.version = 3
     }
     if (data.version === 3) migrateJuice(data)
+    // Migrate old juice runs without replaying the previous spin or spending any tanks.
+    if (data.version === 4 && data.coins === undefined) {
+      data.coins = startingCoins + 60 * (data.cards?.length ?? 0)
+      data.bet = 1
+      for (const w of data.wheels) delete w.passive
+    }
     const g: Game = data
+    if (g.taskHistory === undefined) g.taskHistory = []
     // Older runs counted challenges as spins. Start a fresh interval without
     // changing their balances, tasks, offers or lifetime spin counter.
     if (g.levelSpins === undefined && g.cards === undefined) {
@@ -210,9 +232,31 @@ export function restore(raw: string | null): Game | null {
     }
     const s = g.stats,
       r = g.last
+    // At the start of a level the last receipt belongs to the previous level.
+    const receiptCards = g.levelSpins ? g.cards : g.cards.slice(0, -1)
+    const receiptDrops = rulesFor({ cards: receiptCards }).taskBonus
+    const unscaled = { ...RULES }
+    for (const id of ['dropsUp', 'dropsDown']) {
+      if (active.includes(id)) effects[id].apply?.(unscaled)
+    }
     if (
       g.version !== 4 ||
-      (g.freeSpins !== undefined && (!uint(g.freeSpins) || !g.freeSpins || g.freeSpins + s.spins !== 3 || g.cards.length || r?.offer || g.boosts)) ||
+      !uint(g.coins) ||
+      !bets.includes(g.bet) ||
+      (g.credit !== undefined && (!uint(g.credit) || g.credit > 675)) ||
+      (g.echoCoins !== undefined && !uint(g.echoCoins)) ||
+      (r?.coinWin !== undefined && (!uint(r.coinWin) || !uint(r.coinCost!))) ||
+      (r?.collected !== undefined && !list(r.collected, 6)) ||
+      !Array.isArray(g.taskHistory) ||
+      g.taskHistory.length > taskWindow ||
+      !g.taskHistory.every(uint) ||
+      (g.freeSpins !== undefined &&
+        (!uint(g.freeSpins) ||
+          !g.freeSpins ||
+          g.freeSpins + s.spins !== 3 ||
+          g.cards.length ||
+          r?.offer ||
+          g.boosts)) ||
       !validBoosts(g.boosts) ||
       !flag(g.sound) ||
       !list(g.juice, 6) ||
@@ -223,6 +267,12 @@ export function restore(raw: string | null): Game | null {
       !g.wheels.every(
         (w) =>
           list(w.strip, sum(RULES.strip), fruit) &&
+          (w.module === undefined ||
+            (moduleIds.includes(w.module) && (!needsFruit(w.module) || fruit(w.focus!)))) &&
+          (w.original === undefined ||
+            (w.module === 'mutation' && list(w.original, w.strip.length, fruit))) &&
+          (w.retained === undefined || list(w.retained, w.strip.length, (n) => uint(n) && n <= 5)) &&
+          (w.sold === undefined || list(w.sold, w.strip.length, (n) => typeof n === 'boolean')) &&
           uint(w.stop) &&
           w.stop < w.strip.length &&
           list(w.tiers, w.strip.length) &&
@@ -236,9 +286,6 @@ export function restore(raw: string | null): Game | null {
             (Array.isArray(w.dry) &&
               w.dry.length === w.strip.length &&
               w.dry.every((dry, k) => flag(dry) && (!dry || w.tiers[k] === 0)))) &&
-          (w.passive === undefined || (uint(w.passive.tier) && w.passive.tier >= 1 && w.passive.tier <= 5 &&
-            Array.isArray(w.passive.fruits) && w.passive.fruits.length >= 1 &&
-            w.passive.fruits.length <= 3 && w.passive.fruits.every(fruit))) &&
           flag(w.cooldown),
       ) ||
       !Array.isArray(g.locks) ||
@@ -276,7 +323,8 @@ export function restore(raw: string | null): Game | null {
       (r !== null &&
         !(
           (r.legacyJuice === undefined || r.legacyJuice === true) &&
-          validBoosts(r.boosts) && (r.free === undefined || r.free === true) &&
+          validBoosts(r.boosts) &&
+          (r.free === undefined || r.free === true) &&
           r.hits.every(hit) &&
           (r.landed === undefined ||
             (Array.isArray(r.landed) &&
@@ -285,8 +333,12 @@ export function restore(raw: string | null): Game | null {
                 (rows) =>
                   Array.isArray(rows) &&
                   rows.length === 3 &&
-                  rows.every((cell) => (cell.fruit === -1 || fruit(cell.fruit)) && uint(cell.tier) &&
-                    (cell.wild === undefined || uint(cell.wild))),
+                  rows.every(
+                    (cell) =>
+                      (cell.fruit === -1 || fruit(cell.fruit)) &&
+                      uint(cell.tier) &&
+                      (cell.wild === undefined || uint(cell.wild)),
+                  ),
               ))) &&
           list(r.cost, 6) &&
           (r.flavor === undefined || list(r.flavor, 6)) &&
@@ -300,7 +352,8 @@ export function restore(raw: string | null): Game | null {
           r.completed.every(
             (t) =>
               task(t) &&
-              (validBonus(t.fruit, t.bonus, rulesFor(g).taskBonus) ||
+              (validBonus(t.fruit, t.bonus, receiptDrops) ||
+                validBonus(t.fruit, t.bonus, unscaled.taskBonus) ||
                 validBonus(t.fruit, t.bonus, RULES.taskBonus) ||
                 validBonus(t.fruit, t.bonus, 10) ||
                 (active.includes('dropsUp') && validBonus(t.fruit, t.bonus, 15)) ||
@@ -312,6 +365,29 @@ export function restore(raw: string | null): Game | null {
         ))
     )
       return null
+    const installed = g.wheels.flatMap((w) => (w.module ? [w.module] : []))
+    if (new Set(installed).size !== installed.length) return null
+    if (g.levelRoll !== undefined) {
+      const l = g.levelRoll
+      if (
+        g.levelSpins !== levelLength ||
+        r?.offer ||
+        !stakes.includes(l.stake) ||
+        !uint(l.credit) ||
+        l.credit > l.stake ||
+        !uint(l.count) ||
+        l.count > 21 ||
+        l.rank !== thresholdsFor(g, l.stake).filter((t) => l.count >= t).length - 1 ||
+        !Array.isArray(l.options) ||
+        l.options.length !== 3 ||
+        new Set(l.options).size !== 3 ||
+        !l.options.every((id) => moduleIds.includes(id)) ||
+        (l.installed !== undefined &&
+          (!uint(l.installed) || !l.options.includes(g.wheels[l.installed]?.module!)))
+      )
+        return null
+    }
+    syncOrchard(g)
     // Older runs stored Collect progress in tenths, including the last spin's tasks.
     for (const t of [...g.tasks, ...(r?.completed ?? []), ...(r?.expired ?? [])]) {
       if (t.kind === 'collect') t.progress = Math.round(t.progress)
@@ -331,6 +407,21 @@ export function restore(raw: string | null): Game | null {
         w.tiers[k] = Math.max(0, w.tiers[k] - t.gained)
       }
       r.landed = landedBoard(wheels)
+    }
+    // Older Pumps could buy beyond the final tier, even on hidden positions.
+    // Cap the active copy and its refundable price, leaving past winnings intact.
+    for (const w of g.wheels) {
+      for (const [k, tier] of w.tiers.entries()) {
+        if (tier <= MAX_TIER) continue
+        w.tiers[k] = MAX_TIER
+        if (w.prices) w.prices[k] = Math.min(w.prices[k], tierCost(MAX_TIER - 1))
+      }
+    }
+    for (const rows of r?.landed ?? []) {
+      for (const cell of rows) {
+        cell.tier = Math.min(cell.tier, MAX_TIER)
+        if (cell.wild !== undefined) cell.wild = Math.min(cell.wild, MAX_TIER)
+      }
     }
     return g
   } catch {

@@ -1,5 +1,5 @@
-import {modifier} from '../engine/levels'
-import { activeSymbol, betQuote, FRUITS, hold, LINES, livesLeft, RULES, stranded, tierAt, toggleLine, type Game } from '../engine/game'
+import {fruitTier} from '../engine/modules'
+import { activeSymbol, betQuote, FRUITS, hold, LINES, livesLeft, RULES, stranded, slot, toggleLine, type Game } from '../engine/game'
 import { collectionFruits } from '../engine/collection'
 import { collectionChance, type Offer } from '../engine/legendary'
 import { colors } from '../render/fruit'
@@ -7,7 +7,7 @@ import winArt from '../assets/legendary-win.webp'
 import { amount, drop, el, icon, many, pic } from './layout'
 
 export function legendaryLayout() {
-  el('.title-art').insertAdjacentHTML('beforeend', `<img id="win-art" src="${winArt}" alt="Legendary win">`)
+  el('.title-art').insertAdjacentHTML('beforeend', `<img id="win-art" src="${winArt}" alt="Legendary win"><strong id="special-win"></strong>`)
   el('.risk-slot').insertAdjacentHTML('beforeend', '<div id="win-payout"></div>')
   el('#tasks').insertAdjacentHTML(
     'afterend',
@@ -63,7 +63,7 @@ export function showCrossings(g: Game, targets: number[], landed?: number[], rol
       row = Number(cell.dataset.r)
     const settled = landed?.includes(i) ?? false
     const f = activeSymbol(g.wheels[i], row)
-    const collected = collectionFruits(f, tierAt(g.wheels[i], row)).filter((fruit) => targets.includes(fruit))
+    const collected = collectionFruits(f, fruitTier(g.wheels[i],slot(g.wheels[i],row))).filter((fruit) => targets.includes(fruit))
     const weight =
       (settled || !rolling) && (collected.length || used.includes(f))
         ? g.lines.filter((line) => LINES[line][i] === row).length
@@ -89,7 +89,7 @@ export function showProgress(g: Game, o: Offer, landed: number[], rolling: boole
   const result = g.last?.gamble
   if (rolling && landed.length === g.wheels.length && result) {
     el('#objective').textContent = result.won ? 'Both targets landed!' : 'Final count'
-    el('#odds').textContent = result.won ? 'Legendary win!' : 'Challenge missed'
+    el('#odds').textContent = result.won ? result.overflow ? 'Recovered!' : result.royal ? 'Royal win!' : 'Legendary win!' : 'Challenge missed'
     if (!result.won) el('#legend-bonus').textContent = 'No bonus'
     el('#bet-note').textContent =
       `${result.won ? 'Won' : 'Lost'} ${amount(result.won ? result.payout : result.stake)} ${FRUITS[o.fruit]} juice`
@@ -131,6 +131,7 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   const forced = !!g.last?.offer?.overflow
   const o = busy && !percent && !forced ? undefined : g.last?.offer
   const active = !!o && (!!percent || forced)
+  el('main').classList.toggle('royal', !!o?.royal)
   el('main').classList.toggle('overflow-mode', forced)
   el('#legend-name').textContent = forced ? 'Overflow' : o?.royal ? 'Royal Challenge' : 'Legendary Challenge'
   el('main').classList.toggle('legend-mode', !!o)
@@ -146,8 +147,10 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   el('#factor').textContent = o.multiplier + '×'
   el('#factor').title = forced
     ? 'Return includes your stake'
-    : `${o.tier} matched upgrade tiers · +${0.25 * o.tier*modifier(g,"payout")}×`
-  el('#objective').innerHTML = 'Land both targets in one spin<small>Locked fruit already counts.</small>'
+    : `${o.tier} matched upgrade tiers · Return includes stake`
+  const match = g.last?.hits.find(h=>h.fruit===o.fruit && h.paid && h.tier===o.tier)
+  el('#objective').innerHTML = forced ? 'Required · Recover your juice<small>Land both targets in one spin.</small>' :
+    `Optional · ${match?.length ?? ''} ${fruit} match<small>Land both targets in one spin.</small>`
   el('#targets').innerHTML = targets(o)
   showProgress(g, o, g.locks, busy)
   el('#odds').innerHTML = busy ? 'Rolling…' : oddsText(bet.chance, g.lines)
@@ -164,6 +167,11 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   cancel.disabled = busy || forced
   cancel.hidden = busy || forced
   if (!active) {
+    if (stranded(g) && !livesLeft(g) && !busy) {
+      spin.innerHTML = '<span>Skip challenge</span><small>Review options</small>'
+      spin.title = 'Decline this challenge and review your options'
+      return
+    }
     if (stranded(g) && livesLeft(g)) spin.querySelector('small')!.textContent = '1 life · Skip challenge'
     else if (!spin.classList.contains('alt'))
       spin.insertAdjacentHTML('beforeend', '<small>Skip challenge</small>')
@@ -178,6 +186,6 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   if (busy) return
   spin.disabled = !ready || !bet.chance || bet.chance >= 1
   spin.classList.add('alt')
-  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Play' : 'Gamble'}</span><small>Win ${amount(bet.payout)} ${fruit}</small>`
+  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Recover' : 'Gamble'}</span><small>Win ${amount(bet.payout)} ${fruit}</small>`
   spin.title = `Risk ${bet.stake} ${fruit} juice to win ${bet.payout}. No regular spin cost.`
 }

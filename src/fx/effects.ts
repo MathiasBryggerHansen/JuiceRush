@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import './powers.css'
 import lettering from '../assets/fruit-powers.webp'
 import { colors, fruitStyle } from '../render/fruit'
-import { bonusDrops, icon } from '../ui/layout'
+import { amount, bonusDrops, icon } from '../ui/layout'
 import { FRUITS, type Result } from '../engine/game'
 import { aberration, shader } from './shaders'
 
@@ -202,7 +202,7 @@ export class Effects {
 
   taskPayout(box: Point & { width: number; height: number }, task: Result['completed'][number], reduced: boolean) {
     const card = this.overlay('task-payout', box, `width:${box.width}px;height:${box.height}px`)
-    card.innerHTML = `${icon('check')}<strong>+${task.reward} ${FRUITS[task.fruit]}</strong>${task.bonus ? bonusDrops(task.bonus) : ''}`
+    card.innerHTML = `${icon('check')}<strong>+${amount(task.reward)} ${FRUITS[task.fruit]}</strong>${task.bonus ? bonusDrops(task.bonus) : ''}`
     this.animate(card, reduced ? [{ opacity: 1 }] : [
       { opacity: 0 },
       { opacity: 1, offset: 0.1 },

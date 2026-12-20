@@ -1,4 +1,4 @@
-import type { Game } from './game'
+import type { Game, Task } from './game'
 export const FRUITS = ['Lemon', 'Orange', 'Grape', 'Cherry', 'Kiwi', 'Blueberry']
 const strip = [4, 3, 3, 2, 2, 1]
 export const RULES = {
@@ -14,8 +14,10 @@ export const RULES = {
   press: 18,
   pressLives: 3,
   bonusTypes: [1, 1, 1, 2, 2, 3],
+  taskGrowth: 0.125,
+  taskPercent: 20,
+  matchPercent: 60,
   taskBonus: strip.map((copies) => 5 * copies),
-  legendaryBonus: 6,
   stakePercent: 80,
   zest: [1, 1.5, 2, 3, 18, 65],
   discount: 15,
@@ -41,8 +43,8 @@ export const effects: Record<string, Effect> = {
   quad: { label: 'All crossings +3', apply: (r) => (r.cost = r.cost.map((x) => x + 3)) },
   five: { label: 'All crossings +4', apply: (r) => (r.cost = r.cost.map((x) => x + 4)) },
   six: { label: 'All crossings +5', apply: (r) => (r.cost = r.cost.map((x) => x + 5)) },
-  tasksDown: { label: 'Task prizes −35%', reward: 0.65 },
-  tasksUp: { label: 'Task prizes +35%', reward: 1.35 },
+  tasksDown: { label: 'New task prizes −35%', reward: 0.65 },
+  tasksUp: { label: 'New task prizes +35%', reward: 1.35 },
   timeDown: { label: 'Tasks −1 spin', time: -1 },
   timeUp: { label: 'Tasks +1 spin', time: 1 },
   dropsDown: { label: 'Task drops −50%', apply: (r) => (r.taskBonus = r.taskBonus.map((n) => Math.round(n * 0.5))) },
@@ -68,8 +70,8 @@ export const effects: Record<string, Effect> = {
   pumpDown: { label: 'Pump prices +20%', apply: (r) => (r.firstTier = 30) },
   life: { label: 'One extra Press life', apply: (r) => r.pressLives++ },
   loseLife: { label: 'One fewer Press life', apply: (r) => r.pressLives-- },
-  pressUp: { label: 'Press refill +9 juice', apply: (r) => (r.press += 9) },
-  pressDown: { label: 'Press refill −9 juice', apply: (r) => (r.press -= 9) },
+  pressUp: { label: 'Press refill +9 coins', apply: (r) => (r.press += 9) },
+  pressDown: { label: 'Press refill −9 coins', apply: (r) => (r.press -= 9) },
   legendaryUp: { label: 'Challenge returns +25%', payout: 1.25 },
   legendaryDown: { label: 'Challenge returns −25%', payout: 0.75 },
   flood: { label: 'Overflow thresholds −40%', overflow: 0.6 },
@@ -80,7 +82,7 @@ export const effects: Record<string, Effect> = {
   fourDown: { label: 'Four-fruit wins ×½', apply: (r) => (r.streak[4] /= 2) },
 }
 for (const [f, name] of FRUITS.entries())
-  effects[name] = { label: name + ' crossings +1', apply: (r) => r.cost[f]++ }
+  effects[name] = { label: name + ' crossings +1 coin', apply: (r) => r.cost[f]++ }
 
 // Each entry identifies a family that can't appear with its opposite.
 // Draft randomness has its own stream, independent of ordinary spins.
@@ -141,7 +143,7 @@ export function draft(seed: number, level: number, active: string[]) {
 
 for (const [f, name] of FRUITS.entries()) {
   effects['boost' + name] = {
-    label: name + ' base wins +' + Math.ceil(RULES.base[f] / 2) + ' juice',
+    label: name + ' base wins +' + Math.ceil(RULES.base[f] / 2) + ' coins',
     apply: (r) => (r.base[f] += Math.ceil(RULES.base[f] / 2)),
   }
 }
@@ -160,7 +162,10 @@ export function rulesFor(g: Pick<Game, 'cards'>): Rules {
   if (cached) return cached
   const r = structuredClone(RULES)
   r.cost = r.cost.map((n) => n + g.cards.length)
+  const scale = taskScale(g)
+  r.taskBonus = r.taskBonus.map((n) => n * scale)
   for (const id of g.cards.flat()) effects[id].apply?.(r)
+  r.taskBonus = r.taskBonus.map(Math.round)
   cache.set(g.cards, r)
   return r
 }
@@ -172,18 +177,37 @@ export function modifier(g: Game, field: 'reward' | 'time' | 'payout' | 'overflo
     }
   return field === 'time' ? 0 : 1
 }
+export const taskScale = (g: Pick<Game, 'cards'>) => 1 + RULES.taskGrowth * g.cards.length
+
+export const taskWindow = 10
+export function typicalWin(history: number[]) {
+  if (history.length < taskWindow) return 0
+  const sorted = [...history].sort((a, b) => a - b)
+  const middle = sorted.length / 2
+  return (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+// Quote the main prize once. A task keeps this amount until completion or expiry.
+export function taskReward(t: Pick<Task, 'fruit' | 'kind' | 'goal'>, g?: Game) {
+  const rank = t.fruit + 1
+  let base = 16 + rank * 3
+  if (t.kind === 'include') base = 20 + rank * 4
+  if (t.kind === 'match') base = (40 + rank * 10) * (t.goal === 4 ? 3 : 1)
+  if (!g) return base
+  const percent = t.kind === 'match' ? RULES.matchPercent : RULES.taskPercent
+  const dynamic = typicalWin(g.taskHistory) * percent / 100
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(Math.max(base * taskScale(g), dynamic) * modifier(g, 'reward')))
+}
+
 export function chooseCard(g: Game, index: number) {
-  if (!Number.isInteger(index)) return false
+  if (g.levelRoll?.installed === undefined || !Number.isInteger(index)) return false
   const pair = offeredCards(g)[index]
   if (!pair) return false
-  for (const id of pair) {
-    const { reward, time } = effects[id]
-    for (const task of g.tasks) {
-      if (reward) task.reward = Math.round(task.reward * reward)
-      if (time) task.left = Math.max(1, task.left + time)
-    }
-  }
   g.cards = [...g.cards, pair]
+  for (const task of g.tasks) {
+    for (const id of pair) task.left = Math.max(1, task.left + (effects[id].time ?? 0))
+  }
+  delete g.levelRoll
   g.levelSpins = 0
   return true
 }

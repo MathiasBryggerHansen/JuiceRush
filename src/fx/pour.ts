@@ -17,8 +17,8 @@ export function pourSequence(w: Wheel, transfer: Transfer,r=RULES) {
   let start = arrival
   const steps = Array.from({ length: gained + 1 }, (_, i) => {
     const tier = initial + i
-    const used = i === 0 ? 0 : upgradeCost(tier - 1, discount,r)
-    const count = i === gained ? 0 : upgradeCost(tier, discount,r) - used
+    const used = i === 0 ? 0 : Math.min(amount,upgradeCost(tier - 1, discount,r))
+    const count = i === gained ? 0 : Math.min(amount,upgradeCost(tier, discount,r)) - used
     const end = start + (count ? (0.46 + 0.29 * strength) * 0.74 ** i : 0)
     const step = { start, end, tier, used, count }
     start = end + (i + 1 === gained ? 0.06 + 0.13 * strength : 0)

@@ -61,6 +61,8 @@ export function strawberries(remaining: number,total=RULES.pressLives) {
   ).join('')}</span>`
 }
 
+export const treasure = (i: number) => `<i class="treasure" aria-hidden="true" style="background-position:${50*(i%3)}% ${i<3?0:100}%"></i>`
+export const coin = treasure(0)
 export function layout() {
   const columns = Array.from({ length: 7 }, (_, i) => i)
   el('#game').innerHTML = `
@@ -68,7 +70,7 @@ export function layout() {
     <header>
       <button id="run-level" aria-haspopup="dialog" data-open="level"></button>
       <section id="score">
-        <div>${icon('spin')}<span>Spins</span><strong id="spins">0</strong></div>
+        <button id="wallet" data-open="bank" title="Coin balance and bet size">${coin}<span>Coins</span><strong id="coins">0</strong></button>
         <button id="last" title="View spin breakdown" aria-haspopup="dialog">${icon('trophy')}<span>Last win</span><strong id="won">0</strong></button>
       </section>
       <div class="title-art">

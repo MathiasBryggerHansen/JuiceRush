@@ -1,0 +1,284 @@
+.treasure {
+  display: inline-block;
+  flex: none;
+  width: 1.35em;
+  aspect-ratio: 1;
+  background: url(../assets/treasures.png) no-repeat;
+  background-size: 300% 200%;
+  vertical-align: middle;
+}
+#wallet,
+#bet-size,
+#risk:not(.forced) span + span {
+  color: var(--gold);
+}
+#wallet .treasure {
+  width: 1.62em;
+}
+#run-level span .fruit {
+  width: 1.3em;
+  vertical-align: middle;
+}
+#score.compact > * {
+  padding-inline: 0.72cqw;
+}
+#cost h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#bet-size {
+  background: #140d30;
+  border-radius: 1em;
+  padding: 0 0.55em;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+#cost > div span {
+  gap: 0.1em;
+}
+#perks button:has(.treasure) {
+  background: linear-gradient(#543170, #1b0c38);
+  overflow: hidden;
+}
+#perks button b {
+  font-size: 0.84em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.reel[data-upgrade]:not([data-upgrade='']) {
+  box-shadow: inset 0 0 0.58em #ffd36199;
+  outline: 1px solid #ffc550;
+  border-radius: 6%;
+}
+#modal .forge strong {
+  display: flex;
+  align-items: center;
+  gap: 0.24em;
+}
+.forge .fruit,
+.forge .treasure {
+  width: 1.45em;
+}
+#modal .forge span:not(.fruit) {
+  max-width: 48em;
+}
+.stake-strip,
+.odds-grid,
+.install-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5em;
+  margin: 1.1em 0;
+}
+.stake-strip button,
+.install-grid button {
+  border-radius: 0.7em;
+  padding: 0.8em 0.1em;
+  color: #fff1b3;
+  font-weight: 900;
+  background: linear-gradient(145deg, #473073, #221343);
+  border: 1px solid #8761c3;
+}
+.stake-strip button[aria-pressed='true'],
+.install-grid button:enabled:hover {
+  background: linear-gradient(#ffe69e, #ffa642);
+  color: #461538;
+  box-shadow: 0 0 1em #ffa63444;
+  border-color: #fffabb;
+}
+#modal .stake-strip button:disabled,
+#modal .install-grid button:disabled {
+  opacity: 0.45;
+}
+.stake-strip .fruit {
+  width: 2.5em;
+}
+[data-rank='0'] {
+  --rank: #69ffaf;
+}
+[data-rank='1'] {
+  --rank: #56cbff;
+}
+[data-rank='2'] {
+  --rank: #d989ff;
+}
+[data-rank='3'] {
+  --rank: #ffbc46;
+}
+.odds-grid div {
+  display: grid;
+  justify-items: center;
+  gap: 0.22em;
+  padding: 0.95em 0.15em;
+  background: linear-gradient(#0b0625, #271442);
+  border-radius: 1em;
+  border: 1px solid color-mix(in srgb, var(--rank) 48%, transparent);
+}
+.odds-grid strong,
+.module small {
+  font-weight: 900;
+  color: var(--rank);
+}
+.odds-grid b {
+  font-size: 1.4em;
+}
+.odds-grid .treasure {
+  width: clamp(38px, 6vw, 80px);
+}
+.module .treasure {
+  width: 6.4em;
+  filter: drop-shadow(0 0 0.75em color-mix(in srgb, var(--rank) 48%, transparent));
+}
+#modal .module {
+  border-color: var(--rank);
+  grid-template-rows: 6.7em 2.4em 1.4em minmax(4em, auto) auto;
+}
+#modal .upgrade-panel p {
+  margin: 0.3em;
+}
+#modal.upgrade-panel #review-board {
+  margin: 0;
+  color: white;
+}
+.install-grid button {
+  display: grid;
+  justify-items: center;
+  gap: 0.38em;
+}
+.install-grid .fruit {
+  width: min(4em, 90%);
+}
+.install-grid small {
+  overflow-wrap: anywhere;
+  align-self: end;
+}
+#back-upgrades {
+  padding: 0.6em 1em;
+}
+main.royal #legendary {
+  border-color: #e4aaff;
+  background: linear-gradient(150deg, #571e78, #210936);
+}
+main.overflow-mode #legendary {
+  border-color: #ff7c68;
+  background: linear-gradient(150deg, #741938, #230d27);
+}
+#legend-bonus {
+  flex-wrap: wrap;
+}
+#modal .risk-list > div {
+  grid-template-columns: 1.1fr 1fr 1fr 1fr;
+}
+.risk-list em {
+  font-style: normal;
+  color: var(--gold);
+}
+@media (max-width: 730px) {
+  #modal .module {
+    grid-template-rows: auto auto auto auto;
+    gap: 0.16em 0.5em;
+  }
+  .module .treasure {
+    width: min(15vw, 5em);
+  }
+  .stake-strip,
+  .odds-grid,
+  .install-grid {
+    gap: 0.25em;
+  }
+  .odds-grid {
+    font-size: clamp(10px, 2.7vw, 15px);
+  }
+  .install-grid {
+    font-size: 0.72em;
+  }
+  .stake-strip button {
+    font-size: 0.88em;
+  }
+  .stake-strip .treasure {
+    width: 1.02em;
+  }
+  .stake-strip .fruit {
+    width: 1.65em;
+  }
+  .install-grid button {
+    grid-template-rows: auto auto auto auto 3.2em;
+  }
+  #modal .forge strong {
+    font-size: 1.5em;
+  }
+  #risk:not(.forced) span + span {
+    display: flex;
+  }
+}
+.prize {
+  background-size: 300% 300%;
+  clip-path: inset(1.3% round 14%);
+}
+.sheet-0 {
+  background-image: url(../assets/reel-prizes-0.png);
+}
+.sheet-1 {
+  background-image: url(../assets/reel-prizes-1.png);
+}
+.sheet-2 {
+  background-image: url(../assets/reel-prizes-2.png);
+}
+.sheet-3 {
+  background-image: url(../assets/reel-prizes-3.png);
+}
+#modal .module .treasure {
+  width: 4.7em;
+}
+#modal .install-grid button:enabled:hover b,
+#modal .install-grid button:enabled:hover small {
+  color: #361533;
+}
+#bet-size {
+  white-space: nowrap;
+}
+@media (max-width: 730px) {
+  #modal .module .treasure {
+    width: min(14vw, 4em);
+  }
+  #cost h3 {
+    font-size: 2cqw;
+    white-space: nowrap;
+  }
+  #bet-size {
+    padding-inline: 0.2em;
+  }
+}
+#special-win {
+  display: none;
+}
+.legend-win:is(.overflow-mode, .royal) #win-art {
+  display: none;
+}
+.legend-win:is(.overflow-mode, .royal) #special-win {
+  display: block;
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  text-align: center;
+  font: italic 1000 3.8cqw/1 Arial;
+  color: #ffe082;
+  text-shadow:
+    0 3px #8f1b85,
+    0 0 0.4em #ff4d9e;
+  text-transform: uppercase;
+}
+.level-rolling #cost h3 {
+  color: var(--gold);
+}
+.level-rolling #cost > div {
+  justify-content: center;
+  gap: 0.45em;
+  font-weight: 900;
+  color: var(--gold);
+}
+.level-rolling #cost .fruit {
+  width: 1.75em;
+}

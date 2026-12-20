@@ -1,13 +1,20 @@
-import { levelPanel } from './ui/levels'
+import './ui/treasures.css'
+import { bets, install, levelFruit, type Module } from './engine/modules'
+import { levelPanel, upgradePanel } from './ui/levels'
 import { chooseCard, pending, levelLength, levelOf } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
 import './ui/panels.css'
 import './ui/legendary.css'
-import { legendaryLayout, previewOdds, showProgress } from './ui/legendary'
+import { legendaryLayout, previewOdds, showProgress, showCrossings } from './ui/legendary'
 import { Synth } from './audio/synth'
 import {
   affordable,
+  coinCost,
+  setBet,
+  spinLevel,
+  empty,
+  pressValue,
   canPreviewJuice,
   canWithdraw,
   withdrawWheel,
@@ -19,6 +26,7 @@ import {
   hold,
   juiceWheel,
   livesLeft,
+  recovery,
   press,
   spin,
   stranded,
@@ -31,7 +39,7 @@ import { highlightLines, render, renderSound, showResult } from './ui/hud'
 import { changeExample } from './ui/powers'
 import { Stage } from './render/stage'
 import { onChallengeOffered } from './render/world'
-import { el, layout, many } from './ui/layout'
+import { el, layout, many, coin, pic } from './ui/layout'
 import { breakdown, inspect, modal, openDialog, paytable } from './ui/panels'
 import './ui/mobile.css'
 import './ui/progression.css'
@@ -108,6 +116,18 @@ async function showGuide(page: string) {
   if (!modal().open) guide.showGuide(game, page)
 }
 function panel(name: string) {
+  if (name === 'bank')
+    openDialog(
+      'Coin balance',
+      `
+    <div class="notice">${coin} <b>${game.coins.toLocaleString('en-US')} coins</b> · ${game.stats.spins} spins</div>
+    <p>Matches pay coins. Your selected lines collect juice for Pump and challenges. Drain sells fruit for coins.</p>
+    <h3>Regular spin bet</h3>
+    <div class="stake-strip">${bets.map((n) => `<button data-bet="${n}" aria-pressed="${game.bet === n}" ${busy || game.freeSpins || game.last?.offer || pending(game) || (n > 1 && coinCost(game, game.lines, n) > game.coins) ? 'disabled' : ''}>×${n}<br><small>${coinCost(game, game.lines, n)} coins</small></button>`).join('')}</div>
+    <p>Higher bets multiply ticket cost and match winnings. Collection stays the same. Free spins and challenges always use ×1.</p>
+    <p>Save coins for an upgrade spin every 20 regular spins. A free stake is always available.</p>`,
+      'details',
+    )
   if (name === 'level') levelPanel(game)
   if (name === 'boosts') openDialog('Task boosts', boostDetails(game), 'details')
   if (['paytable', 'lives', 'payouts', 'legendary'].includes(name)) {
@@ -118,7 +138,7 @@ function panel(name: string) {
   if (name === 'risk') {
     const forced = !!game.last?.offer?.overflow
     openDialog(
-      forced ? 'Legendary Overflow' : 'Overflow risk',
+      forced ? 'Overflow · Required' : 'Pressure',
       riskDetails(game),
       forced ? 'overflow-alert' : 'risks',
     )
@@ -174,6 +194,62 @@ async function pour(i: number) {
   }
 }
 
+async function playUpgrade(stake: number) {
+  const before = structuredClone(game)
+  if (!spinLevel(game, stake)) return
+  modal().close()
+  save()
+  const id = ++epoch
+  busy = true
+  render(before, ready, true)
+  const target = levelFruit(game)
+  const landed = [...before.locks]
+  el('main').classList.add('level-rolling')
+  el('#cost h3').textContent = 'Upgrade spin'
+  function counter() {
+    const count = showCrossings(game, [target], landed, true)[target]
+    el('#cost>div').innerHTML = pic(target) + ' × ' + count
+  }
+  counter()
+  // Reuse the reel animation without replaying the previous paid spin's receipt.
+  const animation = {
+    ...game,
+    last: {
+      free: true as const,
+      hits: [],
+      combo: 1,
+      cost: empty(),
+      absorbed: empty(),
+      rewards: empty(),
+      completed: [],
+      expired: [],
+      total: 0,
+    },
+  }
+  try {
+    await stage.play(
+      before,
+      animation,
+      (i) => {
+        landed.push(i)
+        counter()
+      },
+      () => {
+        audio.music.play('waiting')
+        audio.chord(2 + game.levelRoll!.rank)
+      },
+    )
+  } finally {
+    el('main').classList.remove('level-rolling')
+    if (id === epoch) {
+      busy = false
+      stage.sync(game)
+      renderIdle()
+      levelPanel(game)
+    }
+  }
+}
+
 async function commit() {
   if (!ready || busy || choosing) return
   stage.preview(-1)
@@ -186,16 +262,33 @@ async function commit() {
     levelPanel(game)
     return
   }
+  if (!forced && !percent && game.bet > 1 && !stranded(game) && !affordable(game)) {
+    game.bet = 1
+    act()
+    return
+  }
   if (!forced && !percent && press(game)) {
     audio.music.play('waiting')
     if (game.lines.length !== 3) game.lines = [0, 1, 2]
     audio.glug()
     stage.sync(game, true)
     act()
-    el('#spin-result').textContent = 'Juice Press refilled your low tanks.'
+    el('#spin-result').textContent = 'Juice Press added ' + pressValue(game) + ' coins.'
     return
   }
-  if (!forced && !percent && !livesLeft(game) && stranded(game)) return panel('empty')
+  if (!forced && !percent && !livesLeft(game) && stranded(game)) {
+    if (game.last?.offer) {
+      decline(game)
+      audio.music.play('waiting')
+      act()
+      return
+    }
+    const plan = recovery(game)
+    if (!plan) return panel('empty')
+    chooseJuice(plan.mode)
+    renderIdle(plan.i)
+    return
+  }
   if (game.lines.length !== 3) return
   if (!forced && !percent && !affordable(game)) {
     const choices = combinations.filter((lines) => affordable(game, lines))
@@ -279,9 +372,13 @@ function resumeMusic(event: Event) {
   audio.unlock()
 }
 // Mouse presses activate the page on down, touch and pen on release.
-document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse') resumeMusic(e)
-}, true)
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType === 'mouse') resumeMusic(e)
+  },
+  true,
+)
 document.addEventListener('pointerup', resumeMusic, true)
 document.addEventListener('click', resumeMusic, true)
 document.addEventListener('keydown', (e) => {
@@ -294,7 +391,15 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space') {
     if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #run-level')) return
-    if (e.target === el('#lives') || e.target === el('#reels') || e.target === el('#help') || e.target === el('#task-help')) return
+    if (
+      e.target === el('#wallet') ||
+      e.target === el('#bet-size') ||
+      e.target === el('#lives') ||
+      e.target === el('#reels') ||
+      e.target === el('#help') ||
+      e.target === el('#task-help')
+    )
+      return
     if (!busy && (choosing || e.target === el('#juice') || e.target === el('#withdraw'))) return
     if ((percent || game.last?.offer?.overflow) && !busy) return
     e.preventDefault()
@@ -323,7 +428,8 @@ function previewControl(action: 'lock' | 'line', i: number) {
     clearTimeout(touchPreview)
     stage.preview(i)
   }
-  if (action === 'lock') previewFlavor(percent || game.last?.offer?.overflow ? { ...game, boosts: undefined } : game, i)
+  if (action === 'lock')
+    previewFlavor(percent || game.last?.offer?.overflow ? { ...game, boosts: undefined } : game, i)
   if (!choosing) previewOdds(game, action, i)
 }
 holds.forEach((b, i) => {
@@ -394,7 +500,41 @@ document.addEventListener('click', (e) => {
       modal().close()
   }
   if (!node) return
-  if (node.dataset.reward !== undefined) openDialog('Task reward', boostDetails(game, Number(node.dataset.reward)), 'details')
+  if (!busy && ready) {
+    if (node.dataset.bet && setBet(game, Number(node.dataset.bet))) {
+      modal().close()
+      act()
+      return
+    }
+    if (pending(game)) {
+      if (node.dataset.stake) return upgradePanel(game, Number(node.dataset.stake))
+      if (node.dataset.roll) return void playUpgrade(Number(node.dataset.roll))
+      if (node.id === 'back-upgrades') return upgradePanel(game)
+      if (node.dataset.module)
+        return upgradePanel(
+          game,
+          0,
+          node.dataset.module as Module,
+          node.dataset.focus ? Number(node.dataset.focus) : undefined,
+        )
+      if (
+        node.dataset.install &&
+        install(
+          game,
+          Number(node.dataset.install),
+          node.dataset.id as Module,
+          node.dataset.choice ? Number(node.dataset.choice) : undefined,
+        )
+      ) {
+        stage.sync(game, true)
+        act()
+        audio.chord(4)
+        return levelPanel(game)
+      }
+    }
+  }
+  if (node.dataset.reward !== undefined)
+    openDialog('Task reward', boostDetails(game, Number(node.dataset.reward)), 'details')
   if (node.dataset.perk !== undefined && !busy) {
     const i = Number(node.dataset.perk)
     openDialog('Wheel ' + (i + 1), wheelDetails(game, i), 'details')

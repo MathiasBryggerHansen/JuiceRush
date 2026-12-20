@@ -1,17 +1,8 @@
 import './overflow.css'
 import { modifier } from '../engine/levels'
-import {
-  betQuote,
-  spinBalances,
-  completionBonus,
-  FRUITS,
-  OVERFLOW,
-  overflowRisks,
-  RULES,
-  type Game,
-} from '../engine/game'
+import { betQuote, challengeBonus, FRUITS, OVERFLOW, overflowRisks, RULES, type Game } from '../engine/game'
 import { colors } from '../render/fruit'
-import { amount, bonusDrops, el, icon, many, pic } from './layout'
+import { amount, treasure, bonusDrops, el, icon, many, pic } from './layout'
 
 const exact = (n: number) => n.toLocaleString('en-US')
 const odds = (n: number) => Number((100 * n).toFixed(2)) + '%'
@@ -43,7 +34,7 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
   const panel = el<HTMLButtonElement>('#risk')
   const forced = g.last?.offer?.overflow
   const { risks, chance } = overflowRisks(g)
-  const watching = !forced && !betting && !!risks.length
+  const watching = !forced && !betting && !g.last?.offer && g.levelSpins < 20 && !!risks.length
   panel.hidden = !forced && !watching
   panel.disabled = busy
   panel.classList.remove('pouring')
@@ -55,7 +46,7 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
     tank.style.setProperty('--pressure', String(risk ? risk.rate / 100 : 0))
     tank.querySelector('.hazard')!.textContent = risk ? odds(risk.chance) : ''
     tank.title = risk
-      ? `${FRUITS[f]} · ${odds(risk.chance)} Overflow chance · ${exact(risk.stake)} at risk after the ticket · ${RULES.start[f]} safe`
+      ? `${FRUITS[f]} · ${odds(risk.chance)} Overflow · +${risk.boost} points to Legendary if safe · ${exact(risk.stake)} at risk · ${RULES.start[f]} safe`
       : ''
   })
   if (panel.hidden) return
@@ -63,29 +54,30 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
   const additionalRisks = risks.filter((risk) => risk.chance > 0).length - 1
   panel.style.setProperty('--fruit', colors[f])
   panel.innerHTML = forced
-    ? `<strong>${icon('bolt')} Legendary Overflow</strong>
+    ? `<strong>${treasure(1)} Overflow · Required</strong>
         <span>${pic(f)} ${FRUITS[f]} · ${amount(forced)} staked</span>
         <span>${amount(g.juice[f])} safe · ${busy ? 'Rolling…' : 'Next spin required'}</span>
         <b>Details ${icon('info')}</b>`
-    : `<strong>${icon('bolt')} ${odds(chance)} Overflow risk</strong>
+    : `<strong>${treasure(1)} ${odds(chance)} Overflow</strong>
         <span>${pic(f)} ${FRUITS[f]} · ${amount(risks[0].stake)} at risk</span>
-        <span>${RULES.start[f]} safe · ${additionalRisks > 0 ? '+' + additionalRisks + ' more at risk' : 'After spin cost'}</span>
-        <b><em>${risks.length > 1 ? 'All tanks' : 'How it works'}</em> ${icon('info')}</b>`
+        <span>${chance === 1 ? 'Legendary blocked' : '★ ' + FRUITS[f] + ' Legendary +' + risks[0].boost + ' pts'}</span>
+        <b><em>${additionalRisks ? 'All tanks' : 'Pressure'}</em> ${icon('info')}</b>`
   panel.title = forced ? 'Review your mandatory challenge' : 'See stakes for the next ordinary spin'
 }
 
 // The same calculation drives the warning, preview and actual spin.
 export function previewRisk(g: Game, after: Game, draining: boolean, pouring = false) {
   const panel = el<HTMLButtonElement>('#risk')
-  if (g.last?.offer?.overflow || g.wager) return
-  const { chance } = overflowRisks(g)
+  if (g.last?.offer || g.wager) return
+  const { chance, risks: before } = overflowRisks(g)
   const { chance: next, risks } = overflowRisks(after)
   if (panel.hidden && (!next || !draining)) return
   const label = panel.querySelector('em')
   if (!pouring && !draining) {
     if (label && next < chance) {
       label.classList.add('reduced')
-      label.textContent = `${odds(next)} if juiced`
+      const boost = risks.find((r) => r.fruit === before[0]?.fruit)?.boost ?? 0
+      label.textContent = `${odds(next)} risk · ★ +${boost} pts`
     }
     return
   }
@@ -109,7 +101,7 @@ export function riskDetails(g: Game) {
       <h3>${FRUITS[f]} Overflow · ${o.multiplier}×</h3>
       <p>One mandatory spin. Land <b>${FRUITS[f]} ×${o.goal}</b> and <b>${FRUITS[o.other]} ×${o.otherGoal}</b> across three paylines. Locked fruit already counts.</p>
       <div class="stakes"><div>Miss loses<b>−${exact(o.overflow)}</b></div><div>Win returns<b>${exact(bet.payout)}</b></div></div>
-      <p>Win bonus ${bonusDrops(completionBonus(spinBalances({ ...g, boosts: undefined }), f, true))} · Each marked tank gets ${RULES.legendaryBonus} juice.</p>
+      <p>Win bonus ${bonusDrops(challengeBonus(g, o, bet.stake))} · Each gets 3× its level price plus 2% of the stake.</p>
       <p>Your stake of <b>${exact(o.overflow)} ${FRUITS[f]} juice</b> is already set aside. You keep <b>${exact(g.juice[f])}</b> either way. The return includes the stake. No extra spin cost.</p>
       <button class="primary" id="cancel">Choose locks &amp; lines</button>`
   }
@@ -117,17 +109,17 @@ export function riskDetails(g: Game) {
   return `<p>${risks.length ? `<b>${odds(chance)} chance of a forced challenge</b> on your next ordinary spin.` : 'All tanks are safe.'} Upgrade before spinning to reduce your risk.</p>
     ${
       risks.length
-        ? `<div class="risk-list"><div><b>Tank</b><b>Chance</b><b>At risk</b><b>Safe</b></div>${risks
+        ? `<div class="risk-list"><div><b>Tank</b><b>Risk</b><b>At risk</b><b>★ Boost</b></div>${risks
             .map(
               (t) => `<div><b style="color:${colors[t.fruit]}">${FRUITS[t.fruit]}</b>
-       <span>${odds(t.chance)}</span><strong>${exact(t.stake)}</strong><span>${RULES.start[t.fruit]}</span></div>`,
+       <span>${odds(t.chance)}</span><strong>${exact(t.stake)}</strong><em>${chance === 1 ? '—' : '+' + t.boost + ' pts'}</em></div>`,
             )
             .join('')}</div>
-    <p>${g.lines.length === 3 ? 'The amounts above already exclude your spin cost.' : 'Select three lines for the final spin cost and stakes.'} Winnings from that spin stay safe.</p>`
+    <p>Pressure also boosts each fruit’s Legendary roll by the points shown, only if no tank overflows and you land a paid match. A guaranteed Overflow blocks Legendary. New juice stays safe.</p>`
         : ''
     }
-    <div class="notice"><b>If a tank overflows</b><br>Its excess juice becomes a mandatory stake. Land both targets in one spin to get ${1.5 * modifier(g, 'payout')}×, ${2 * modifier(g, 'payout')}× or ${3 * modifier(g, 'payout')}× the stake back. Miss and you lose the stake. Choose your locks and lines to improve your chances.</div>
+    <div class="notice"><b>If a tank overflows</b><br>Its excess juice becomes a mandatory stake. Land both targets in one spin to recover your stake with a multiplier of at least 1.2×. Miss and you lose the stake. Choose your locks and lines to improve your chances.</div>
     <h3>Risk per tank</h3>
     <div class="thresholds">${OVERFLOW.map(([min, rate]) => `<span>${exact(Math.round(min * modifier(g, 'overflow')))}+<b>${rate}%</b></span>`).join('')}</div>
-    <p>The round tanks show pressure. The glass starts to crack at ${exact(Math.round(crackAt * modifier(g, 'overflow')))} juice. Checks use the balance before payment, fullest tank first. The first Overflow stops the checks, so later tanks have a lower chance. Legendary spins skip all checks.</p>`
+    <p>The round tanks show pressure. The glass starts to crack at ${exact(Math.round(crackAt * modifier(g, 'overflow')))} juice. Checks use the balance before payment, fullest tank first. The first Overflow stops the checks, so later tanks have a lower chance. Challenge spins skip all checks.</p>`
 }

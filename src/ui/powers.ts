@@ -39,7 +39,7 @@ export function effect(f: number, t: number, r = RULES) {
     `${tierDiscount(t, r)}% off other fruit upgrades. The strongest Orange sets the discount.`,
     `Collect 1 each · ${collectionFruits(2, t)
       .map((id) => FRUITS[id])
-      .join(', ')}. Costs ${r.cost[2]} Grape juice per line.`,
+      .join(', ')}. Collect one set per line.`,
     `Can stand in for ${targets(t)}.`,
     `+${powerAt('flavor', t, r)} per neighbor, up to +${8 * powerAt('flavor', t, r)} from eight neighbors.`,
     `×${powerAt('royal', t, r)} per adjacent winning streak. Each Blueberry counts once per streak.`,
@@ -48,9 +48,9 @@ export function effect(f: number, t: number, r = RULES) {
 const rules = [
   'Zest applies to a real Lemon in a winning zigzag. Cherry substitutes bring no Lemon tiers. Multiply by Royal and the line combo before rounding.',
   'Only the strongest live Orange already visible before pumping counts. Discounts rise by 15% per tier up to 75%. Round the discounted price to the nearest juice.',
-  'Collect tasks count baskets when you pay. Legendary challenges count them when locked or landed. A basket can help both targets at once. Only the Grape counts for spin cost, Use tasks and matches.',
+  'Collect tasks count baskets when you pay. Legendary challenges count them when locked or landed. A basket can help both targets at once. Only the Grape counts for Use tasks and matches.',
   'One real fruit must anchor the match. Each wild fills one spot per line without lending its tiers. The game chooses the highest combined match payout. Costs, collections and “Use” tasks still count Cherries.',
-  'Flavor counts the eight surrounding positions, including diagonals, regardless of lines. Each locked Kiwi pays independently. Dry fruit earns nothing. Preview with Lock. The juice arrives on Spin and can cover the ticket.',
+  'Flavor counts the eight surrounding positions, including diagonals, regardless of lines. Each locked Kiwi pays independently. Dry fruit earns nothing. Preview with Lock. The juice arrives on Spin.',
   'A Blueberry can be off the selected lines. It boosts each neighboring non-Blueberry streak once. Add bonuses together, so two ×2 berries give ×3. Upgraded Blueberry matches can still offer Royal challenges.',
 ]
 const modes = [
@@ -103,7 +103,7 @@ function example(game: Game, f: number, t: number, m: number) {
         '</div>',
       m === 2 ? 'Straight line' : 'Zigzag · ×' + hit.zest,
       `${base} → ${amount(hit.paid)}`,
-      m === 2 ? 'Zest needs a zigzag.' : `Tier ${t} adds <b>${amount(hit.paid - base)} Lemon juice</b>.`,
+      m === 2 ? 'Zest needs a zigzag.' : `Tier ${t} adds <b>${amount(hit.paid - base)} coins</b>.`,
     )
   }
   if (f === 1) {
@@ -123,7 +123,7 @@ function example(game: Game, f: number, t: number, m: number) {
       `<div class="basket-demo">${center}<div>${fruits.map((id) => pic(id)).join('')}</div></div>`,
       `Collect · ${crossings * fruits.length} fruit`,
       `+${crossings} of each`,
-      `${fruits.map((id) => FRUITS[id]).join(', ')}<br>Spin cost · <b>${crossings * r.cost[2]} Grape juice</b>`,
+      `${fruits.map((id) => FRUITS[id]).join(', ')}<br>Collect · <b>${crossings} Grape juice</b>`,
     )
   }
   if (f === 3) {
@@ -134,7 +134,7 @@ function example(game: Game, f: number, t: number, m: number) {
     return result(
       line(tile(target) + center + tile(target)),
       FRUITS[target] + ' match',
-      hit ? `+${hit.paid} juice` : 'No match',
+      hit ? `+${hit.paid} coins` : 'No match',
       hit
         ? `Wild Cherry fills the middle spot. <b>Can copy</b> · ${targets(t)}.`
         : 'Blueberry needs <b>Tier 5</b>. Try raising the Cherry’s tier.',
@@ -176,7 +176,7 @@ function example(game: Game, f: number, t: number, m: number) {
   const hit = score()
   return result(
     '<div class="demo-royal"><div>' + center + (m ? center : '') + '</div>' + line(repeat(0, 3)) + '</div>',
-    `Lemon juice · ×${hit.royal}`,
+    `coins · ×${hit.royal}`,
     `${Math.round(r.base[0] * r.streak[3])} → ${hit.paid}`,
     m ? 'Both Blueberries add their bonuses.' : 'One Blueberry touches three Lemons and counts once.',
   )

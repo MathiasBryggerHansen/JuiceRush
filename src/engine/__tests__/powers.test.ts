@@ -62,26 +62,26 @@ describe('Fruit powers', () => {
     hold(g, 2)
     g.wheels[2].tiers[1] = 3
     const r = spin(g)!
-    expect(r.offer?.overflow).toBe(4969)
+    expect(r.offer?.overflow).toBe(4972)
     expect(r.flavor?.[5]).toBe(4)
-    expect(g.juice[5]).toBe(32)
+    expect(g.juice[5]).toBe(28+r.rewards[5])
     expect(restore(serialize(g))).toEqual(g)
   })
-  it('saves a Press life when a newly landed Kiwi could cover the next ticket', () => {
+  it('does not need juice reserves for the next ticket', () => {
     const g = createGame(17)
     g.juice = cost(g)
     g.juice[4] += 225
     juiceWheel(g, 2)
     expect(spin(g)!.refill).toBeUndefined()
     expect(g.stats.presses).toBe(0)
-    expect(stranded(g)).toBe(true)
+    expect(stranded(g)).toBe(false)
     hold(g, 2)
     expect(stranded(g)).toBe(false)
   })
   it('reserves the optional Royal challenge for an upgraded Blueberry and restores its quote', () => {
     const g = createGame(12)
     const offer = challenge(g, 5, 1, () => 0)!
-    expect(offer).toMatchObject({ royal: true, multiplier: 5.25 })
+    expect(offer).toMatchObject({ royal: true, multiplier: 9 })
     expect(challenge(g, 5, 0, () => 0)?.royal).toBeUndefined()
     for (let i = 0; i < 3; i++) {
       g.wheels[i].strip[1] = 5
@@ -91,7 +91,7 @@ describe('Fruit powers', () => {
     const result = spin(g)!
     result.offer = offer
     expect(restore(serialize(g))).toEqual(g)
-    result.offer.multiplier = 9
+    result.offer.multiplier = 9.1
     expect(restore(serialize(g))).toBeNull()
   })
   it('keeps the Orange discount independent of the Grape basket', () => {
@@ -119,14 +119,14 @@ describe('Fruit powers', () => {
     g.juice = cost(g)
     g.juice[0]--
     const before = [...g.juice]
-    expect(affordable(g)).toBe(false)
+    expect(affordable(g)).toBe(true)
     hold(g, 2)
     const income = [8, 4, 8, 8, 0, 4]
     expect(kiwiFlavor(g).income).toEqual(income)
     expect(affordable(g)).toBe(true)
     hold(g, 2)
     expect(g.juice).toEqual(before)
-    expect(spin(g)).toBeNull()
+    expect(affordable(g)).toBe(true)
     hold(g, 2)
     const result = spin(g)!
     expect(result.flavor).toEqual(income)
@@ -164,7 +164,7 @@ describe('Fruit powers', () => {
     w.strip.splice(0, 3, 1, 5, 1)
     w.tiers.splice(0, 3, 2, 0, 5)
     hold(g, 0)
-    g.juice = cost(g)
+    g.juice.fill(0)
     g.juice[1] += 224
     g.juice[5] += 19
     const before = serialize(g)
@@ -176,9 +176,9 @@ describe('Fruit powers', () => {
     expect(p.orangeSavings).toEqual([0, 56, 0])
     expect(serialize(g)).toBe(before)
     expect(juiceWheel(g, 0)).toEqual(p.transfers)
-    expect(g.juice[5]).toBe(cost(g)[5])
+    expect(g.juice[5]).toBe(0)
     expect(pourSequence(w, p.transfers[0]).steps.map((s) => s.used)).toEqual([0, 6, 19])
-    expect(withdrawWheel(restore(serialize(g))!, 0).find((t) => t.fruit === 5)?.amount).toBe(11)
+    expect(withdrawWheel(restore(serialize(g))!, 0).find((t) => t.fruit === 5)?.amount).toBe(22)
   })
   it('never refunds a ticket for Orange matches', () => {
     const g = board([1, 1, 1, 2])
@@ -214,7 +214,7 @@ describe('Fruit powers', () => {
     g.tasks.forEach((t) => (t.goal = 30))
     const ticket = cost(g)
     const result = spin(g)!
-    expect(result.cost).toEqual(ticket)
+    expect(result.coinCost).toBe(21)
     expect(g.tasks[0].progress).toBe(ticket[3] + 3)
     expect(g.tasks[1].progress).toBe(ticket[0])
     const h = board([5, 3, 5])

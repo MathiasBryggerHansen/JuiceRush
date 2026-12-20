@@ -2,12 +2,12 @@ import {
   affordable,
   canPreviewJuice,
   canWithdraw,
-  cost,
+  coinCost,
   FRUITS,
   livesLeft,
   lockPreview,
   stranded,
-  sum,
+
   withdrawPreview,
   type Game,
   type JuiceMode,
@@ -62,7 +62,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
     tips.push([
       'draining',
       '#perks',
-      'Tap a tier to compare effects. Drain dries the whole wheel and replaces its bonuses.',
+      'Drain sells live fruit for coins. Check each reel’s sale price before choosing.',
     ])
   } else if (mode === 'invest') {
     tips.push([
@@ -89,14 +89,14 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
           const plan = withdrawPreview(g, i)
           const wheels = [...g.wheels]
           wheels[i] = plan.wheel
-          return plan.ready && affordable({ ...g, wheels, juice: plan.juice })
+          return plan.ready && affordable({ ...g, wheels, coins:plan.coins })
         })
       : -1
     if (index >= 0)
       tips.push([
         'rescue',
         '#withdraw',
-        'Draining wheel ' + (index + 1) + ' covers this ticket. Check its new effects first.',
+        'Draining wheel ' + (index + 1) + ' covers this ticket. Check the sale price first.',
       ])
     if (!stranded(g))
       tips.push(['swap', '#spin', 'Swap lines finds an affordable ticket. Review it before spinning.'])
@@ -104,7 +104,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       tips.push([
         'press',
         '#lives',
-        'Juice Press refills low tanks for one life. Check locks and Drain first.',
+        'Juice Press adds coins for one life. Check Drain first.',
       ])
   } else {
     if (g.pours.length) {
@@ -127,12 +127,12 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       tips.push([
         'tiers',
         '#perks',
-        'The wheel keeps its highest tier. Tap a badge to see what the next Drain changes.',
+        'Pump dry fruit to bring it back. Installed reel upgrades survive Drain.',
       ])
     tips.push([
       'cost',
       '#cost',
-      'This spin costs ' + sum(cost(g)) + ' juice. The six colors show what each tank pays.',
+      'This spin costs ' + coinCost(g) + ' coins. Lines collect juice. Matches pay coins.',
     ])
     if (g.boosts?.length)
       tips.push(['boost', '#task-help', 'This turn only · ' + g.boosts.map((f) => boosts[f]).join(' + ')])
@@ -142,11 +142,11 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
         '#tasks',
         'Collect adds the fruit on your lines before they move. Stripes show your next gain.',
       ])
-    if (canWithdraw(g) && !g.wheels.some((w) => w.passive))
+    if (canWithdraw(g) && !g.wheels.some((w) => w.module))
       tips.push([
         'drain',
         '#withdraw',
-        'Preview Drain. Trade all live fruit on one wheel for juice and lasting wheel effects.',
+        'Preview Drain. Trade all live fruit on one wheel for coins.',
       ])
     if (canPreviewJuice(g)) {
       const i = g.wheels.findIndex((_, i) => lockPreview(g, i).transfers.length)
@@ -170,16 +170,16 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
         '#tasks',
         'Tap a gold bolt to see the boost you can earn for the following turn.',
       ])
-    if (g.wheels.some((w) => w.passive))
+    if (g.wheels.some((w) => w.module))
       tips.push([
         'tiers',
         '#perks',
-        'Drain upgraded fruit to raise wheel tiers. Tap a badge to see what the wheel needs.',
+        'Tap a jewel under a reel to review its permanent upgrade.',
       ])
     tips.push([
       'level',
       '#run-level',
-      'At 20 spins you choose a card. Tap Level to review prices and permanent changes.',
+      'Tap Level for your upgrade target. After 20 spins, stake coins or play for free.',
     ])
   }
   return tips.find(([id]) => !learned.has(id))
@@ -223,5 +223,5 @@ export function house(spins: number) {
   return `<div class="house"><strong>On the house</strong>
     <div aria-hidden="true">${[0, 1, 2].map((n) => '<i class="' + (n < spins ? 'full' : '') + '"></i>').join('')}</div>
     <b>${spins} free spin${spins === 1 ? '' : 's'} left</b>
-    <span>Keep every win. Tasks start after your third spin.</span><span class="mobile-tip"></span></div>`
+    <span>Lines collect juice. Matches pay coins. Tasks start on spin four.</span><span class="mobile-tip"></span></div>`
 }

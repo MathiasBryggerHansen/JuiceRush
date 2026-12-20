@@ -67,11 +67,9 @@ export function renderLocks(
   const playing = percent || overflow ? { ...g, boosts: undefined } : g
   many('#perks button').forEach((button, i) => {
     const w = g.wheels[i]
-    const next = draining && plans[i]?.transfers.length ? plans[i]!.wheel : undefined
     button.disabled = busy
-    button.classList.toggle('proposed', !!next)
-    button.innerHTML = perkBadge(next ?? w, i)
-    button.title = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w) + (next ? ' → ' + perkLabel(next) : '')
+    button.innerHTML = perkBadge(w, i)
+    button.title = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w)
     button.setAttribute('aria-label', button.title)
   })
   const plan = plans[focus]
@@ -93,8 +91,8 @@ export function renderLocks(
       const total = sum(plan.transfers.map((t) => t.amount))
       const saved = sum(plan.transfers.map((t) => t.saved))
       heading = `${action} wheel ${focus + 1}`
-      hint = `${draining ? '+' : '−'}${amount(total)} juice`
-      if (draining) hint += ' · Revive at Tier 1'
+      hint = `${draining ? '+' : '−'}${amount(total)} ${draining?'coins':'juice'}`
+      if (draining) hint += ' · '+(plan.wheel.module==='immortality'?'Keep fruit':'Sell fruit')
       if (saved) hint += ` · Save ${amount(saved)} juice`
       const orange = 'orangeSavings' in plan ? sum(plan.orangeSavings) : 0
       if (orange) hint += ' ' + orangeSaving(`${amount(orange)} from Orange`)
@@ -130,7 +128,7 @@ export function renderLocks(
     if (short) details += `, need ${short} more juice for tier ${tier + 1}`
     if (t)
       details += draining
-        ? `, return ${t.amount} juice and shrivel`
+        ? `, sell for ${t.amount} coins`
         : `, spend ${t.amount} to reach tier ${tier + t.gained}${t.saved ? `, saving ${t.saved}` : ''}`
     if (orange) details += ` (${orange} from Orange)`
     cell.disabled = busy
@@ -160,21 +158,22 @@ export function renderLocks(
     const plan = plans[i]
     const target = !!plan
     reels[i].classList.toggle('held', locked)
+    reels[i].dataset.upgrade = g.wheels[i].module ?? ''
     reels[i].classList.toggle('previewed', target && i === focus)
     if (target) b.removeAttribute('aria-pressed')
     else b.setAttribute('aria-pressed', String(locked))
     b.classList.toggle('can-juice', target)
     b.classList.toggle('can-drain', target && draining)
-    const action = target ? (draining ? 'Drain' : 'Pump') : locked ? 'Unlock' : 'Lock'
+    const action = target ? (draining ? '+'+amount(sum(plan.transfers.map(t=>t.amount)))+' coins' : 'Pump') : locked ? 'Unlock' : 'Lock'
     const label = wait ? 'Cooling down for one spin' : `${action} wheel ${i + 1}`
     const hint = target
       ? plan.transfers.map((t) =>
           draining
-            ? `${FRUITS[t.fruit]} +${amount(t.amount)} and shrivel until Tier 1`
+            ? `${FRUITS[t.fruit]} +${amount(t.amount)} coins`
             : `${FRUITS[t.fruit]} −${amount(t.amount)} to gain ${t.gained} tier${t.gained === 1 ? '' : 's'}`,
         )
       : []
-    if (draining && plan?.transfers.length) hint.push('After Drain · ' + perkLabel(plan.wheel))
+    if (draining && plan?.transfers.length) hint.push('Total · ' + sum(plan.transfers.map(t=>t.amount))+' coins')
     const flavor = !target && !wait ? sum(kiwiFlavor(playing, [i]).income) : 0
     b.classList.toggle('has-flavor', !!flavor)
     if (flavor) hint.push('Kiwi Flavor +' + flavor + ' juice when locked')

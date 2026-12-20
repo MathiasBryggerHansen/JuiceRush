@@ -1,3 +1,4 @@
+import { install } from '../modules'
 import { chooseCard, levelLength, rulesFor } from '../levels'
 import { describe, expect, it } from 'vitest'
 import {
@@ -9,12 +10,12 @@ import {
   counts,
   createGame,
   decline,
-  gameOver,
+  gameOver, recovery,
   hold,
   juiceWheel,
   livesLeft,
   press,
-  spinReserve,
+  pressValue, coinCost, spinLevel,
   lockPreview,
   RULES,
   spin,
@@ -34,7 +35,7 @@ function fixed(rows = [0, 0, 0, 1, 2, 3, 4]) {
 }
 
 describe('visible prices and actions', () => {
-  it('charges one juice per live crossing and keeps prizes independent of ticket prices', () => {
+  it('collects one juice per live crossing and keeps prizes independent of ticket prices', () => {
     const g = createGame(1)
     expect(g.juice).toEqual([45, 43, 38, 40, 33, 28])
     expect(g.tasks.map((t) => t.reward)).toEqual([28, 24, 70])
@@ -43,11 +44,11 @@ describe('visible prices and actions', () => {
       expect(cost(g, lines)).toEqual(counts(g, lines))
       expect(cost(g, lines).reduce((a, b) => a + b)).toBe(21)
     }
-    g.juice.fill(0)
+    g.coins=0
     expect(press(g)).toBe(true)
-    expect(g.juice).toEqual(spinReserve(g).map((n) => n + 18))
+    expect(g.coins).toBe(pressValue(g))
   })
-  it('charges each chosen path, including intersections, from the old board', () => {
+  it('collects each chosen path, including intersections, from the old board', () => {
     const g = createGame(9)
     g.lines = [0, 3, 4]
     const before = [...g.juice]
@@ -55,18 +56,18 @@ describe('visible prices and actions', () => {
     const bill = [2, 1, 4, 7, 3, 4]
     expect(cost(g)).toEqual(bill)
     const r = spin(g)!
-    expect(r.cost).toEqual(bill)
-    expect(g.juice).toEqual(before.map((x, i) => x - bill[i] + r.rewards[i]))
+    expect(r.collected).toEqual(bill)
+    expect(g.juice).toEqual(before.map((x, i) => x + r.rewards[i]))
     expect(cost(g)).not.toEqual(bill)
   })
-  it('requires three paths and enough of every currency, rejects without mutation', () => {
+  it('requires three paths and enough coins, rejects without mutation', () => {
     const g = createGame(42)
     toggleLine(g, 3)
     expect(g.lines).toEqual([1, 2, 3])
     toggleLine(g, 1)
     expect(spin(g)).toBeNull()
     toggleLine(g, 1)
-    g.juice[1] = 0
+    g.coins = 20
     const save = serialize(g)
     expect(spin(g)).toBeNull()
     expect(serialize(g)).toBe(save)
@@ -77,33 +78,29 @@ describe('visible prices and actions', () => {
     g.juice = cost(g, [0, 3, 4])
     expect(press(g)).toBe(false)
     const mono = fixed(Array(7).fill(5))
-    mono.juice.fill(0)
+    mono.coins=0
     expect(press(mono)).toBe(true)
     expect(affordable(mono)).toBe(true)
     expect(press(mono)).toBe(false)
   })
-  it('waits for the last life, playable tickets, Drain and Kiwi income before game over', () => {
-    const g = createGame(1)
+  it('checks remaining lives, level spins and coin sales before game over', () => {
+    const g=createGame(1)
+    g.coins=0
+    expect(gameOver(g)).toBe(false)
+    g.stats.presses=3
+    expect(recovery(g)?.mode).toBe('invest')
+    expect(gameOver(g)).toBe(false) // A Pump and immediate sale can fund a ticket.
     g.juice.fill(0)
-    expect(gameOver(g)).toBe(false)
-    g.stats.presses = 3
     expect(gameOver(g)).toBe(true)
-    g.levelSpins = levelLength
+    g.levelSpins=levelLength
     expect(gameOver(g)).toBe(false)
-    g.levelSpins = 0
-    g.juice = cost(g, [0, 3, 4])
+    g.levelSpins=0
+    g.coins=17
+    expect(recovery(g)?.mode).toBe('withdraw')
+    const before=serialize(g)
     expect(gameOver(g)).toBe(false)
-    g.juice.fill(10)
-    g.juice[5] = 0
-    expect(stranded(g)).toBe(true)
-    const before = structuredClone(g)
-    expect(gameOver(g)).toBe(false)
-    expect(g).toEqual(before)
-    withdrawWheel(g, 0)
-    expect(gameOver(g)).toBe(true)
-    g.wheels[2].tiers[1] = 4
-    expect(gameOver(g)).toBe(false)
-    g.wheels[2].cooldown = true
+    expect(serialize(g)).toBe(before)
+    withdrawWheel(g,0)
     expect(gameOver(g)).toBe(true)
   })
   it('keeps an unresolved challenge visible when regular spins run out', () => {
@@ -111,6 +108,7 @@ describe('visible prices and actions', () => {
     const offer = spin(g)!.offer!
     g.stats.presses = 3
     g.juice.fill(0)
+    g.coins=0
     g.juice[offer.fruit] = 1
     expect(gameOver(g)).toBe(false)
     decline(g)
@@ -121,7 +119,7 @@ describe('visible prices and actions', () => {
     expect(livesLeft(g)).toBe(3)
     for (const remaining of [2, 1, 0]) {
       expect(press(g)).toBe(false)
-      g.juice.fill(0)
+      g.coins=0
       expect(press(g)).toBe(true)
       g = restore(serialize(g))!
       expect(livesLeft(g)).toBe(remaining)
@@ -196,6 +194,25 @@ describe('streaks and holds', () => {
       expect(r.hits[0].paid).toBe(change === 'same' ? 0 : change === 'tier' ? 9 : 54)
     }
   })
+  it.each([
+    [3, 3, 3],
+    [0, 3, 0],
+  ])('requires a new symbol after upgrading a locked %i-%i-%i streak', (a, b, c) => {
+    const g = fixed([a, b, c, 1, 2, 4, 5])
+    g.juice.fill(40)
+    spin(g)
+    decline(g)
+    g.juice = cost(g)
+    g.juice[3] += RULES.firstTier
+    for (const i of [0, 1, 2]) hold(g, i)
+    expect(juiceWheel(g, 1)).toMatchObject([{ row: 0, fruit: 3, gained: 1 }])
+    const replay = spin(restore(serialize(g))!)!
+    expect(replay.hits[0]).toMatchObject({ line: 0, held: true, blocked: true, paid: 0 })
+    expect(replay.offer).toBeUndefined()
+    g.wheels[3].strip.fill(a)
+    g.juice = cost(g)
+    expect(spin(g)!.hits[0]).toMatchObject({ line: 0, held: false, blocked: false, length: 4 })
+  })
   it('counts runs starting anywhere and multiple runs per line once for combo', () => {
     const g = fixed([2, 2, 2, 1, 4, 4, 4])
     const r = spin(g)!
@@ -225,7 +242,7 @@ describe('streaks and holds', () => {
     expect(r.hits).toMatchObject([
       { line, fruit: 0, start, length: 3, held: true, blocked: true, paid: 0, fee: 0 },
     ])
-    expect(r.total).toBe(0)
+    expect(r.coinWin).toBe(0)
     expect(r.offer).toBeUndefined()
   })
   it('only credits upgrades to the matched lemon, including after loading an older save', () => {
@@ -288,7 +305,7 @@ describe('streaks and holds', () => {
     if (length < 7) g.wheels[length].strip.fill(0)
     const r = spin(g)!
     expect(r.hits).toHaveLength(3)
-    expect(r.rewards[4]).toEqual(3 * 2 * 70 * [1, 3, 8, 24, 80][length - 3])
+    expect(r.coinWin).toEqual(3 * 2 * 70 * [1, 3, 8, 24, 80][length - 3])
   })
 })
 
@@ -299,7 +316,7 @@ describe('progression', () => {
       const bonus = completionBonus(bank, fruit)
       expect(bonus[fruit]).toBe(0)
       expect(bonus.filter(Boolean)).toHaveLength(count)
-      expect(completionBonus(bank, fruit, true)).toEqual(bonus.map((n) => n ? 6 : 0))
+      expect(completionBonus(bank, fruit, Array(6).fill(6))).toEqual(bonus.map((n) => n ? 6 : 0))
     }
     expect(completionBonus(bank, 5)).toEqual([0, 0, 15, 10, 10, 0])
     expect(completionBonus([1, 1, 1, 1, 1, 1], 0)).toEqual([0, 15, 0, 0, 0, 0])
@@ -311,8 +328,9 @@ describe('progression', () => {
     expect(completionBonus([0, 1, 3, 2, 4, 5], 5)).toEqual([20, 15, 0, 10, 0, 0])
     const up = rulesFor({ cards: [['dropsUp', 'Lemon']] })
     const down = rulesFor({ cards: [['pressUp', 'dropsDown']] })
-    expect(completionBonus(bank, 4, false, up)).toEqual([0, 0, 0, 15, 0, 8])
-    expect(completionBonus(bank, 4, false, down)).toEqual([0, 0, 0, 5, 0, 3])
+    expect(completionBonus(bank, 4, up.taskBonus)).toEqual([0, 0, 0, 17, 0, 8])
+    expect(completionBonus(bank, 4, down.taskBonus)).toEqual([0, 0, 0, 6, 0, 3])
+    expect(completionBonus(bank, 4, Array(6).fill(6))).toEqual([0, 0, 0, 6, 0, 6])
   })
   it.each([
     [3, 10],
@@ -323,7 +341,7 @@ describe('progression', () => {
     Object.assign(g.tasks[1], { fruit: 2, goal: 6, reward: 32 })
     const expected = [0, 0, 32, 0, 0, 0]
     expected[tank] = amount
-    expect(spin(g)!.rewards).toEqual(expected)
+    expect(spin(g)!.rewards).toEqual(expected.map((n,f)=>n+3+(f===2?3:0)))
   })
   it('stacks bonuses from the same paid ticket, excludes expired tasks and saves the receipt', () => {
     const g = createGame(1)
@@ -332,14 +350,14 @@ describe('progression', () => {
     g.tasks[1].goal = 4
     g.tasks[2].left = 1
     const bank = [15, 8, 8, 8, 8, 12]
-    g.juice = cost(g).map((n, i) => n + bank[i])
+    g.juice = [...bank]
     const r = spin(g)!
     expect(r.hits).toHaveLength(0)
     expect(r.completed.map((t) => t.bonus)).toEqual([[0, 15, 15, 10, 0, 0], [0, 15, 0, 0, 0, 0]])
     expect(r.expired).toHaveLength(1)
-    expect(r.rewards).toEqual([24, 30, 15, 10, 0, 34])
-    expect(r.total).toBe(113)
-    expect(g.stats.earned).toBe(113)
+    expect(r.rewards).toEqual([28, 34, 18, 14, 3, 37])
+    expect(r.total).toBe(134)
+    expect(g.stats.earned).toBe(134)
     expect(g.juice).toEqual(bank.map((n, i) => n + r.rewards[i]))
     expect(restore(serialize(g))).toEqual(g)
     r.completed[0].bonus![5] = 10
@@ -417,7 +435,7 @@ describe('progression', () => {
     const blue = () => lockPreview(g, 1).transfers.filter((t) => t.fruit === 5)
     expect(blue()).toMatchObject([{ wheel: 1, row: 1, amount: 25 }])
     toggleLine(g, 4)
-    expect(blue()).toEqual([])
+    expect(blue()).toHaveLength(1)
     toggleLine(g, 4)
     const before = serialize(g)
     expect(spin(g)).toBeNull()
@@ -430,9 +448,9 @@ describe('progression', () => {
     const r = spin(g)!
     expect(g.pours).toEqual([])
     expect(r.absorbed).toEqual([25, 0, 25, 0, 0, 25])
-    expect(r.refill).toEqual([0, 0, 0, 0, 0, 22])
-    expect(g.juice).toEqual(RULES.start.map((n, f) => n - r.cost[f] - r.absorbed[f] + r.rewards[f] + r.refill![f]))
-    expect(g.stats.presses).toBe(1)
+    expect(r.refill).toBeUndefined()
+    expect(g.juice).toEqual(RULES.start.map((n, f) => n - r.cost[f] - r.absorbed[f] + r.rewards[f]))
+    expect(g.stats.presses).toBe(0)
     expect(press(g)).toBe(false)
     expect(g.stats.earned).toBe(r.total)
     expect(g.locks).toEqual([])
@@ -442,6 +460,7 @@ describe('progression', () => {
     ({ lines }) => {
       const g = createGame(42)
       g.lines = lines
+      g.coins=0
       g.juice = [71, 31, 192, 32, 16, 1]
       g.wheels[6].strip.splice(0, 3, 2, 0, 2)
       hold(g, 6)
@@ -460,7 +479,7 @@ describe('progression', () => {
       expect(restore(serialize(g))).toEqual(g)
     },
   )
-  it.each([2, 3])('checks remaining lives before auto-refilling a juiced wheel after %i presses', (used) => {
+  it.each([2, 3])('does not automatically spend a life on Pump after %i presses', (used) => {
     const g = createGame(4)
     g.stats.presses = used
     g.juice = cost(g)
@@ -468,9 +487,9 @@ describe('progression', () => {
     hold(g, 1)
     juiceWheel(g, 1)
     const result = spin(g)!
-    expect(!!result.refill).toBe(used === 2)
-    expect(stranded(g)).toBe(used === 3)
-    expect(g.stats.presses).toBe(3)
+    expect(result.refill).toBeUndefined()
+    expect(stranded(g)).toBe(false)
+    expect(g.stats.presses).toBe(used)
   })
   it('only auto-refills a stranded lock and never closes a Legendary offer', () => {
     const g = createGame(78)
@@ -513,14 +532,38 @@ describe('progression', () => {
     juiceWheel(g, 1)
     expect(spin(g)!.hits.every((h) => h.tier === 0)).toBe(true)
   })
+  it('passes maxed copies and charges only for reaching tier five, even with a full tank', () => {
+    const g = fixed()
+    g.wheels[0].tiers.splice(0, 3, 5, 5, 2)
+    g.juice[0] = Number.MAX_SAFE_INTEGER
+    const plan = lockPreview(g, 0)
+    expect(plan.shortfalls).toEqual([0, 0, 0])
+    expect(plan.transfers).toMatchObject([{ row: 2, gained: 3, amount: 2025, saved: 900 }])
+    expect(juiceWheel(g, 0)).toEqual(plan.transfers)
+    expect(g.wheels[0].tiers.slice(0, 3)).toEqual([5, 5, 5])
+    expect(g.juice[0]).toBe(Number.MAX_SAFE_INTEGER - 2025)
+    g.pours = []
+    expect(lockPreview(g, 0)).toMatchObject({ transfers: [], shortfalls: [0, 0, 0] })
+  })
+  it('caps visible and hidden legacy copies and keeps their Drain receipts reloadable', () => {
+    const g = createGame(42)
+    const w = g.wheels[0]
+    w.tiers[0] = w.tiers[9] = 7
+    w.prices = w.strip.map((_, i) => i === 9 ? 9000 : 0)
+    const loaded = restore(serialize(g))!
+    expect(loaded.wheels[0].tiers.filter(Boolean)).toEqual([5, 5])
+    expect(loaded.wheels[0].prices![9]).toBe(2025)
+    expect(restore(serialize(loaded))).toEqual(loaded)
+  })
   it('does not spend an unaffordable ticket and previews refills only once', () => {
     const g = createGame(78)
     hold(g, 0)
     g.juice.fill(0)
+    g.coins=0
     expect(lockPreview(g, 0).transfers).toEqual([])
     expect(spin(g)).toBeNull()
     expect(press(g)).toBe(true)
-    expect(g.juice).toEqual(spinReserve(g).map((n) => n + RULES.press))
+    expect(g.coins).toBe(pressValue(g))
     expect(press(g)).toBe(false)
     expect(juiceWheel(g, 0)).toEqual([])
     expect(spin(g)!.absorbed[3]).toBe(0)
@@ -559,7 +602,10 @@ describe('progression', () => {
     const jackpot = spin(royal)!
     expect(jackpot.hits[0].royal).toBe(39)
     expect(Number.isSafeInteger(jackpot.total)).toBe(true)
-    expect(restore(serialize(royal))).toEqual(royal)
+    const loaded = restore(serialize(royal))!
+    expect(loaded.wheels.every(w => w.tiers.every(t => t === 5))).toBe(true)
+    expect(loaded.last!.landed!.flat().every(cell => cell.tier === 5)).toBe(true)
+    expect(loaded.last!.hits).toEqual(jackpot.hits)
   })
   it('resumes identically after JSON round trip and discards malformed saves', () => {
     const g = fixed()
@@ -631,12 +677,12 @@ describe('progression', () => {
     g.wheels[1].strip[1] = 0
     hold(g, 1)
     g.juice = cost(g)
-    g.juice[0] += 74
+    g.juice[0] = 74
     expect(juiceWheel(g, 1)).toEqual([])
     g.juice[0] += 601
     expect(juiceWheel(g, 1)).toMatchObject([{ amount: 675, gained: 3, saved: 300 }])
     expect(g.wheels[1].tiers.slice(0, 2)).toEqual([4, 0])
-    expect(g.juice).toEqual(cost(g))
+    expect(g.juice[0]).toBe(0)
   })
   it('plays 500 deterministic spins across runs with varied holds, upgrades and recovery', () => {
     let g = createGame(240)
@@ -646,7 +692,13 @@ describe('progression', () => {
         expect(spin(g)?.gamble).toBeDefined()
         continue
       }
-      if(g.levelSpins===levelLength){decline(g);expect(chooseCard(g,0)).toBe(true)}
+      if(g.levelSpins===levelLength){
+        decline(g)
+        expect(spinLevel(g,0)).toBe(true)
+        const i=g.wheels.findIndex(w=>!w.module)
+        expect(install(g,Math.max(0,i),g.levelRoll!.options[0],5)).toBe(true)
+        expect(chooseCard(g,0)).toBe(true)
+      }
       hold(g, i % 7)
       if (i % 6 === 0) hold(g, (i / 6) % 6)
       if (stranded(g) && !press(g)) {
@@ -659,11 +711,13 @@ describe('progression', () => {
       g.lines = [...options[i % options.length]]
       if (i % 3) for (const wheel of g.locks) juiceWheel(g, wheel)
       const r = spin(g)!
+      expect(g.coins).toBeGreaterThanOrEqual(0)
+      expect(r.coinCost).toBeLessThanOrEqual(coinCost(g)+21)
       expect(Number.isFinite(r.total)).toBe(true)
       expect(g.juice.every((x) => Number.isSafeInteger(x) && x >= 0)).toBe(true)
       expect(restore(serialize(g))).not.toBeNull()
     }
     expect(priorSpins + g.stats.spins).toBe(500)
-    expect(priorSpins).toBeGreaterThan(0)
+    expect(g.stats.spins).toBeGreaterThan(0)
   })
 })

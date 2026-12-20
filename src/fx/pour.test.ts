@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest'
-import { cost, createGame, hold, lockPreview } from '../engine/game'
+import { createGame, hold, lockPreview } from '../engine/game'
 import { pourSequence } from './pour'
 
 function plan(amount: number) {
   const g = createGame(42)
   hold(g, 1)
-  g.juice[0] = cost(g)[0] + amount
+  g.juice[0] = amount
   const { wheel, transfers } = lockPreview(g, 1)
   const sequence = pourSequence(g.wheels[1], transfers[0])
   const final = sequence.sample(sequence.end + 1)
