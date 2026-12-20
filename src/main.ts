@@ -615,14 +615,14 @@ document.addEventListener('click', (e) => {
     stage.preview(-1)
     stage.sync(game)
     el('#paytable').classList.remove('hot')
-    startIntro()
+    startIntro('opening')
     el('#spin-result').textContent = ''
   }
 })
-function startIntro() {
+function startIntro(mode: 'opening' | 'reload') {
   ready = false
   act()
-  stage.intro(() => {
+  stage.intro(mode, () => {
     ready = true
     renderIdle()
     if (pending(game) && !modal().open) panel('level')
@@ -633,7 +633,8 @@ async function start() {
   cabinet.inert = true
   render(game, ready, busy, percent)
   await stage.init()
-  startIntro()
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  startIntro(navigation?.type === 'reload' ? 'reload' : 'opening')
   renderSound(audio.playing)
   cabinet.inert = false
   if (location.hash.startsWith('#rules/')) void showGuide(location.hash.slice(7))

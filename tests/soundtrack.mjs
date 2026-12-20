@@ -60,7 +60,7 @@ try {
       await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
       await page.reload()
       await page.waitForSelector('.perk')
-      await playing(16.205)
+      await playing(loops[Math.ceil(level / 2) - 1])
       await decoded(loops[Math.ceil(level / 2) - 1])
       await page.waitForLoadState('networkidle')
       const tracks = await page.evaluate(() => performance.getEntriesByType('resource')
@@ -81,8 +81,8 @@ try {
         assert(Math.abs(loop.when - loop.offset - (rise.when - rise.offset) - 3.611) < 1 / 44100)
       } else {
         // The last arrangement carries on across level changes.
-        await playing(16.205)
-        assert.equal(await page.evaluate(() => window.cues.filter(c => !c.loop).length), 1)
+        await playing(loops[4])
+        assert.equal(await page.evaluate(() => window.cues.length), 1)
       }
       console.log('Soundtrack passed for level', level, 'to', level + 1)
     }
@@ -91,7 +91,7 @@ try {
   await page.click('#restart')
   await page.click('#confirm')
   await decoded(loops[0])
-  await page.waitForFunction(() => window.cues.filter(c => Math.abs(c.duration - 16.205) < 0.001).length === 2)
+  await playing(16.205)
   g.juice[5] = 50000
   assert(spin(g).offer.overflow)
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)

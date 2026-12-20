@@ -166,6 +166,9 @@ header {
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
+  isolation: isolate;
+}
+.legend-win .title-art {
   filter: drop-shadow(0 0.32cqw 0.18cqw #07022d) drop-shadow(0 0 1.15cqw #ff208d61);
 }
 .logo {

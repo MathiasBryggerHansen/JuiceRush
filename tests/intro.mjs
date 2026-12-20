@@ -101,6 +101,16 @@ try {
   await shot('reward')
   await page.click('#last')
   assert.match(await page.innerText('#modal'), /Next regular turn only · All Cherries wild/)
+  // The dialog freezes the reward. Seek into its final fade and check the handoff.
+  const coverage = await notice.evaluate((reward) => {
+    const title = document.querySelector('.title-art')
+    for (const animation of [...reward.getAnimations(), ...title.getAnimations()]) {
+      animation.currentTime = 4900
+    }
+    const opacity = (el) => getComputedStyle(el).visibility === 'visible' ? Number(getComputedStyle(el).opacity) : 0
+    return opacity(reward) + opacity(title)
+  })
+  assert(coverage >= 0.99, 'The logo should return as the reward fades')
   await page.click('#close')
   await reload()
   assert(await notice.isHidden())

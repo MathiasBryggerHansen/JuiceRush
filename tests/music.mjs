@@ -16,22 +16,32 @@ try {
         const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
         page.setDefaultTimeout(12000)
         await page.addInitScript(() => {
-          // Meter the opening track itself, excluding the title voice and UI clicks.
+          // Meter the melody and waiting loop separately from the voice and clicks.
           const start = AudioBufferSourceNode.prototype.start
           window.openings = 0
+          window.voices = 0
           window.peak = 0
+          window.loopPeak = 0
           AudioBufferSourceNode.prototype.start = function (...args) {
-            if (Math.abs(this.buffer?.duration - 16.205) < 0.06) {
+            if (Math.abs(this.buffer?.duration - 2.256) < 0.001) window.voices++
+            const opening = Math.abs(this.buffer?.duration - 16.205) < 0.06
+            if (opening) {
               window.openings++
+              window.melody = this
+              window.began = args[0]
+              this.addEventListener('ended', () => { window.elapsed = this.context.currentTime - args[0] })
               console.log('Opening scheduled', this.context.state)
+            }
+            if (opening || (this.loop && Math.abs(this.buffer.duration - 14.383) < 0.001)) {
+              const peak = opening ? 'peak' : 'loopPeak'
               const meter = this.context.createAnalyser()
               this.connect(meter)
               const samples = new Float32Array(meter.fftSize)
               const timer = setInterval(() => {
                 meter.getFloatTimeDomainData(samples)
-                window.peak = Math.max(window.peak, ...samples)
-                if (window.peak > 0.01) {
-                  console.log('Opening playing')
+                window[peak] = Math.max(window[peak], ...samples)
+                if (window[peak] > 0.01) {
+                  if (opening) console.log('Opening playing')
                   clearInterval(timer)
                 }
               }, 30)
@@ -54,16 +64,27 @@ try {
         await playing
         await page.waitForSelector('#sound[aria-pressed="true"]')
         assert.equal(await page.evaluate(() => window.openings), 1)
-        if (firstInput === 'speaker') {
-          await page.locator('#sound').tap()
+        if (autoplay) {
+          // A spin crossing the end of the melody must leave its handoff intact.
+          await page.waitForFunction(() => window.melody.context.currentTime - window.began > 13, null, { timeout: 16000 })
+          await page.click('#spin')
+          await page.click('#skip')
+          await page.waitForFunction(() => window.elapsed && window.loopPeak > 0.01)
+          assert(await page.evaluate(() => window.elapsed >= window.melody.buffer.duration - 0.01))
+        }
+        if (firstInput === 'speaker' || firstInput === 'tap' || autoplay) {
+          if (firstInput === 'speaker') await page.locator('#sound').tap()
           await page.reload()
           await page.waitForSelector('main:not([inert])')
-          await page.touchscreen.tap(2, 2)
-          assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false')
-          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')).sound), false)
-          assert.equal(await page.evaluate(() => window.peak), 0)
-          await page.locator('#sound').tap()
-          await page.waitForFunction(() => window.peak > 0.01)
+          if (!autoplay) await page.touchscreen.tap(2, 2)
+          if (firstInput === 'speaker') {
+            assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'false')
+            assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')).sound), false)
+            assert.equal(await page.evaluate(() => window.loopPeak), 0)
+            await page.locator('#sound').tap()
+          }
+          await page.waitForFunction(() => window.loopPeak > 0.01)
+          assert.deepEqual(await page.evaluate(() => [window.openings, window.voices]), [0, 0])
         }
         console.log('Opening music passed with first input:', firstInput)
         await page.close()

@@ -202,6 +202,11 @@ try {
   assert.equal(await page.evaluate(() => window.music.some((cue) => Math.abs(cue.duration - 7.164) < 0.06)), false)
   await shot('rolling')
   await page.waitForSelector('#win-art')
+  assert(await page.locator('#win-art').evaluate((art) => {
+    const arrival = art.getAnimations()[0]
+    if (arrival) arrival.currentTime = 0
+    return Number(getComputedStyle(art).opacity) > 0
+  }), 'Win artwork should be visible from the first frame')
   await checkMusic(7.164)
   const [drums, victory, loop] = await page.evaluate(() => window.music.slice(-3))
   const downbeat = drums.when + 4.607 + 1.791 - drums.offset

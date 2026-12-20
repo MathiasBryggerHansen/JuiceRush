@@ -141,7 +141,10 @@
   border-color: #69d6ee;
   background: linear-gradient(140deg, #193c66, #1d163f);
   color: #85faff;
-  padding: 0 0.6em;
+  container-type: size;
+  flex-direction: column;
+  gap: 5%;
+  padding: 0 0.4cqw;
 }
 #console #spin:is(.dry-warning, .pump-preview) span {
   font-size: 1.39cqw;
@@ -154,6 +157,15 @@
   color: #fff1df;
   letter-spacing: 0;
   text-transform: none;
+}
+/* Fit the prompt, cost and Orange savings in the space below the odds. */
+#console #spin.pump-preview > span {
+  font-size: min(6.6cqw, 26cqh);
+  letter-spacing: 0;
+}
+#console #spin.pump-preview > small {
+  font-size: min(5.85cqw, 25cqh);
+  line-height: 1.16;
 }
 #gauges .reclaim strong,
 .tank.returning .spend {
@@ -391,10 +403,10 @@
   #soak .used::after {
     font-size: 2.52cqw;
   }
-  #console #spin:is(.dry-warning, .pump-preview) span {
+  #console #spin.dry-warning span {
     font-size: 3.18cqw;
   }
-  #console #spin:is(.dry-warning, .pump-preview) small {
+  #console #spin.dry-warning small {
     font-size: 2.52cqw;
   }
   .hold[aria-pressed='true'] {

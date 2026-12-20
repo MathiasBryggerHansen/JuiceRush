@@ -87,6 +87,21 @@ describe('wheel progression', () => {
     expect(restore(serialize(g))).toEqual(g)
     expect(spinLevel(g, stake)).toBe(false)
   })
+  it('shows and charges Cross Pollination savings on both neighboring reels only', () => {
+    const g = createGame(1)
+    g.wheels[3].module = 'citrus'
+    g.wheels[3].tiers[0] = 2
+    g.juice.fill(25)
+    for (const index of [2, 4]) {
+      const plan = lockPreview(g, index)
+      expect(plan.transfers.map((t) => t.amount)).toEqual([18, 18, 18])
+      expect(plan.orangeSavings).toEqual([7, 7, 7])
+    }
+    expect(lockPreview(g, 1).orangeSavings).toEqual([0, 0, 0])
+    expect(lockPreview(g, 3).orangeSavings).toEqual([0, 7, 7])
+    expect(juiceWheel(g, 4).map((t) => t.amount)).toEqual([18, 18, 18])
+    expect(g.juice).toEqual([7, 25, 25, 25, 7, 7])
+  })
   it('caps combined Pump discounts and refunds against the actual purchase', () => {
     const g = createGame(1)
     g.wheels[1].module = 'citrus'
@@ -96,6 +111,8 @@ describe('wheel progression', () => {
     g.boosts = [1]
     expect(lockPreview(g, 0).baseDiscount).toBe(75)
     g.juice.fill(14)
+    // The boost alone costs 13. Cross Pollination brings that down to 6, even for an Orange.
+    expect(lockPreview(g, 0).orangeSavings).toEqual([7, 7, 7])
     expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([6, 6, 6])
     expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([3, 1, 3])
   })

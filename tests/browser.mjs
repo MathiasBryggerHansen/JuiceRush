@@ -59,12 +59,13 @@ page.on('requestfailed', (req) => errors.push(req.url() + ' ' + req.failure()?.e
 page.setDefaultTimeout(15000)
 const shot = (name) => page.screenshot({ path: '.artifacts/' + name + '.png' })
 const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')))
-const load = async (g, waitForSpin = true) => {
+const load = async (g, opening = false) => {
   await page.evaluate((game) => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
-  await page.reload()
+  if (opening) await page.goto(base)
+  else await page.reload()
   await page.waitForSelector('#stage canvas')
   await page.waitForSelector('main:not([inert])')
-  if (waitForSpin) await page.waitForSelector('#spin:enabled')
+  if (!opening) await page.waitForSelector('#spin:enabled')
 }
 const click = (selector) => page.locator(selector).first().click()
 const text = (selector) => page.locator(selector).first().innerText()
@@ -184,7 +185,7 @@ try {
   await page.waitForSelector('main:not([inert])')
   const g = createGame(78)
   g.juice[5] = 24 // One short of a Tier 1 Blueberry.
-  await load(g, false)
+  await load(g, true)
   await page.mouse.click(2, 2)
   for (const word of ['juice', 'rush']) {
     await page.waitForFunction((name) => {
@@ -202,6 +203,7 @@ try {
     }, word)
   }
   assert.equal(await page.evaluate(() => window.announcements.length), 1)
+  assert((await page.evaluate(() => window.music[0].duration)) > 16, 'Expected the full opening theme')
   assert(await page.locator('#spin').isDisabled())
   await page.waitForSelector('#spin:enabled')
   await checkArtwork('tropic-dusk')
@@ -367,7 +369,7 @@ try {
   assert.equal(await page.locator('.cell.secured').count(), 0)
   assert.equal(await page.evaluate(() => window.rolling), 7 - g.wheels.filter((w) => w.cooldown).length)
   const music = await page.evaluate(() => window.music)
-  assert(music[0].duration > 16, 'Expected the full opening theme')
+  assert(Math.abs(music[0].duration - 14.383) < 0.001, 'Reload should start the waiting loop')
   const build = music.at(-1)
   assert(build.duration < 4.1 && build.duration - build.offset >= 3.6, 'Music must cover the entire spin')
   assert(build.delay <= 0.01, 'The spin track should start immediately')
@@ -458,7 +460,8 @@ try {
   // Only wheel one moves. Its opening percussion should still reach the same downbeat.
   const solo = createGame(129)
   for (let i = 1; i < 7; i++) hold(solo, i)
-  await load(solo)
+  await load(solo, true)
+  await page.waitForSelector('#spin:enabled')
   await click('#spin')
   await page.waitForFunction(() => window.rolling === 1)
   const rhythm = await page.evaluate(() => window.music.at(-1))
@@ -642,11 +645,11 @@ try {
   assert.deepEqual(await read(), exhausted)
   assert(await gameOverArt.isVisible())
   await click('#spin')
-  await page.waitForFunction(() => window.announcements.length === 1)
+  assert.equal(await page.evaluate(() => window.announcements.length), 0)
   await click('#confirm')
   assert(await gameOverArt.isHidden())
-  assert.equal(await page.evaluate(() => window.announcements.length), 2)
-  assert.equal((await openings()).length, 2)
+  await page.waitForFunction(() => window.announcements.length === 1)
+  assert.equal((await openings()).length, 1)
   assert.equal(await page.locator('#lives .spent').count(), 0)
   assert.equal((await read()).stats.presses, 0)
   // Rapid presses across a strip seam spend once, on the top copy.
@@ -763,6 +766,18 @@ try {
     assert.equal(await page.locator('#spin .orange-saving').count(), 0)
     await page.keyboard.press('Escape')
     assert.equal(await page.locator('.orange-saving').count(), 0)
+
+    // Cross Pollination extends the same Orange badges to both neighbors.
+    oranges.wheels[4].module = 'citrus'
+    await load(oranges)
+    await upgrade.click()
+    const savings = (i) => page.locator(`.gauge[data-wheel-index="${i}"] .orange-saving`).allTextContents()
+    assert.deepEqual(await savings(3), ['(−4)', '(−4)', '(−4)'])
+    assert.deepEqual(await savings(4), ['(−34)', '(−4)'])
+    assert.deepEqual(await savings(5), ['(−4)', '(−4)', '(−34)'])
+    await page.locator('.hold').nth(5).hover()
+    assert.match(await text('#spin'), /Save 142 juice\s+\(42 from Orange\)/)
+    await page.keyboard.press('Escape')
   }
   // One Lemon on wheel four crosses Middle and both zigzags. The next
   // ticket has none. Line edits must never overwrite the recorded three.

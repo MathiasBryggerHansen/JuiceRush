@@ -457,6 +457,7 @@ export function lockPreview(g: Game, index: number, percent = 0) {
   const orangeSavings = [0, 0, 0]
   // Freeze the discount before pouring so row order never changes a price.
   const r = rulesFor(g)
+  const boostDiscount = !g.last?.offer && boost(g, 1) ? 50 : 0
   const baseDiscount = Math.min(
     r.discountLimit,
     Math.max(
@@ -464,7 +465,7 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       ...g.wheels.map((v, i) =>
         v.module === 'citrus' && Math.abs(i - index) === 1 ? wheelDiscount(v, r) : 0,
       ),
-    ) + (!g.last?.offer && boost(g, 1) ? 50 : 0),
+    ) + boostDiscount,
   )
   const discount = Math.min(r.discountLimit, baseDiscount + wheelDiscount(w, r))
   // Only an accepted juice stake reduces the budget for Pump.
@@ -498,8 +499,8 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       }
       if (wheel.dry) wheel.dry[k] = false
       saved -= amount
-      // Only the destination tier is purchased. Skipped tiers are a separate saving.
-      if (rate > baseDiscount) orangeSavings[row] = upgradeCost(wheel.tiers[k] - 1, baseDiscount, r) - amount
+      // Include local and neighboring Oranges, excluding the Pump boost and skipped tiers.
+      if (rate > boostDiscount) orangeSavings[row] = upgradeCost(wheel.tiers[k] - 1, boostDiscount, r) - amount
       if (rate || r.firstTier !== RULES.firstTier) wheel.prices ??= wheel.strip.map(() => 0)
       if (wheel.prices) wheel.prices[k] = rate || r.firstTier !== RULES.firstTier ? amount : 0
       if (wheel.sold) wheel.sold[k] = false

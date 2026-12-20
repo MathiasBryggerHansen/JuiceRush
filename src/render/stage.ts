@@ -186,10 +186,11 @@ export class Stage {
     observer.observe(this.board)
     window.addEventListener('resize', () => this.resize())
   }
-  intro(complete: () => void) {
+  intro(mode: 'opening' | 'reload', complete: () => void) {
     if (this.audio.enabled) this.audio.unlock()
-    const theme = this.game.last?.offer ? 'legendary' : 'start'
-    void this.audio.music.intro(theme, titleLead, this.audio.enabled).then((clock) => {
+    const theme = this.game.last?.offer ? 'legendary' : mode === 'reload' ? 'waiting' : 'start'
+    const announce = mode === 'opening' && this.audio.enabled
+    void this.audio.music.intro(theme, titleLead, announce).then((clock) => {
       if (clock && !this.reduceMotion.matches) this.lights.startTitle(clock)
     })
     if (this.reduceMotion.matches) return complete()

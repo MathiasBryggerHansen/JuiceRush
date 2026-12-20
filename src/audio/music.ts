@@ -62,7 +62,7 @@ export class Music {
   private alternate = false
   private output?: GainNode
   private backing?: GainNode
-  private voice?: AudioBufferSourceNode
+  private voiceClock?: () => number
   private introId = 0
   private readonly recording?: Promise<AudioBuffer | undefined>
   private readonly decoder?: OfflineAudioContext
@@ -70,7 +70,6 @@ export class Music {
   private buffers = new Map<Cue, AudioBuffer>()
   private longDrums?: AudioBuffer
   private release?: () => void
-  private openingEnds = Infinity
   private rolling?: { name: Build; end: number; extended: boolean; release?: (when?: number, fade?: number) => void }
 
   constructor() {
@@ -92,10 +91,9 @@ export class Music {
     const track = Math.min(5, Math.ceil(level / 2))
     if (track === this.track) return
     // Leave the previous loop playing until the new one can take over.
-    if (this.theme) this.play('waiting')
+    if (this.theme) this.changeTheme('waiting')
     this.track = track
     this.alternate = false
-    this.openingEnds = Infinity
     for (const name of trackCues) {
       this.buffers.delete(name)
       void this.load(name, track)
@@ -143,18 +141,16 @@ export class Music {
 
   // The audio clock pauses with browser autoplay restrictions. The two
   // highlights can then follow the voice even if the player spins immediately.
-  async intro(theme: 'start' | 'legendary', lead: number, enabled: boolean) {
+  async intro(theme: 'start' | 'waiting' | 'legendary', lead: number, announce: boolean) {
     const id = ++this.introId
-    this.voice?.stop()
-    this.voice = undefined
     this.alternate = false
-    this.play(theme)
-    if (this.backing) {
-      const now = this.backing.context.currentTime
-      this.backing.gain.cancelScheduledValues(now)
-      this.backing.gain.setTargetAtTime(1, now, 0.06)
+    // A quick restart can arrive while the title is queued or still speaking.
+    if (this.voiceClock) {
+      if (this.theme !== theme) this.play(theme)
+      return this.voiceClock
     }
-    const buffer = enabled && await this.recording
+    this.play(theme)
+    const buffer = announce && await this.recording
     // A restart can supersede an intro while the recording is decoding.
     if (id !== this.introId) return
     if (!buffer || !this.output || !this.backing) {
@@ -162,23 +158,25 @@ export class Music {
       return () => (performance.now() - start) / 1000 - lead
     }
     const ctx = this.output.context
-    const source = (this.voice = ctx.createBufferSource())
+    const source = ctx.createBufferSource()
     source.buffer = buffer
     source.connect(this.output)
     const start = ctx.currentTime + lead
     const gain = this.backing.gain
     gain.setTargetAtTime(0.38, start - 0.1, 0.05)
     gain.setTargetAtTime(1, start + buffer.duration - 0.28, 0.2)
+    this.voiceClock = () => ctx.currentTime - start
+    source.onended = () => { this.voiceClock = undefined }
     source.start(start)
-    return () => ctx.currentTime - start
+    return this.voiceClock
   }
 
   build(seconds: number, legendary: boolean) {
     if (!this.output) return
     const ctx = this.output.context
     const now = ctx.currentTime
-    // Keep the intro running and add only percussion under its melody.
-    const opening = this.theme === 'start' && now + seconds < this.openingEnds
+    // Percussion can span the natural handoff from the opening to the loop.
+    const opening = this.theme === 'start'
     const name = legendary ? 'drums' : opening ? 'rhythm' : this.alternate ? 'rise' : 'spin'
     if (!legendary && !opening) this.alternate = !this.alternate
     if (name !== 'rhythm') {
@@ -219,8 +217,13 @@ export class Music {
         build.release(when, spliceFade)
       } else build.release?.()
       this.rolling = undefined
-      if (this.theme === 'start' && name === 'waiting') return
     }
+    // Skip can arrive before the first reel starts, with no build to release.
+    if (this.theme === 'start' && name === 'waiting') return
+    this.changeTheme(name, playback)
+  }
+
+  private changeTheme(name: Theme, playback?: Playback) {
     if (this.theme === name && this.release && name !== 'start') return
     this.release?.()
     this.theme = name
@@ -234,10 +237,9 @@ export class Music {
     if (!buffer) return
     const when = playback.when ?? this.output.context.currentTime
     const origin = when - (playback.offset ?? 0)
-    if (name === 'start') this.openingEnds = origin + buffer.duration - 1.38
     const waiting = this.buffers.get('waiting')
     if (!waiting || name === 'waiting' || name === 'legendary') {
-      this.release = this.sound(name, { ...playback, ended: () => this.play('waiting') })
+      this.release = this.sound(name, { ...playback, ended: () => this.changeTheme('waiting') })
       return
     }
     // The bonus has a long recorded decay. For victory, blend its final

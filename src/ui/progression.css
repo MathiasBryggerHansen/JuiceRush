@@ -226,7 +226,6 @@
   box-shadow: 0 0 1em #ff9a3399, inset 0 0 0.8em #ff648833;
   text-align: center;
   font: bold 1.32cqw/1.2 Arial, sans-serif;
-  animation: boost-notice 5s forwards;
 }
 #boost-notice div {
   font-size: 1.3em;
@@ -241,15 +240,24 @@
 #boost-notice span {
   color: #b6faff;
 }
-body:has(#modal[open]) #boost-notice {
+/* Crossfade the title and reward together, including when a dialog pauses them. */
+main:has(#boost-notice) .title-art,
+#boost-notice {
+  animation: boost-notice 5s forwards;
+}
+main:has(#boost-notice) .title-art {
+  animation-name: title-return;
+}
+body:has(#modal[open]) :is(.title-art, #boost-notice) {
   animation-play-state: paused;
 }
 @keyframes boost-notice {
   95% { opacity: 1; }
   100% { opacity: 0; }
 }
-main:has(#boost-notice) .title-art {
-  visibility: hidden;
+@keyframes title-return {
+  0%, 95% { opacity: 0; }
+  100% { opacity: 1; }
 }
 @media (orientation: landscape) and (height > 570px) {
   .risk-slot:has(#boost-notice) {
