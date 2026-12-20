@@ -412,7 +412,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space') {
     if (choosing && (e.target as Element).closest?.('.hold, #cancel-pump')) return
-    if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #run-level')) return
+    if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #run-level, .tank, #spin-odds')) return
     if (
       e.target === el('#wallet') ||
       e.target === el('#bet-size') ||

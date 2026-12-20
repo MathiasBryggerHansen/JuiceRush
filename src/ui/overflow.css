@@ -468,6 +468,26 @@ dialog.overflow-alert {
 .tank .spend {
   z-index: 1;
 }
+@media (orientation: landscape) {
+  .tank .spend {
+    bottom: 1.52cqw;
+  }
+  #tanks:has(.tank-odds:not([hidden])) h2 {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: .12em;
+    font-size: 1.32cqw;
+  }
+  #tanks:has(.tank-odds:not([hidden])) h2::after {
+    content: '★ Legendary on 3';
+    width: 100%;
+    color: #ffe478;
+    text-align: center;
+    font: bold .94cqw/1.1 Arial, sans-serif;
+    -webkit-text-stroke: 0;
+    text-transform: none;
+  }
+}
 #risk:not(.forced):not(.pouring) span + span {
   color: #ffdf60;
 }
