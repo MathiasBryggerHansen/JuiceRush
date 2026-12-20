@@ -370,6 +370,12 @@
   -webkit-text-stroke: 0.04em;
   box-shadow: inset 0 0 0 1px #ffef90;
 }
+.gauge .rank.boosted i,
+.reel-map .badge.boosted {
+  background: linear-gradient(165deg, #edffff, #69f7ff 46%, #46afff 82%);
+  color: #141d51;
+  box-shadow: inset 0 0 0 1px #bcffff, 0 0 0 1px #251346;
+}
 #console.juicing #machine {
   filter: brightness(calc(1 + var(--charge, 0) * 0.28))
     drop-shadow(0 0 calc(var(--charge, 0) * 1.6cqw) #a88aff);

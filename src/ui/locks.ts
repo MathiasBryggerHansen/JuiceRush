@@ -16,7 +16,7 @@ import {
 import { collectionFruits } from '../engine/collection'
 import { loadLevel } from '../fx/pour'
 import { previewRisk, renderBalance } from './overflow'
-import { colors } from '../render/fruit'
+import { colors, displayTier } from '../render/fruit'
 import { amount, coin, el, icon, many } from './layout'
 
 const orangeSaving = (label: string) => `<em class="orange-saving" style="color:${colors[1]}">(${label})</em>`
@@ -110,7 +110,8 @@ export function renderLocks(
     const w = g.wheels[i],
       k = slot(w, row),
       f = w.strip[k]
-    const tier = w.tiers[k],
+    const base = w.tiers[k],
+      tier = displayTier(w, k),
       dry = w.dry?.[k]
     const candidate = plans[i]
     const pump = candidate && 'shortfalls' in candidate ? candidate : undefined
@@ -119,7 +120,7 @@ export function renderLocks(
     const orange = pump?.orangeSavings[row]
     const text = `${FRUITS[f]} on wheel ${i + 1}, ${['top', 'middle', 'bottom'][row]}`
     const status = dry ? 'shrivelled, inactive until Tier 1' : tier ? 'tier ' + tier : 'fresh'
-    let details = status
+    let details = tier > base ? `power tier ${tier}, base tier ${base}` : status
     if (f === 2 && tier)
       details +=
         ', collects ' +
@@ -128,11 +129,16 @@ export function renderLocks(
           .join(', ')
     const rate = f === 1 ? pump?.baseDiscount : pump?.discount
     if (rate) details += `, ${rate}% Pump discount`
-    if (short) details += `, need ${short} more juice for tier ${tier + 1}`
-    if (t)
-      details += draining
-        ? `, sell for ${t.amount} coins`
-        : `, spend ${t.amount} to reach tier ${tier + t.gained}${t.saved ? `, saving ${t.saved}` : ''}`
+    if (short) details += `, need ${short} more juice for ${tier > base ? 'base ' : ''}tier ${base + 1}`
+    let forecast = ''
+    if (t && pump) {
+      const target = displayTier(pump.wheel, k)
+      const purchased = pump.wheel.tiers[k]
+      forecast = target === tier ? 'Base ' + purchased : '×' + target
+      details += `, spend ${t.amount} to reach tier ${target}`
+      if (target > purchased || tier > base) details += ` (base tier ${purchased})`
+      if (t.saved) details += `, saving ${t.saved}`
+    } else if (t) details += `, sell for ${t.amount} coins`
     if (orange) details += ` (${orange} from Orange)`
     cell.disabled = busy
     cell.setAttribute('aria-label', `Inspect ${text}, ${details}`)
@@ -148,11 +154,11 @@ export function renderLocks(
       state = draining ? 'forecast reclaim' : 'forecast'
       badge = draining
         ? `<strong>+${amount(t.amount)}</strong>`
-        : `<span class="meter"></span><strong>${icon('up')}×${tier + t.gained}${orange ? orangeSaving('−' + amount(orange)) : ''}</strong>`
+        : `<span class="meter"></span><strong>${icon('up')}${forecast}${orange ? orangeSaving('−' + amount(orange)) : ''}</strong>`
     }
     gauges.push(`<div aria-hidden="true" class="gauge ${state}" data-wheel-index="${i}" data-fruit="${f}" style="grid-area:${row + 1}/${i + 1};--juice:${colors[f]};--fill:0%">
       ${badge}
-      <b class="${tier ? 'rank' : ''}" ${!tier ? 'hidden' : ''}><i>${tier || ''}</i></b></div>`)
+      <b class="${tier ? 'rank' : ''}${tier > base ? ' boosted' : ''}" ${!tier ? 'hidden' : ''}><i>${tier || ''}</i></b></div>`)
   })
   const reels = many('.reel')
   const cancel = el('#cancel-pump')
@@ -239,10 +245,11 @@ export function beginPour(transfers: Transfer[]) {
   el('#spin').innerHTML = '<span>Pumping up…</span>'
   const button = many('.hold')[index]
   button.innerHTML = icon('drop') + ' Filling'
-  return (fruit: number, progress: number, tier: number) => {
+  return (fruit: number, progress: number, tier: number, boosted: boolean) => {
     const gauge = gauges.find((g) => Number(g.dataset.fruit) === fruit)!
     gauge.style.setProperty('--fill', progress * 100 + '%')
     const badge = gauge.querySelector('b')!
+    badge.classList.toggle('boosted', boosted)
     if (tier && badge.textContent !== String(tier)) {
       badge.hidden = false
       badge.classList.add('rank')

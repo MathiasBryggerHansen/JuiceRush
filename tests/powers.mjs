@@ -33,6 +33,46 @@ try {
   await mkdir('.artifacts', { recursive: true })
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#spin:enabled')
+  // Overclock changes the artwork and powers, while Pump still buys base tiers.
+  const boosted = createGame(28)
+  boosted.juice[3] = 220
+  const reel = boosted.wheels[0]
+  reel.module = 'overclock'
+  reel.tiers.splice(0, 4, 2, 0, 4, 5)
+  reel.dry = reel.strip.map((_, k) => k === 4)
+  await load(boosted)
+  const ranks = page.locator('.gauge[data-wheel-index="0"] .rank')
+  assert.deepEqual(await ranks.allTextContents(), ['3', '1', '5'])
+  assert.equal(await page.locator('.gauge .rank.boosted:visible').count(), 3)
+  await shot('overclock')
+  await page.tap('.cell[data-i="0"][data-r="0"]')
+  assert.equal(await page.locator('.inspector .fruit').getAttribute('data-tier'), '3')
+  assert.match(await page.innerText('.inspector'), /Base tier 2/)
+  assert.match(await page.innerText('.inspector'), /Can stand in for Lemon, Orange, Grape/)
+  assert.equal(await page.locator('.inspector .guide-link').getAttribute('data-tier'), '3')
+  await shot('overclock-inspector')
+  await page.tap('#close')
+  await page.tap('#reels')
+  const strip = page.locator('.wheel:first-child .slot')
+  assert.deepEqual(await strip.locator('.badge').allTextContents(), reel.strip.flatMap((_, r) => {
+    const k = slot(reel, r - 6)
+    return reel.dry[k] ? [] : [String(Math.min(5, reel.tiers[k] + 1))]
+  }))
+  assert.equal(await strip.locator('.slash').count(), 1)
+  assert.equal(await strip.locator('.badge.boosted').count(), 13)
+  await shot('overclock-map')
+  await page.tap('#close')
+  assert.deepEqual(await read(), boosted)
+  await page.tap('#juice')
+  assert.match(await page.innerText('.gauge[data-wheel-index="0"][data-fruit="3"] strong'), /×4/)
+  await page.tap('.hold[data-i="0"]')
+  await page.tap('.hold[data-i="0"]')
+  await effect(1, '−15% Boost', 'overclock-discount')
+  await page.waitForSelector('#console:not([inert])')
+  juiceWheel(boosted, 0)
+  assert.deepEqual(await read(), boosted)
+  assert.deepEqual(await ranks.allTextContents(), ['4', '2', '5'])
+
   const g = createGame(17)
   g.wheels[1].stop = 14
   for (const [i, r, t] of [

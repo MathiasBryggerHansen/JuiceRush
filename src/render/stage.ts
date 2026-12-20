@@ -19,7 +19,6 @@ import {
   slot,
   sum,
   symbol,
-  tierAt,
   type Transfer,
   type Game,
   type Wheel,
@@ -35,7 +34,7 @@ import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops } from '../fx/challenge'
 import { juiceBall, stream } from '../fx/stream'
 import { infusion, liquid, motionBlur, plasma, shader, shrivel } from '../fx/shaders'
-import { artTier, colors, loadFruitTextures, shadowSize } from './fruit'
+import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
 import { taskCard } from '../ui/hud'
 import { heldMessage } from '../ui/panels'
@@ -297,10 +296,11 @@ export class Stage {
     const scroll = Math.floor(reel.d)
     reel.sprites.forEach((s, j) => {
       const row = j - 1
-      const f = symbol(w, row - scroll)
+      const k = slot(w, row - scroll)
+      const f = w.strip[k]
       const p = this.pos(i, row + reel.d - scroll)
-      const tier = tierAt(w, row - scroll)
-      const dry = w.dry?.[slot(w, row - scroll)]
+      const tier = displayTier(w, k)
+      const dry = w.dry?.[k]
       s.texture = dry ? this.textures.dry[f] : this.textures.tiers[artTier(tier)][f]
       s.position.set(p.x, p.y)
       const scale = this.size / Math.max(s.texture.width, s.texture.height)
@@ -456,7 +456,7 @@ export class Stage {
     before: Game,
     after: Game,
     moves: Transfer[],
-    update: (fruit: number, progress: number, tier: number) => void,
+    update: (fruit: number, progress: number, tier: number, boosted: boolean) => void,
   ) {
     this.preview(-1)
     if (this.reduceMotion.matches) return this.sync(after)
@@ -467,18 +467,19 @@ export class Stage {
     const wheel = before.wheels[index]
     const reel = this.reels[index]
     const cabinet = document.querySelector<HTMLElement>('#console')!
-    const discount = wheelDiscount(wheel,rulesFor(before))
+    const rules = rulesFor(before)
+    const discount = wheelDiscount(wheel, rules)
     if (discount && moves.some((t) => t.fruit !== 1)) {
       const row = [0, 1, 2].find(
-        (r) => activeSymbol(wheel, r) === 1 && tierDiscount(tierAt(wheel, r),rulesFor(before)) === discount,
+        (r) => activeSymbol(wheel, r) === 1 && tierDiscount(displayTier(wheel, slot(wheel, r)), rules) === discount,
       )!
       const origin = this.pos(index, row)
-      this.fx.signature(origin, 1, '−' + discount + '%', tierAt(wheel, row), this.size)
+      this.fx.signature(origin, 1, '−' + discount + '%', displayTier(wheel, slot(wheel, row)), this.size)
       for (const t of moves) {
         if (t.fruit !== 1) this.fx.pour(origin, this.pos(index, t.row), 1, this.size * 0.72, 4)
       }
     }
-    const flows = moves.map((t) => ({ ...t, ...pourSequence(wheel, t,rulesFor(before)) }))
+    const flows = moves.map((t) => ({ ...t, ...pourSequence(wheel, t, rules) }))
     const peak = Math.max(...flows.map((f) => f.strength))
     const saved = moves.reduce((n, t) => n + t.saved, 0)
     const end = Math.max(...flows.map((f) => f.end))
@@ -547,7 +548,8 @@ export class Stage {
             this.onBalance(f, before.juice[f] - used)
             stream(this.streams, center(tank.box), p, f, this.size, time - delay, stop - delay, force)
             if (time < arrival) return
-            update(f, fill, tier)
+            const power = displayTier(wheel, slot(wheel, row))
+            update(f, fill, power, power > tier)
             const sprite = reel.sprites[row + 1]
             const effect = this.infusions[f]
             effect.uniforms.uTime = time * (1 + force)
@@ -682,7 +684,8 @@ export class Stage {
   }
   private activate(g: Game, cell: Cell, f: number, figure: string) {
     const { wheel, row } = cell
-    const tier = tierAt(g.wheels[wheel], row)
+    const w = g.wheels[wheel]
+    const tier = displayTier(w, slot(w, row))
     const sprite = this.reels[wheel].sprites[row + 1]
     sprite.alpha = 1
     sprite.tint = 0xffffff

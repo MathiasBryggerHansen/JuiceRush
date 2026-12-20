@@ -21,7 +21,7 @@ import {
 } from '../engine/game'
 import { effect, powers, powerGuide } from './powers'
 import { watchDialog } from './dialog'
-import { colors } from '../render/fruit'
+import { colors, displayTier } from '../render/fruit'
 import { amount, bonusDrops, drop, el, icon, lifeCount, pic, strawberries } from './layout'
 
 function stakeTip({ rates, boost }: ReturnType<typeof triggerRates>) {
@@ -156,9 +156,10 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
   const w = g.wheels[i],
     k = slot(w, row),
     f = w.strip[k]
-  const tier = w.tiers[k],
+  const base = w.tiers[k],
+    tier = displayTier(w, k),
     discount = f === 1 ? plan.baseDiscount : plan.discount,
-    next = tier >= MAX_TIER ? null : upgradeCost(tier, discount, r)
+    next = base >= MAX_TIER ? null : upgradeCost(base, discount, r)
   const destination = plan.transfers.find((t) => t.fruit === f)
   const dry = w.dry?.[k]
   const spent = g.pours.find((t) => t.wheel === i && t.row === row)
@@ -172,7 +173,9 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
       if (!destination) return 'Insufficient juice after any reserved challenge stake.'
       if (destination.row !== row)
         return `The ${names[destination.row].toLowerCase()} ${FRUITS[f]} gets the juice first.`
-      return `Pump for ${exact(destination.amount)} → Tier ${tier + destination.gained}. ${exact(plan.juice[f])} left in the tank.${destination.saved ? ` Save ${exact(destination.saved)} juice.` : ''}`
+      const target = displayTier(plan.wheel, k)
+      const result = target === tier ? `Base tier ${plan.wheel.tiers[k]} (power stays at Tier ${tier})` : `Tier ${target}`
+      return `Pump for ${exact(destination.amount)} → ${result}. ${exact(plan.juice[f])} left in the tank.${destination.saved ? ` Save ${exact(destination.saved)} juice.` : ''}`
     }
     if (dry)
       return 'Pump to revive this copy. It contributes no juice while dry.'
@@ -184,6 +187,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     <p>${drop(f)} ${dry ? 'Inactive · costs 0' : '+1 juice per crossing'}</p></div></div>
     <div class="growth" style="--juice:${colors[f]}">
       <div><b>${dry ? 'Shrivelled · Tier 0' : tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>${next === null ? 'Max tier' : `Next · ${amount(next)} ${drop(f)}`}</span></div>
+      ${tier > base ? `<small>Base tier ${base} · Pump and Drain use this tier. The blue badge shows the boosted power.</small>` : ''}
       ${discount && next !== null ? `<small class="saving">${plan.baseDiscount ? 'Total' : 'Orange'} · ${discount}% off Pump</small>` : ''}
       ${dry ? '' : `<small>Drain <b>+${exact(saleValue(w,k,r))} coins</b> from this fruit.</small>`}
       <small>${hint()}</small>

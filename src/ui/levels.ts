@@ -21,7 +21,8 @@ import {
   thresholdsFor,
   type Module,
 } from '../engine/modules'
-import { coinCost, baseTicket, symbol, tierAt, type Game } from '../engine/game'
+import { coinCost, baseTicket, slot, type Game } from '../engine/game'
+import { displayTier } from '../render/fruit'
 import { scene, setWorld } from '../render/world'
 import { el, icon, pic, coin, treasure } from './layout'
 import { modal, openDialog } from './panels'
@@ -197,7 +198,7 @@ export function upgradePanel(g: Game, stake = 0, selected?: Module, focus?: numb
             w,
             i,
           ) => `<button data-install="${i}" data-id="${selected}" data-choice="${focus ?? ''}" ${picking || (!full && w.module) ? 'disabled' : ''}><b>R${i + 1}</b>
-      ${[0, 1, 2].map((r) => pic(symbol(w, r), tierAt(w, r), w.dry?.[(w.stop + r) % w.strip.length])).join('')}
+      ${[0, 1, 2].map((r) => slot(w, r)).map((k) => pic(w.strip[k], displayTier(w, k), w.dry?.[k])).join('')}
       <small>${w.module ? modules[w.module][1] : 'Install'}</small></button>`,
         )
         .join('')}</div>

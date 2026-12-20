@@ -1,4 +1,6 @@
 import { Rectangle, Texture } from 'pixi.js'
+import type { Wheel } from '../engine/game'
+import { fruitTier } from '../engine/modules'
 import atlas from '../assets/fruit-cutouts.webp'
 import drained from '../assets/fruit-drained.webp'
 import baskets from '../assets/fruit-baskets.webp'
@@ -17,6 +19,9 @@ const sheets = [atlas, upgradedAtlas, tier2, tier3, tier4, tier5]
 // Grape and Cherry each have a horizontal strip with one frame per power tier.
 const strips = new Map([[2, baskets], [3, cherries]])
 export const artTier = (tier: number) => Math.min(tier, sheets.length - 1)
+
+// Show the active power. Pump prices and Drain values still use the stored tier.
+export const displayTier = (w: Wheel, k: number) => w.dry?.[k] ? 0 : fruitTier(w, k)
 
 // Fresh and drained sheets have 512px cells. Power sheets have 384px cells.
 function frame(tier: number, f: number) {
