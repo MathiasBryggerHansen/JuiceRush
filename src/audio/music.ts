@@ -21,6 +21,8 @@ const levels = {
 type Cue = keyof typeof levels
 type Build = 'rhythm' | 'spin' | 'rise' | 'drums'
 type Theme = Exclude<Cue, Build>
+const loopKey = 'juice-rush.music'
+type LoopPosition = { track: number; name: 'waiting' | 'legendary'; offset: number }
 const trackCues = ['waiting', 'start', 'spin', 'rise', 'bonus', 'legendary'] as const
 
 // Downbeats within each clip. Keep the recorded tail beyond the landing.
@@ -70,6 +72,8 @@ export class Music {
   private buffers = new Map<Cue, AudioBuffer>()
   private longDrums?: AudioBuffer
   private release?: () => void
+  private loopPosition?: () => LoopPosition | undefined
+  private resume?: LoopPosition
   private rolling?: { name: Build; end: number; extended: boolean; release?: (when?: number, fade?: number) => void }
 
   constructor() {
@@ -85,6 +89,24 @@ export class Music {
       })
     // The title percussion and both sides of the challenge splice are shared.
     for (const name of ['rhythm', 'drums', 'victory'] as const) void this.load(name)
+    window.addEventListener('pagehide', () => {
+      try {
+        const loop = this.loopPosition?.()
+        if (loop) sessionStorage.setItem(loopKey, JSON.stringify(loop))
+        else sessionStorage.removeItem(loopKey)
+      } catch {
+        // Audio still works when the browser blocks storage.
+      }
+    })
+  }
+
+  restoreLoop() {
+    try {
+      const saved = sessionStorage.getItem(loopKey)
+      if (saved) this.resume = JSON.parse(saved)
+    } catch {
+      this.resume = undefined
+    }
   }
 
   setLevel(level: number) {
@@ -271,7 +293,23 @@ export class Music {
     when ??= ctx.currentTime
     const source = ctx.createBufferSource()
     source.buffer = buffer
-    source.loop = name === 'waiting' || name === 'legendary'
+    // Apply the saved position only if the first cue is the same loop.
+    const saved = this.resume
+    this.resume = undefined
+    if (name === 'waiting' || name === 'legendary') {
+      source.loop = true
+      const track = this.track
+      if (
+        saved?.track === track && saved.name === name &&
+        Number.isFinite(saved.offset) && saved.offset >= 0 && saved.offset < buffer.duration
+      ) offset = saved.offset
+      const start = when
+      this.loopPosition = () => {
+        const elapsed = ctx.currentTime - start
+        if (elapsed < 0) return
+        return { track, name, offset: (offset + elapsed) % buffer.duration }
+      }
+    }
     const volume = ctx.createGain()
     volume.gain.value = 0
     volume.gain.setTargetAtTime(levels[name], when, attack)
@@ -280,6 +318,7 @@ export class Music {
     source.onended = ended ?? null
     source.start(when, offset)
     return (end = ctx.currentTime, fade = 0.09) => {
+      if (source.loop) this.loopPosition = undefined
       source.onended = null
       volume.gain.cancelScheduledValues(end)
       volume.gain.setTargetAtTime(0, end, fade)

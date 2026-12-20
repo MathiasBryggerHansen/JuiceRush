@@ -634,7 +634,9 @@ async function start() {
   render(game, ready, busy, percent)
   await stage.init()
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
-  startIntro(navigation?.type === 'reload' ? 'reload' : 'opening')
+  const reload = navigation?.type === 'reload'
+  if (reload) audio.music.restoreLoop()
+  startIntro(reload ? 'reload' : 'opening')
   renderSound(audio.playing)
   cabinet.inert = false
   if (location.hash.startsWith('#rules/')) void showGuide(location.hash.slice(7))

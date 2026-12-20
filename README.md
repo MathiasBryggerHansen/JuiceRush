@@ -157,7 +157,7 @@ The excess over the affected tank’s starting balance goes into the stake. With
 
 The 5.2-second opening plays five pulses on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin, Pump and Drain unlock when the last pulse settles, even if the melody is still playing. Reduced motion skips the opening animation and the wait.
 
-Music starts automatically with the game. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
+Music starts automatically with the game. Refreshing the browser skips the opening melody and spoken title. The waiting or Legendary loop picks up where it left off if the tab saved its position. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
 
 Star Token plays when a match pays coins. A multi-line combo or a paid match of four or more symbols ends with Starburst on the final paying match. Both sounds follow the speaker setting. If a clip hasn't loaded, the win chord still plays.
 
