@@ -443,7 +443,7 @@ dialog.overflow-alert {
 #spin-odds:disabled .icon {
   display: none;
 }
-#spin-odds:not([hidden]) + #spin > span {
+#spin-odds:not([hidden]) + #spin:where(:not(.alt, .dry-warning, .pump-preview)) > span {
   font-size: 2.85cqw;
 }
 #spin-odds:not([hidden]) + #spin {
@@ -530,7 +530,7 @@ dialog.overflow-alert {
     flex-basis: 4.65cqw;
     margin-bottom: .5cqw;
   }
-  #spin-odds:not([hidden]) + #spin > span {
+  #spin-odds:not([hidden]) + #spin:where(:not(.alt, .dry-warning, .pump-preview)) > span {
     font-size: 5.4cqw;
   }
   .tank-odds {
@@ -578,7 +578,7 @@ dialog.overflow-alert {
     flex-direction: row;
     gap: .4cqw;
   }
-  #spin-odds:not([hidden]) + #spin > span {
+  #spin-odds:not([hidden]) + #spin:where(:not(.alt, .dry-warning, .pump-preview)) > span {
     font-size: 1.57cqw;
   }
 }

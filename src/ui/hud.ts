@@ -196,8 +196,8 @@ export function render(
           : `<span>${icon('spin')} Spin</span><small>${coinCost(g)} coins</small>`
   renderLegendary(g, ready, busy, percent)
   const projected = renderLocks(g, busy, percent, choosing, wheel, confirming ? 'confirm' : 'preview')
-  renderSpinOdds(ready && !busy && !need && !pick && !swap && !g.freeSpins &&
-    !g.last?.offer && g.levelSpins < levelLength ? g : null, choosing, projected === g ? undefined : wheel)
+  renderSpinOdds(ready && !busy && !need && !swap && !g.freeSpins &&
+    !g.last?.offer && g.levelSpins < levelLength ? g : null, choosing, projected === g ? undefined : wheel ?? g.locks[0])
   const visible = counts(projected)
   const collected = regularCollection(projected)
   const ticket = coinCost(projected)
