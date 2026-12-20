@@ -4,6 +4,7 @@ import {
   collectionSources,
   regularCollection,
   completionBonus,
+  isBigWin,
   kiwiFlavor,
   matchPowers,
   wheelDiscount,
@@ -1151,6 +1152,8 @@ export class Stage {
           this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
         }, [], cursor)
       }
+      // Resolve a combo with one fanfare on the last paying match.
+      const finale = isBigWin(result) ? result.hits.filter((hit) => hit.paid > 0).at(-1) : undefined
       for (const hit of result.hits) {
         const { line, start, length, fruit: f, blocked } = hit
         const at = (j: number) => this.pos(j, LINES[line][j])
@@ -1190,7 +1193,7 @@ export class Stage {
         tl.call(
           () => {
             this.fx.impact(strength, tl)
-            this.audio.chord(strength)
+            if (hit.paid > 0) this.audio.payout(strength, hit === finale)
             this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
             const gross = Math.round(rulesFor(after).base[f] * rulesFor(after).streak[length] * result.combo)
             const base = (gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)) * (bet || result.free ? 1 : before.bet)

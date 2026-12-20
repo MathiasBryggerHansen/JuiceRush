@@ -772,6 +772,10 @@ function lineHits(g: Game, line: number) {
   return best[0].hits
 }
 
+export function isBigWin(result: Result) {
+  return result.combo > 1 || result.hits.some((hit) => !hit.blocked && hit.length >= 4)
+}
+
 // Evaluate the visible board without advancing the run or consuming randomness.
 export function scoreBoard(g: Game, _ticket?: number[]) {
   const hits = g.lines.flatMap((line) => lineHits(g, line))

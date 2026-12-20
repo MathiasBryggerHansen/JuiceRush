@@ -24,6 +24,7 @@ import {
   createRun,
   RULES,
   hold,
+  isBigWin,
   juiceWheel,
   livesLeft,
   recovery,
@@ -332,7 +333,7 @@ async function commit() {
   el('#paytable').classList.remove('hot')
   render(before, ready, busy, percent)
   const landed = [...before.locks]
-  const big = r.combo > 1 || r.hits.some((h) => !h.blocked && h.length >= 4)
+  const big = isBigWin(r)
   await stage.play(
     before,
     game,

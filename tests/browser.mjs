@@ -19,10 +19,13 @@ await page.addInitScript(() => {
   const start = AudioBufferSourceNode.prototype.start
   window.rolling = 0
   window.music = []
+  window.coinCues = []
   window.announcements = []
   AudioBufferSourceNode.prototype.start = function (...args) {
     if (Math.abs(this.buffer?.duration - 2.256) < 0.001) {
       window.announcements.push({ clock: this.context, start: args[0] })
+    } else if (this.buffer?.numberOfChannels === 2 && this.buffer.duration < 1) {
+      window.coinCues.push(Math.round(this.buffer.duration * 1000))
     } else if (this.buffer?.numberOfChannels === 2) {
       const [when, offset] = args
       window.music.push({ duration: this.buffer.duration, delay: when - this.context.currentTime, offset })
@@ -487,6 +490,7 @@ try {
   await click('#skip')
   await done()
   assert((await read()).last.hits.every((h) => h.paid === 0))
+  assert.deepEqual(await page.evaluate(() => window.coinCues), [])
   // A three-tier jump should remove the risk without touching the stake for a spin.
   const jump = createGame(112)
   jump.juice[5] = 725
@@ -572,6 +576,7 @@ try {
   await done()
   spin(timed)
   assert.deepEqual(await read(), timed)
+  assert.deepEqual(await page.evaluate(() => window.coinCues), [680], 'Star Token on a three-symbol win')
   const deck = createGame(925)
   deck.wheels.forEach((w) => w.tiers.fill(2))
   deck.juice.fill(0)
@@ -805,6 +810,7 @@ try {
   await done()
   assert.equal(await page.locator('.combo, .task.expired').count(), 0)
   assert.match(await page.textContent('#spin-result'), /1.5× combo.*Lemon task expired/)
+  assert.deepEqual(await page.evaluate(() => window.coinCues), [680, 755], 'Starburst closes the combo')
   await click('#last')
   assert.match(await text('.details'), /Expired/)
   await click('#close')

@@ -2,6 +2,8 @@ import { reelBuffer, roll } from './reel'
 import { Music } from './music'
 import { victoryBeat } from './timing'
 import type { ReelMotion } from '../fx/reel'
+import starToken from '../assets/coins/star-token.wav'
+import starburst from '../assets/coins/starburst.wav'
 
 // Short enveloped voices, with a compressor so dense cascades stay comfortable.
 export class Synth {
@@ -11,6 +13,7 @@ export class Synth {
   private master?: GainNode
   private noise?: AudioBuffer
   private mechanism?: AudioBuffer
+  private coins = new Map<string, AudioBuffer>()
   private wheels = new Map<number, () => void>()
   constructor(public enabled: boolean, private onStateChange: () => void) {}
 
@@ -22,6 +25,13 @@ export class Synth {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
+      for (const url of [starToken, starburst]) {
+        fetch(url)
+          .then((response) => response.arrayBuffer())
+          .then((bytes) => ctx.decodeAudioData(bytes))
+          .then((buffer) => this.coins.set(url, buffer))
+          .catch(() => console.warn('Coin sound unavailable', url))
+      }
       ctx.addEventListener('statechange', this.onStateChange)
       this.bus = ctx.createGain()
       this.master = ctx.createGain()
@@ -165,6 +175,19 @@ export class Synth {
       this.tone(hz, hz, 0.85, 0.105, 'triangle', delay, pan)
       this.tone(hz * 2.004, hz * 2, 0.65, 0.035, 'sine', delay, -pan)
     })
+  }
+  payout(power: number, large: boolean) {
+    if (!this.enabled || !this.ctx) return
+    this.chord(power)
+    const buffer = this.coins.get(large ? starburst : starToken)
+    if (!buffer) return
+    const source = this.ctx.createBufferSource()
+    const gain = this.ctx.createGain()
+    source.buffer = buffer
+    gain.gain.value = large ? 0.78 : 0.6
+    source.connect(gain).connect(this.bus!)
+    // Star Token answers the chord. Starburst fills the entire payout beat.
+    source.start(this.ctx.currentTime + (large ? 0 : 0.12))
   }
   chord(power = 1) {
     const notes = [0, 4, 7, 12, 16, 19, 24, 28]

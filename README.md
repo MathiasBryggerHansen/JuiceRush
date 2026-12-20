@@ -155,6 +155,8 @@ The 5.2-second opening plays five pulses on load and restart. While **Get ready�
 
 Music starts automatically with the game. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
 
+Star Token plays when a match pays coins. A multi-line combo or a paid match of four or more symbols ends with Starburst on the final paying match. Both sounds follow the speaker setting. If a clip hasn't loaded, the win chord still plays.
+
 The title highlights follow the spoken words in [juicerush.wav](src/assets/juicerush.wav) at the original playback speed. The music dips under the voice. The speaker button controls the voice, music and effects.
 
 Levels 1–2 use the original *Jackpot 80s*. Levels 3–4, 5–6 and 7–8 use tracks 2, 3 and 4 respectively. Level 9 and all later levels use track 5, even when the scenery cycles. Choosing a card at a music change blends into the new loop. Reloading a run selects its current arrangement.
