@@ -223,7 +223,7 @@ try {
   assert(await upgrade.isEnabled())
   await upgrade.click()
   assert.equal(await page.locator('.hold.can-juice').count(), 7)
-  assert.equal(await page.locator('.gauge.forecast .up').count(), 18)
+  assert.equal(await page.locator('.gauge.forecast .tier-path .advance').count(), 18)
   assert(await page.locator('#juice .x').isVisible())
   assert(await page.locator('#skip').isHidden())
   await shot('pump-all')
@@ -510,13 +510,16 @@ try {
   assert.match(await text('#risk'), /12% Overflow/i)
   assert.match(await text('#risk'), /0% risk/i)
   assert.match(await text('#spin'), /Save 300 juice/i)
-  assert.match(await text('.gauge[data-wheel-index="1"][data-fruit="5"] strong'), /×4/)
+  const jumping = page.locator('.gauge[data-wheel-index="1"][data-fruit="5"]')
+  assert.deepEqual(await jumping.locator('.tier-source, .destination').allTextContents(), ['1', '4'])
   await shot('jump-preview')
   await lock(1)
   await lock(1)
   juiceWheel(jump, 1)
   await page.waitForSelector('#popups span')
   assert.match(await text('#popups'), /300 JUICE SAVED/)
+  assert.equal(await jumping.locator('.rank:visible').textContent(), '4')
+  assert(await jumping.evaluate(node => node.classList.contains('arrived')))
   await page.waitForSelector('#console:not([inert])')
   assert.deepEqual(await read(), jump)
   assert.equal(await text('.tank:last-child strong'), '50')
@@ -715,6 +718,7 @@ try {
       .locator('main, #board, #holds, #spin, #gauges')
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
   for (const viewport of [
+    { width: 320, height: 568 },
     { width: 390, height: 844 },
     { width: 1366, height: 768 },
   ]) {
@@ -730,10 +734,9 @@ try {
     assert.match(await text('#withdraw'), /Drain/i)
     await upgrade.click()
     assert.match(await text('#spin'), /Pump wheel 7/i)
-    assert.deepEqual(await page.locator('.gauge.forecast[data-wheel-index="6"] strong').allTextContents(), [
-      '×5',
-      '×1',
-    ])
+    const changes = page.locator('.gauge.forecast[data-wheel-index="6"] .tier-path')
+    assert.deepEqual(await changes.locator('.tier-source').allTextContents(), ['0', '0'])
+    assert.deepEqual(await changes.locator('.destination').allTextContents(), ['5', '1'])
     assert(await page.locator('.hold.can-juice').nth(6).isEnabled())
     assert.deepEqual(await read(), partial)
     for (const i of [0, 1, 2]) await page.locator('.line').nth(i).click()
@@ -759,6 +762,8 @@ try {
     await upgrade.click()
     await page.locator('.hold').nth(4).hover()
     assert.deepEqual(await page.locator('.gauge .orange-saving').allTextContents(), ['(−34)', '(−4)'])
+    assert(await page.locator('.tier-change').evaluateAll(nodes => nodes.every(node =>
+      node.scrollWidth <= node.clientWidth && node.offsetHeight <= node.closest('#gauges').clientHeight / 3)))
     assert.match(await text('#spin'), /Save 113 juice\s+\(38 from Orange\)/)
     assert(await page.locator('.gauge .orange-saving').evaluateAll(nodes => nodes.every(node =>
       getComputedStyle(node).color === 'rgb(255, 150, 39)' &&

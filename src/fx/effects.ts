@@ -129,8 +129,8 @@ export class Effects {
     s.removeFromParent()
     this.free.push(s)
   }
-  burst(p: Point, f: number, size: number, count: number) {
-    const flare = this.get('flare', p, size * 2, colors[f])
+  burst(p: Point, f: number, size: number, count: number, tint = colors[f]) {
+    const flare = this.get('flare', p, size * 2, tint)
     gsap.to(flare, { alpha: 0, duration: 0.48, onComplete: () => this.release(flare) })
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.32,
@@ -139,7 +139,7 @@ export class Effects {
         i % 3 ? 'spark' : 'flare',
         p,
         (0.09 + Math.random() * 0.34) * size,
-        i % 3 ? colors[f] : '#ffffff',
+        i % 3 ? tint : '#ffffff',
       )
       gsap.to(s, {
         x: p.x + Math.cos(a) * dist,

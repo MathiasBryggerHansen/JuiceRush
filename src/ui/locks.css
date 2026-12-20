@@ -265,22 +265,8 @@
 .gauge strong:empty {
   display: none;
 }
-.gauge:has(.meter) {
-  padding: 0 0.8cqw 0.62cqw;
-  min-width: 0;
-  min-height: 3.7cqw;
-}
-.meter {
-  flex: 1;
-  height: max(4px, 0.91cqw);
-  border-radius: 1em;
-  overflow: hidden;
-  box-shadow:
-    0 0 0 1px #0e072c,
-    0 0 0 2px #cbd5ff4d;
-  background: color-mix(in srgb, var(--juice) 40%, #070420c9);
-}
 .gauge.forecast,
+.gauge.pouring,
 .gauge.shortfall {
   justify-content: center;
   min-width: 0;
@@ -289,21 +275,44 @@
 }
 .gauge.forecast .meter,
 .gauge.forecast .rank,
+.gauge.pouring:not(.arrived) .rank,
 .gauge.shortfall .rank {
   display: none;
 }
-#gauges .forecast:not(.reclaim) strong {
+#gauges .tier-change {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
   max-width: 98%;
-  gap: 0.12em;
-  color: #efffff;
+  padding: 0.14em 0.17em 0.14em 0.52em;
+  color: #dad8ef;
   background: #101539;
   box-shadow:
     inset 0 0 0 1px #63e9ff,
     0 0.12em 0.26em #080520;
+}
+.tier-path {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+}
+.tier-source {
+  font-size: 0.94em;
+}
+.tier-source.revival,
+.tier-change small {
+  font-size: 0.83em;
+}
+.tier-path .advance {
+  width: 1.04em;
+  height: 1.04em;
+  color: #72f6ff;
+  stroke-width: 3.4;
+}
+#gauges .tier-change:has(small, .orange-saving) {
+  border-radius: 0.76em;
+  padding: 0.19em 0.34em;
+  gap: 0.08em;
 }
 .orange-saving {
   font-style: normal;
@@ -314,12 +323,6 @@
 }
 #spin .orange-saving {
   display: block;
-}
-.gauge.forecast .up {
-  width: 1em;
-  height: 1em;
-  stroke-width: 3.2;
-  color: #63f4ff;
 }
 .gauge.shortfall strong {
   font-size: 0.86em;
@@ -334,14 +337,35 @@
   background: #100d30e0;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice) 64%, transparent);
 }
+.gauge.pouring {
+  position: relative;
+}
+.pouring .orange-saving {
+  display: none;
+}
 .pouring .meter {
-  height: max(6px, 1.15cqw);
-  box-shadow:
-    0 0 0 1px #0e072c,
-    0 0 1.4cqw var(--juice);
+  width: 100%;
+  margin: 0.16em 0.32em 0.12em 0;
+  height: 0.36em;
+  border-radius: 1em;
+  box-shadow: 0 0 0 1px #8988bd;
   background:
     linear-gradient(180deg, #fff8, transparent 50%),
     linear-gradient(to right, var(--juice) var(--fill), #0c0a23 var(--fill));
+}
+.arrived .rank {
+  position: absolute;
+  right: 0.65cqw;
+  bottom: 0.66cqw;
+}
+.arrived .destination {
+  visibility: hidden;
+}
+.arrived .tier-change {
+  animation: tier-fade 180ms ease-out forwards;
+}
+@keyframes tier-fade {
+  to { opacity: 0; transform: translateX(-0.45em) scale(0.82); }
 }
 .gauge b {
   width: 1.8em;
@@ -356,21 +380,27 @@
     0 0 0 0.085em #110826,
     0 0.12em 0.25em #030017b0;
 }
-.gauge i:not(.droplet) {
+.gauge .rank i,
+.gauge .destination {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
   border-radius: 50%;
-  background: #150f32;
-}
-.gauge .rank i {
+  font-style: normal;
   background: linear-gradient(165deg, #fffcd0, #ffdb3d 46%, #ff9528 82%);
   color: #4a143c;
   -webkit-text-stroke: 0.04em;
   box-shadow: inset 0 0 0 1px #ffef90;
 }
+.gauge .rank i {
+  width: 100%;
+  height: 100%;
+}
+.gauge .destination {
+  width: 1.46em;
+  height: 1.46em;
+}
 .gauge .rank.boosted i,
+.gauge .destination.boosted,
 .reel-map .badge.boosted {
   background: linear-gradient(165deg, #edffff, #69f7ff 46%, #46afff 82%);
   color: #141d51;
@@ -423,15 +453,14 @@
     gap: 0.36cqw;
     padding: 0 0.68cqw 0.8cqw;
   }
-  .gauge:has(.meter) {
-    padding: 0 0.68cqw 0.8cqw;
-    min-height: 4.5cqw;
-  }
   .hold.can-juice {
     font-size: 2.52cqw;
   }
   #console .hold.confirm-pump {
     font-size: 2.15cqw;
+  }
+  #console.juicing .hold.can-juice {
+    font-size: 2.12cqw;
   }
   #console .confirm-pump .icon {
     display: none;
@@ -446,10 +475,29 @@
     font-size: 0.94em;
     padding: 0.2em 0.32em;
   }
-  .gauge.forecast {
+  .gauge.forecast,
+  .gauge.pouring {
     font-size: 3cqw;
   }
+  #gauges .tier-change {
+    font-size: 1em;
+    padding-inline: 0.4em 0.16em;
+  }
+  #gauges .tier-change:has(small, .orange-saving) {
+    font-size: 0.93em;
+    padding: 0.14em 0.25em;
+  }
+  .tier-path {
+    gap: 0.15em;
+  }
+  .tier-path .advance {
+    width: 0.96em;
+  }
+  .tier-source.revival {
+    font-size: 0.78em;
+  }
   .gauge b {
+    font-size: 3cqw;
     width: 1.61em;
     height: 1.61em;
   }

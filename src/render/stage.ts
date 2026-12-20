@@ -456,7 +456,7 @@ export class Stage {
     before: Game,
     after: Game,
     moves: Transfer[],
-    update: (fruit: number, progress: number, tier: number, boosted: boolean) => void,
+    update: (fruit: number, progress: number, tier: number, boosted: boolean, arrived: boolean) => void,
   ) {
     this.preview(-1)
     if (this.reduceMotion.matches) return this.sync(after)
@@ -528,7 +528,8 @@ export class Stage {
             wheel.tiers[k] = frame.tier
             changed = true
             const scale = 0.63 + 0.75 * frame.force
-            this.fx.burst(this.pos(index, row), fruit, this.size * scale, Math.round(10 + frame.force * 26))
+            const tint = frame.index === gained ? '#ffcf42' : undefined
+            this.fx.burst(this.pos(index, row), fruit, this.size * scale, Math.round(10 + frame.force * 26), tint)
             this.audio.note(Math.min(6, frame.index + row - 1), 1 + frame.force * 2)
             if (frame.index === gained && fruit === 5) this.fx.crown(this.pos(index, row), this.size * 0.44)
           })
@@ -549,7 +550,7 @@ export class Stage {
             stream(this.streams, center(tank.box), p, f, this.size, time - delay, stop - delay, force)
             if (time < arrival) return
             const power = displayTier(wheel, slot(wheel, row))
-            update(f, fill, power, power > tier)
+            update(f, fill, power, power > tier, time >= stop)
             const sprite = reel.sprites[row + 1]
             const effect = this.infusions[f]
             effect.uniforms.uTime = time * (1 + force)

@@ -19,7 +19,8 @@ import { previewRisk, renderBalance } from './overflow'
 import { colors, displayTier } from '../render/fruit'
 import { amount, coin, el, icon, many } from './layout'
 
-const orangeSaving = (label: string) => `<em class="orange-saving" style="color:${colors[1]}">(${label})</em>`
+const orangeSaving = (label: string, compact = false) =>
+  `<em class="orange-saving" style="color:${colors[1]}">${compact ? label : '(' + label + ')'}</em>`
 
 function modeButton(
   button: HTMLButtonElement,
@@ -134,9 +135,21 @@ export function renderLocks(
     if (t && pump) {
       const target = displayTier(pump.wheel, k)
       const purchased = pump.wheel.tiers[k]
-      forecast = target === tier ? 'Base ' + purchased : '×' + target
-      details += `, spend ${t.amount} to reach tier ${target}`
-      if (target > purchased || tier > base) details += ` (base tier ${purchased})`
+      // When a reel already grants the destination power, only the base tier changes.
+      const baseOnly = target === tier
+      const from = dry ? 'Dry' : baseOnly ? base : tier
+      const to = baseOnly ? purchased : target
+      const boosted = !baseOnly && target > purchased
+      const saving = orange ? orangeSaving('−' + amount(orange), baseOnly) : ''
+      forecast = `<strong class="tier-change">
+        ${baseOnly ? `<small>Base ${saving}</small>` : ''}
+        <span class="tier-path"><span class="tier-source${dry ? ' revival' : ''}">${from}</span>${icon('advance')}<i class="destination${boosted ? ' boosted' : ''}">${to}</i></span>
+        ${baseOnly ? '' : saving}
+        <span class="meter"></span>
+      </strong>`
+      details += `, spend ${t.amount} to upgrade ${baseOnly ? 'base ' : ''}tier from ${from} to ${to}`
+      if (baseOnly) details += ` (power stays at tier ${tier})`
+      else if (target > purchased || tier > base) details += ` (base tier ${purchased})`
       if (t.saved) details += `, saving ${t.saved}`
     } else if (t) details += `, sell for ${t.amount} coins`
     if (orange) details += ` (${orange} from Orange)`
@@ -154,7 +167,7 @@ export function renderLocks(
       state = draining ? 'forecast reclaim' : 'forecast'
       badge = draining
         ? `<strong>+${amount(t.amount)}</strong>`
-        : `<span class="meter"></span><strong>${icon('up')}${forecast}${orange ? orangeSaving('−' + amount(orange)) : ''}</strong>`
+        : forecast
     }
     gauges.push(`<div aria-hidden="true" class="gauge ${state}" data-wheel-index="${i}" data-fruit="${f}" style="grid-area:${row + 1}/${i + 1};--juice:${colors[f]};--fill:0%">
       ${badge}
@@ -240,21 +253,30 @@ export function beginPour(transfers: Transfer[]) {
   for (const gauge of gauges) {
     gauge.classList.replace('forecast', 'pouring')
     tanks[Number(gauge.dataset.fruit)].classList.add('drained')
-    gauge.querySelector('strong')!.textContent = ''
   }
   el('#spin').innerHTML = '<span>Pumping up…</span>'
   const button = many('.hold')[index]
   button.innerHTML = icon('drop') + ' Filling'
-  return (fruit: number, progress: number, tier: number, boosted: boolean) => {
+  return (fruit: number, progress: number, tier: number, boosted: boolean, arrived: boolean) => {
     const gauge = gauges.find((g) => Number(g.dataset.fruit) === fruit)!
+    if (gauge.classList.contains('arrived')) return
     gauge.style.setProperty('--fill', progress * 100 + '%')
+    if (!arrived) return
+    const target = gauge.querySelector('.destination')!.getBoundingClientRect()
+    gauge.classList.add('arrived')
     const badge = gauge.querySelector('b')!
+    badge.hidden = false
+    badge.classList.add('rank')
     badge.classList.toggle('boosted', boosted)
-    if (tier && badge.textContent !== String(tier)) {
-      badge.hidden = false
-      badge.classList.add('rank')
-      badge.querySelector('i')!.textContent = String(tier)
-    }
+    badge.querySelector('i')!.textContent = String(tier)
+    const end = badge.getBoundingClientRect()
+    const dx = target.x + target.width / 2 - end.x - end.width / 2
+    const dy = target.y + target.height / 2 - end.y - end.height / 2
+    badge.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${target.width / end.width})` },
+      { transform: 'scale(1.22)', offset: 0.68, filter: 'brightness(1.4)' },
+      { transform: 'scale(1)' },
+    ], { duration: 320, easing: 'ease-out' })
   }
 }
 

@@ -135,6 +135,7 @@ try {
     await click('#juice')
     assert(await page.locator('#withdraw').isDisabled())
     assert.equal(await page.locator('.gauge.forecast[data-wheel-index="4"]').count(), 2)
+    assert.deepEqual(await page.locator('.gauge[data-wheel-index="4"] .tier-source').allTextContents(), ['Dry', 'Dry'])
     const select = () => phone ? page.locator(wheel).tap() : click(wheel)
     await select()
     assert.deepEqual(await read(), g)
