@@ -66,7 +66,9 @@ The opening Cherry task and around one in four replacements carry a gold bolt. S
 
 ## Levels
 
-After **20 regular spins**, resolve any pending challenge and play an upgrade spin. The Level button shows the target fruit ahead of time. Choose Free, 25, 75, 225 or 675 coins. Each step lowers the collection thresholds by one, down to a minimum of one for Rare. Higher stakes can be unaffordable. The odds include the selected lines, locked fruit, baskets and Magnet. This spin consumes the quoted stake once and awards only an upgrade. It pauses tasks and pressure.
+After **20 regular spins**, resolve any pending challenge and play an upgrade spin. The Level button shows the target fruit ahead of time. Play free or stake **30, 90, 270 or 810 coins** after Level 1. The first paid stake rises by 10 coins after Level 2, another 20 after Level 3, another 30 after Level 4 and so on. The other stakes stay at 3×, 9× and 27× that price. Piggy Bank credit can cover up to the highest stake for the level.
+
+Each step lowers the collection thresholds by one, down to a minimum of one for Rare. The odds include the selected lines, locked fruit, baskets and Magnet. This spin consumes the quoted stake once and awards only an upgrade. It pauses tasks and pressure.
 
 Choose from three upgrades and install one on a reel. There are **36 upgrades** across Uncommon, Rare, Epic and Legendary. Fill empty reels first. Once all seven are full you can replace any one. Drain leaves the upgrade in place. The result and installation survive reload. Finally choose a level card to change the rules of the run. The card preview includes the next ticket price.
 

@@ -172,7 +172,7 @@ function topicBody(g: Game, page: Topic) {
       <div class="rule-example"><h4>Level ${levelOf(g)} · ${g.levelSpins}/${levelLength} regular spins</h4>
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>
-      <h4>Upgrade spin</h4><p>The fruit beside Level is your target. Adjust lines and Locks to collect it when the reels land. Play free or stake coins to lower the thresholds. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
+      <h4>Upgrade spin</h4><p>The fruit beside Level is your target. Adjust lines and Locks to collect it when the reels land. Play free or stake coins to lower the targets. Stakes cost more each level. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
       <p>Pick from three upgrades. Two match your earned rarity and one can be a lower rarity. Fill all seven reels before replacing an upgrade. Tap a badge to inspect it.</p><h4>Choose one of three cards</h4><p>Read both effects. The perk and the penalty last for the rest of the run. A fruit surcharge adds to the level price. Inspect the machine first to compare your next ticket before you choose.</p>
       ${question('When does my next level start?', '<p>Challenge spins pause the counter. If a challenge appears on the final spin, play it or decline an optional offer before choosing a card. You can reopen your choices from the Level button.</p>')}
       <div class="rule-links">${open('level', 'Level & cards')}${link('lines')}${link('challenges')}</div>`

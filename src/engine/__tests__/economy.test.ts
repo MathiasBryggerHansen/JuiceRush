@@ -17,7 +17,7 @@ import {
   challengeBonus,
   type Game,
 } from '../game'
-import { install, levelFruit, levelOdds, modules, stakes, thresholdsFor, type Module } from '../modules'
+import { install, levelFruit, levelOdds, modules, stakesFor, thresholdsFor, type Module } from '../modules'
 import { challengeReturn, type Offer } from '../legendary'
 import { restore, serialize } from '../save'
 import { chooseCard } from '../levels'
@@ -106,14 +106,53 @@ describe('coin economy', () => {
   })
 })
 describe('level spin', () => {
+  it('raises prices each level while keeping the same target reduction per step', () => {
+    const g = createGame(2)
+    expect(stakesFor(g)).toEqual([0, 30, 90, 270, 810])
+    installFixture(g, 'piggy')
+    expect(stakesFor(g)).toEqual([0, 40, 120, 360, 1080])
+    const free = thresholdsFor(g, 0)
+    stakesFor(g).forEach((stake, i) => {
+      expect(thresholdsFor(g, stake)).toEqual([0, Math.max(1, free[1] - i), free[2] - i, free[3] - i])
+    })
+    g.levelSpins = 20
+    g.stats.spins = 40
+    g.coins = 280
+    g.credit = 800
+    expect(restore(serialize(g))).toEqual(g)
+    expect(restore(serialize({ ...g, credit: 1081 }))).toBeNull()
+    expect(spinLevel(g, 810)).toBe(false)
+    expect(spinLevel(g, 1080)).toBe(true)
+    expect(g.coins).toBe(0)
+    expect(g.credit).toBeUndefined()
+    expect(g.levelRoll).toMatchObject({ stake: 1080, credit: 800 })
+    expect(restore(serialize(g))).toEqual(g)
+  })
+  it('caps Piggy Bank earnings at the current maximum stake', () => {
+    const g = createGame(2)
+    installFixture(g, 'piggy')
+    g.wheels.forEach((w) => w.strip.fill(5))
+    expect(spin(g)!.coinWin).toBeGreaterThan(10800)
+    expect(g.credit).toBe(1080)
+  })
+  it('preserves a paid legacy roll without offering the old price again', () => {
+    const g = createGame(2)
+    g.levelSpins = g.stats.spins = 20
+    expect(spinLevel(g, 75)).toBe(false)
+    expect(spinLevel(g, 90)).toBe(true)
+    g.levelRoll!.stake = 75
+    const copy = restore(serialize(g))!
+    expect(copy).toEqual(g)
+    expect(spinLevel(copy, 0)).toBe(false)
+  })
   it('rejects invalid stakes and blocks repeat rolls after reload', () => {
     const g = createGame(2)
-    g.coins = 25
+    g.coins = 30
     g.levelSpins = g.stats.spins = 20
     const saved = serialize(g)
-    for (const n of [-1, 24, 75, 225, 675, NaN]) expect(spinLevel(g, n)).toBe(false)
+    for (const n of [-1, 25, 29, 90, 270, 810, NaN]) expect(spinLevel(g, n)).toBe(false)
     expect(serialize(g)).toBe(saved)
-    expect(spinLevel(g, 25)).toBe(true)
+    expect(spinLevel(g, 30)).toBe(true)
     const copy = restore(serialize(g))!
     expect(copy.coins).toBe(0)
     expect(spinLevel(copy, 0)).toBe(false)
@@ -127,7 +166,7 @@ describe('level spin', () => {
     g.wheels[1].tiers.fill(5)
     g.wheels[3].dry = g.wheels[3].strip.map((_, i) => i % 3 === 0)
     const original = serialize(g)
-    for (const stake of stakes) {
+    for (const stake of stakesFor(g)) {
       const expected = [0, 0, 0, 0]
       const goals = thresholdsFor(g, stake)
       for (let a = 0; a < 15; a++)

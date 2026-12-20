@@ -1,10 +1,15 @@
 import type { Game, Wheel } from './game'
 import { collectionFruits } from './collection'
 import { LINES } from './lines'
-import { pending, RULES } from './levels'
+import { levelOf, pending, RULES } from './levels'
 
 export const rarities = ['Uncommon', 'Rare', 'Epic', 'Legendary']
-export const stakes = [0, 25, 75, 225, 675]
+export function stakesFor(g: Game) {
+  // Price the spin by the level just played. The first stake rises by 10, then 20, then 30…
+  const level = levelOf(g)
+  const first = 30 + 5 * level * (level - 1)
+  return [0, first, 3 * first, 9 * first, 27 * first]
+}
 export const bets = [1, 2, 5, 10]
 export const startingCoins = 260
 export const saleRates = [0.5, 0.7, 0.7, 1, 1, 2]
@@ -95,9 +100,9 @@ export function stopsFor(w: Wheel) {
 }
 
 export const levelFruit = (g: Game) => (Math.imul(g.seed ^ (g.cards.length + 1), 2654435761) >>> 8) % 6
-export function thresholdsFor(g: Game, stake: number) {
+export function thresholdsFor(g: Game, stake: number, prices = stakesFor(g)) {
   const base = [7, 6, 6, 5, 5, 4][levelFruit(g)]
-  const reduction = stakes.indexOf(stake)
+  const reduction = prices.indexOf(stake)
   return [0, Math.max(1, base - reduction), base + 2 - reduction, base + 5 - reduction]
 }
 export const stakePrice = (g: Game, stake: number) => Math.max(0, stake - (g.credit ?? 0))

@@ -20,13 +20,11 @@ import {
   type Game,
 } from '../src/engine/game'
 import { chooseCard, levelLength } from '../src/engine/levels'
-import { install, stakePrice, stakes } from '../src/engine/modules'
+import { install, stakePrice, stakesFor } from '../src/engine/modules'
 import { choosePump, planChallenge, planTicket } from './player'
 // Expose this isolated runner's rule table to numerical balance experiments.
 export { RULES } from '../src/engine/levels'
 
-// Keep the existing coin precision. One proposed unit is 21 current coins.
-const initialStakes = [...stakes]
 const order = [3, 2, 4, 1, 5, 0, 6]
 export const minimums = {
   linear: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -112,14 +110,12 @@ export function simulate(
   const random = (n: number) =>
     Math.floor(((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32) * n)
   for (let level = 1; level <= 10; level++) {
-    // Keep upgrade prices indexed to level, as in the original comparison.
-    const factor = current ? 1 : level
+    const stakes = stakesFor(g)
     const multiple = payout(curve, level, prices[level - 1])
     // The test runner supplies these two inputs only in its private Vite module graph.
     const base = current ? 21 + 6 * (level - 1) : 21 * prices[level - 1]
     Object.assign(g, { studyBase: base, studyPayout: multiple })
     assert.equal(baseTicket(g), base)
-    stakes.splice(0, stakes.length, ...initialStakes.map((s) => s * factor))
     while (g.levelSpins < levelLength && prepare(g, planner, random)) {
       if (strategy === 'double' && !g.freeSpins && coinCost(g, g.lines, 2) <= g.coins) assert(setBet(g, 2))
       const result = spin(g)

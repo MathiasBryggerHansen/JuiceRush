@@ -6,7 +6,7 @@ import {
   saleRates,
   startingCoins,
   stakePrice,
-  stakes,
+  stakesFor,
   stopsFor,
   syncOrchard,
   thresholdsFor,
@@ -1028,7 +1028,7 @@ export function spin(g: Game, percent?: number): Result | null {
     if (!w.module) continue
     const through = live.filter((h) => h.start <= i && h.start + h.length > i)
     const wins = sum(through.map((h) => h.paid))
-    if (w.module === 'piggy') g.credit = Math.min(675, (g.credit ?? 0) + Math.round(wins / 10))
+    if (w.module === 'piggy') g.credit = Math.min(stakesFor(g).at(-1)!, (g.credit ?? 0) + Math.round(wins / 10))
     if (w.module === 'echo' && wins) g.echoCoins = cap((g.echoCoins ?? 0) + wins)
     if (w.module === 'rain' && !wins && price) coins += Math.ceil(baseTicket(g) / 2)
     if (w.module === 'growth' && !bet && (g.levelSpins + 1) % 3 === 0) growOne(g, [w])
@@ -1113,7 +1113,7 @@ function rollWheels(g: Game) {
 // The level spin consumes only its quoted stake. It never advances tasks, boosts or Pressure.
 export function spinLevel(g: Game, stake: number) {
   const price = stakePrice(g, stake)
-  if (!pending(g) || g.levelRoll || !stakes.includes(stake) || g.lines.length !== 3 || g.coins < price)
+  if (!pending(g) || g.levelRoll || !stakesFor(g).includes(stake) || g.lines.length !== 3 || g.coins < price)
     return false
   g.coins -= price
   rollWheels(g)

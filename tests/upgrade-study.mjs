@@ -6,7 +6,7 @@ const {
   module: { createRun, spin, hold, juiceWheel, withdrawWheel, press, decline, affordable, spinLevel, sum },
 } = await runnerImport('./src/engine/game.ts')
 const {
-  module: { moduleIds, install, modules, stakes },
+  module: { moduleIds, install, modules, stakesFor },
 } = await runnerImport('./src/engine/modules.ts')
 const {
   module: { chooseCard },
@@ -49,7 +49,7 @@ function median(xs) {
   return xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2
 }
 console.log('Level 1 cleared', games.length, '/', n, '· median balance', median(games.map((g) => g.coins)))
-for (const stake of stakes.slice(1)) {
+for (const stake of stakesFor(games[0]).slice(1)) {
   console.log('Can afford', stake, 'coins', games.filter(g => g.coins >= stake).length, '/', games.length)
 }
 const rows = []

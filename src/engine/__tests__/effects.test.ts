@@ -16,7 +16,7 @@ import {
   landedBoard,
 } from '../game'
 import { serialize, restore } from '../save'
-import { moduleIds, install, levelOdds, stakes, needsFruit, modules } from '../modules'
+import { moduleIds, install, levelOdds, stakesFor, needsFruit, modules } from '../modules'
 import { spinLevel } from '../game'
 import { chooseCard } from '../levels'
 
@@ -70,9 +70,9 @@ describe('wheel progression', () => {
     expect(spin(g)).toEqual(spin(twin))
     expect(restore(serialize(g))).toEqual(g)
   })
-  it.each(stakes)('quotes and settles %i coins exactly once on a locked board', (stake) => {
+  it.each(stakesFor(createGame(12)))('quotes and settles %i coins exactly once on a locked board', (stake) => {
     const g = createGame(12)
-    g.coins = 675
+    g.coins = 810
     g.levelSpins = g.stats.spins = 20
     g.locks = [0, 1, 2, 3, 4, 5, 6]
     const before = serialize(g)
@@ -80,7 +80,7 @@ describe('wheel progression', () => {
     expect(serialize(g)).toBe(before)
     expect(chooseCard(g, 0)).toBe(false)
     expect(spinLevel(g, stake)).toBe(true)
-    expect(g.coins).toBe(675 - stake)
+    expect(g.coins).toBe(810 - stake)
     expect(odds[g.levelRoll!.rank]).toBe(1)
     expect(modules[g.levelRoll!.options[0]][0]).toBe(g.levelRoll!.rank)
     expect(new Set(g.levelRoll!.options).size).toBe(3)

@@ -12,7 +12,6 @@ export const pricing = {
         'const multiple = bet || free ? 1 : g.bet',
         'const multiple = bet || free ? 1 : g.bet * (g.studyPayout ?? 1)',
       ],
-      ['Math.min(675, (g.credit', 'Math.min(stakes.at(-1), (g.credit'],
     ]) {
       assert.equal(code.split(from).length, 2, 'Engine changed, check study hook: ' + from)
       code = code.replace(from, to)
