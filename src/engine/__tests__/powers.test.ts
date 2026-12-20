@@ -10,6 +10,7 @@ import {
   LINES,
   empty,
   scoreBoard,
+  matchPowers,
   hold,
   lockPreview,
   juiceWheel,
@@ -36,9 +37,9 @@ describe('Fruit powers', () => {
   it('uses the five agreed power levels and caps stronger legacy copies', () => {
     const tiers = [0, 1, 2, 3, 4, 5, 6]
     expect(tiers.map(orangeDiscount)).toEqual([0, 15, 30, 45, 60, 75, 75])
-    expect(tiers.map((t) => powerAt('zest', t))).toEqual([1, 1.5, 2, 3, 18, 65, 65])
+    expect(tiers.map((t) => powerAt('zest', t))).toEqual([1, 1.5, 2, 3, 5, 8, 8])
     expect(tiers.map((t) => powerAt('flavor', t))).toEqual([0, 1, 2, 4, 60, 200, 200])
-    expect(tiers.map((t) => powerAt('royal', t))).toEqual([1, 1.25, 1.5, 2, 6, 20, 20])
+    expect(tiers.map((t) => powerAt('royal', t))).toEqual([1, 1.25, 1.5, 2, 3, 6, 6])
     expect([0, 1, 2, 3, 4].map((t) => tierCost(t))).toEqual([25, 75, 225, 675, 2025])
   })
   it('pays 1,600 Flavor for a locked Tier 5 Kiwi with eight live neighbors', () => {
@@ -51,7 +52,7 @@ describe('Fruit powers', () => {
   it('restores previous Zest payouts without repricing them', () => {
     const g = board([0, 0, 0, 2])
     const hit = scoreBoard(g).hits[0]
-    for (const zest of [5, 8, 9, 15, 18, 65, 129]) {
+    for (const zest of [5, 8, 9, 15, 18, 65, 129, 257]) {
       g.recent = [{ ...hit, zest, gross: 12 * zest, paid: 12 * zest }]
       expect(restore(serialize(g))).toEqual(g)
     }
@@ -155,7 +156,12 @@ describe('Fruit powers', () => {
     })
     g.wheels[1].strip[0] = 5
     g.wheels[1].tiers[0] = 3
-    expect(scoreBoard(g).hits).toMatchObject([{ zest: 18, royal: 2, paid: 432 }])
+    expect(scoreBoard(g).hits).toMatchObject([{ zest: 5, royal: 2, paid: 120 }])
+    g.wheels[1].tiers[LINES[line][1]] = 5
+    g.wheels[1].tiers[0] = 5
+    g.wheels[1].strip[2] = 5
+    g.wheels[1].tiers[2] = 4
+    expect(scoreBoard(g).hits).toMatchObject([{ zest: 8, royal: 6, paid: 576 }])
   })
   it('discounts other fruit with the strongest existing Orange and respects the ticket, animation and drain', () => {
     const g = board([0])
@@ -265,10 +271,23 @@ describe('Fruit powers', () => {
     ])
     g.wheels[2].strip[2] = 5
     g.wheels[2].tiers[2] = 3
-    expect(scoreBoard(g).hits[0]).toMatchObject({ royal: 3, paid: 36 })
+    expect(scoreBoard(g).hits[0]).toMatchObject({ royal: 2, paid: 24 })
     g.lines = [0, 1, 2]
     g.wheels.forEach((_, i) => hold(g, i))
     spin(g)
     expect(restore(serialize(g))).toEqual(g)
+  })
+  it('picks the strongest effective Blueberry per streak for both payout and animation', () => {
+    const g = board([0, 0, 0, 2, 1, 1, 1])
+    for (const i of [0, 2, 5]) {
+      g.wheels[i].strip[0] = 5
+      g.wheels[i].tiers[0] = 4
+    }
+    g.wheels[2].module = 'boost'
+    g.wheels[5].module = 'royal'
+    const hits = scoreBoard(g).hits
+    expect(hits).toMatchObject([{ royal: 5, paid: 60 }, { royal: 6, paid: 126 }])
+    expect(matchPowers(g, hits[0]).berry).toMatchObject({ wheel: 2, row: 0 })
+    expect(matchPowers(g, hits[1]).berry).toMatchObject({ wheel: 5, row: 0 })
   })
 })

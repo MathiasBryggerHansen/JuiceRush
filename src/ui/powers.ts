@@ -42,7 +42,7 @@ export function effect(f: number, t: number, r = RULES) {
       .join(', ')}. Collect one set per line.`,
     `Can stand in for ${targets(t)}.`,
     `+${powerAt('flavor', t, r)} per neighbor, up to +${8 * powerAt('flavor', t, r)} from eight neighbors.`,
-    `×${powerAt('royal', t, r)} per adjacent winning streak. Each Blueberry counts once per streak.`,
+    `×${powerAt('royal', t, r)} on nearby wins by other fruit. Only the strongest Blueberry counts per streak.`,
   ][f]
 }
 const rules = [
@@ -51,7 +51,7 @@ const rules = [
   'Basket contents count toward Collect totals that carry over. Legendary challenges count them when locked or landed. A basket can help both targets at once. Only the Grape counts for one-spin tasks and matches.',
   'One real fruit must anchor the match. Each wild fills one spot per line without lending its tiers. The game chooses the highest combined match payout. Costs and both types of Collect task still count Cherries.',
   'Flavor counts the eight surrounding positions, including diagonals, regardless of lines. Each locked Kiwi pays independently. Dry fruit earns nothing. Preview with Lock. The juice arrives on Spin.',
-  'A Blueberry can be off the selected lines. It boosts each neighboring non-Blueberry streak once. Add bonuses together, so two ×2 berries give ×3. Upgraded Blueberry matches can still offer Royal challenges.',
+  'A Blueberry can be off the selected lines and boost several streaks. Each streak uses the highest nearby Royal multiplier, which multiplies with Zest. Upgraded Blueberry matches can still offer Royal challenges.',
 ]
 const modes = [
   ['3 in a row', '4 in a row', 'Straight'],
@@ -178,7 +178,7 @@ function example(game: Game, f: number, t: number, m: number) {
     '<div class="demo-royal"><div>' + center + (m ? center : '') + '</div>' + line(repeat(0, 3)) + '</div>',
     `coins · ×${hit.royal}`,
     `${Math.round(r.base[0] * r.streak[3])} → ${hit.paid}`,
-    m ? 'Both Blueberries add their bonuses.' : 'One Blueberry touches three Lemons and counts once.',
+    m ? 'Both Blueberries are tied. Only one counts.' : 'One Blueberry touches three Lemons and counts once.',
   )
 }
 

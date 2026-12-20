@@ -600,7 +600,7 @@ describe('progression', () => {
       w.tiers.fill(500)
     })
     const jackpot = spin(royal)!
-    expect(jackpot.hits[0].royal).toBe(39)
+    expect(jackpot.hits[0].royal).toBe(6)
     expect(Number.isSafeInteger(jackpot.total)).toBe(true)
     const loaded = restore(serialize(royal))!
     expect(loaded.wheels.every(w => w.tiers.every(t => t === 5))).toBe(true)

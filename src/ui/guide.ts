@@ -136,7 +136,7 @@ function topicBody(g: Game, page: Topic) {
       <p>Consecutive matching fruit pay coins. Longer streaks pay more. Dry fruit breaks the streak.</p>
       <h4>Win on more lines</h4>
       <p>Two winning lines multiply each match by <b>${1 + r.extraLine}×</b>. Three pay <b>${1 + 2 * r.extraLine}×</b>. Two wins on a single line still count as one winning line.</p></div></div>
-      ${question('How do upgrades change a win?', `<p>Upgraded Cherries can fill gaps. Lemons boost zigzag wins and nearby Blueberries boost other fruit. Multiply the base prize by the applicable powers and the line combo, then round to whole coins.</p>${link('powers', 'See each power in action')}`)}
+      ${question('How do upgrades change a win?', `<p>Upgraded Cherries can fill gaps. Lemons boost zigzag wins and nearby Blueberries boost other fruit. Each streak uses the strongest Zest and the strongest Royal Fortune. Multiply the base prize by both applicable powers and the line combo, then round to whole coins.</p>${link('powers', 'See each power in action')}`)}
       ${question('Why did a locked match pay less or nothing?', `<p>Locking an unchanged streak won’t pay it again, even if you switch lines. A streak with a Cherry, including a Wild Cherry, needs a freshly rolled fruit to pay again. For other streaks, upgrading a matched fruit also works. A qualifying streak made entirely of locked wheels pays a ${Math.round(100 * r.fee)}% fee, rounded up.</p>`)}
       <div class="rule-links">${open('payouts', 'Payout table')}${open('last', 'Last spin breakdown')}${link('challenges')}</div>`
     case 'wheels': return `<p class="rule-lead">Lock keeps a wheel in place. Pump spends juice on stronger fruit. Drain sells fruit for coins.</p>

@@ -99,16 +99,16 @@ Select **Paytable → Powers** to try five tiers and different examples, or open
 
 | Power | What it does |
 | --- | --- |
-| Lemon · Zest Rush | On either active zigzag, the strongest real Lemon in a winning streak multiplies that streak by 1.5×, 2×, 3×, 18× or 65×. Straight lines pay their ordinary value. |
+| Lemon · Zest Rush | On either active zigzag, the strongest real Lemon in a winning streak multiplies that streak by 1.5×, 2×, 3×, 5× or 8×. Straight lines pay their ordinary value. |
 | Orange · Vitamin Boost | The strongest Orange visible before Pump discounts other fruit on that wheel by 15%, 30%, 45%, 60% or 75%. Round the final price to the nearest juice. |
 | Grape · Fruit Basket | Each selected line through a basket collects one Grape plus one of each fruit inside. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. Basket contents count toward Collect totals that carry over. Legendary, Royal and Overflow challenges count it on locked or landed wheels. Only the Grape counts for cost, one-spin tasks and matches. |
 | Cherry · Wild Cherry | Tiers 1 through 5 unlock Lemon, Orange, Grape, Kiwi and Blueberry in order. At least one real fruit must anchor a win. The highest combined direct payout wins on each line with no overlapping streaks. A substitute contributes no tiers. Costs and collections count the real symbol. |
 | Kiwi · Kiwi Flavor | On Spin, each upgraded Kiwi on a locked wheel generates 1, 2, 4, 60 or 200 juice per live neighbor in that neighbor’s own tank. Preview with Lock. No match or selected line is needed. |
-| Blueberry · Royal Fortune | After the reels stop, each upgraded Blueberry multiplies every neighboring non-Blueberry win by 1.25×, 1.5×, 2×, 6× or 20×. The Blueberry itself can be off the selected lines. |
+| Blueberry · Royal Fortune | Each non-Blueberry streak uses the strongest neighboring Blueberry multiplier of 1.25×, 1.5×, 2×, 3× or 6×. A Blueberry can be off the selected lines and boost several streaks. |
 
 Neighbors include horizontal, vertical and diagonal positions within the visible board. Each Kiwi pays independently, even when two Kiwis share a neighbor. Locking, unlocking and previewing spend nothing. Pump and stake quotes use the juice already banked. Flavor enters the totals once and stays safe from the current spin’s Overflow.
 
-A Blueberry counts once per streak. Two ×2 Blueberries give ×3 together. Multiply this by Zest and the line combo, round, then apply any all-held fee. For example, three Lemons on a zigzag with Tier 3 Zest and one adjacent Tier 3 Blueberry yield 12 × 3 × 2 = 72 coins before any combo or fee.
+Each streak uses the highest Royal Fortune multiplier after reel and card effects. Two ×6 Blueberries still give ×6. Multiply this by Zest and the line combo, round, then apply any all-held fee. For example, three Lemons on a zigzag with Tier 5 Zest and an adjacent Tier 5 Blueberry yield 12 × 8 × 6 = 576 coins before any combo or fee.
 
 The six illustrated power labels appear at the contributing fruit. Basket and Flavor each show one total per spin. All contributing baskets launch their fruit together, and each Kiwi pours its own juice at the same time as the others. On challenges, the basket animation waits until every contributing basket is visible. The meters still update as each wheel lands. Wild Cherries briefly show the fruit they copy. Use Skip to settle the sequence immediately. Reduced motion suppresses these effects. See [the artwork notes](src/assets/ARTWORK.md#fruit-power-lettering) for the ImageGen prompt.
 

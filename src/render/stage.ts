@@ -737,7 +737,7 @@ export class Stage {
 
   private matchEffects(g: Game, hit: Hit, tl: gsap.core.Timeline, cursor: number) {
     if (this.reduceMotion.matches) return cursor
-    const { lemon, zest, berries, royal } = matchPowers(g, hit)
+    const { lemon, zest, berry, royal } = matchPowers(g, hit)
     const row = (i: number) => LINES[hit.line][i]
     const path = indices(hit.length).map((j) => this.pos(hit.start + j, row(hit.start + j)))
     const wilds = hit.wilds ?? []
@@ -772,30 +772,18 @@ export class Stage {
       })
       cursor += 0.71
     }
-    if (berries.length) {
-      // Show the combined multiplier once and light every contributing source.
+    if (berry) {
       tl.call(
         () => {
           this.beamTint = 0x228dff
-          this.activate(g, berries[0], 5, '×' + royal)
-          for (const [j, b] of berries.entries()) {
-            const origin = this.pos(b.wheel, b.row)
-            if (j) {
-              const sprite = this.reels[b.wheel].sprites[b.row + 1]
-              sprite.alpha = 1
-              sprite.tint = 0xffffff
-              this.pulse(sprite, 1.22)
-              this.fx.crown(origin, this.size * 0.6)
-              this.fx.burst(origin, 5, this.size, 14)
-            }
-            this.fx.pour(
-              origin,
-              path[Math.max(0, Math.min(path.length - 1, b.wheel - hit.start))],
-              5,
-              this.size * 0.8,
-              4,
-            )
-          }
+          this.activate(g, berry, 5, '×' + royal)
+          this.fx.pour(
+            this.pos(berry.wheel, berry.row),
+            path[Math.max(0, Math.min(path.length - 1, berry.wheel - hit.start))],
+            5,
+            this.size * 0.8,
+            4,
+          )
         },
         [],
         cursor,

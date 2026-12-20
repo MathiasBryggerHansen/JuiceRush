@@ -639,9 +639,9 @@ export function spinBalances(g: Game) {
 // Use the same physical sources for wild selection, payout and animation.
 export function matchPowers(g: Game, h: Hit) {
   let lemon: Cell | undefined
+  let berry: Cell | undefined
   let zest = 1,
     royal = 1
-  const berries: Cell[] = []
   for (let wheel = h.start; wheel < h.start + h.length; wheel++) {
     const row = LINES[h.line][wheel]
     const w = g.wheels[wheel]
@@ -655,15 +655,18 @@ export function matchPowers(g: Game, h: Hit) {
     }
     if (h.fruit === 5) continue
     for (const cell of neighbors(g, wheel, row)) {
-      if (cell.fruit !== 5 || berries.some((b) => b.wheel === cell.wheel && b.row === cell.row)) continue
+      if (cell.fruit !== 5) continue
       const source = g.wheels[cell.wheel]
       const tier = fruitTier(source, slot(source, cell.row))
       if (!tier) continue
-      royal += (powerAt('royal', tier, rulesFor(g)) - 1) * (source.module === 'boost' ? 2 : 1)
-      berries.push(cell)
+      const rate = 1 + (powerAt('royal', tier, rulesFor(g)) - 1) * (source.module === 'boost' ? 2 : 1)
+      if (rate > royal) {
+        royal = rate
+        berry = cell
+      }
     }
   }
-  return { lemon, zest, berries, royal }
+  return { lemon, zest, berry, royal }
 }
 
 function winValue(h: Hit, r: typeof RULES) {

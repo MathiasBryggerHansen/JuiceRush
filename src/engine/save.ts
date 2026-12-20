@@ -138,7 +138,7 @@ function validStake(g: Game, r: Result) {
   )
 }
 // Receipts keep historical Zest payouts, including the previous Tier 4 and 5 values.
-const recordedZest = new Set([...RULES.zest, 5, 8].flatMap((n) => [n, 2 * n - 1, 4 * n - 3, 1 + (n - 1) / 2]))
+const recordedZest = new Set([...RULES.zest, 18, 65].flatMap((n) => [n, 2 * n - 1, 4 * n - 3, 1 + (n - 1) / 2]))
 const hit = (h: Hit) =>
   fruit(h.fruit) &&
   (h.multiplier === undefined || (Number.isFinite(h.multiplier) && h.multiplier >= 1)) &&

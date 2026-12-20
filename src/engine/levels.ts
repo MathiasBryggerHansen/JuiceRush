@@ -19,11 +19,11 @@ export const RULES = {
   matchPercent: 60,
   taskBonus: strip.map((copies) => 5 * copies),
   stakePercent: 80,
-  zest: [1, 1.5, 2, 3, 18, 65],
+  zest: [1, 1.5, 2, 3, 5, 8],
   discount: 15,
   discountLimit: 75,
   flavor: [0, 1, 2, 4, 60, 200],
-  royal: [1, 1.25, 1.5, 2, 6, 20],
+  royal: [1, 1.25, 1.5, 2, 3, 6],
 }
 export const levelLength = 20
 export type Rules = typeof RULES
