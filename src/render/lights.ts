@@ -3,7 +3,7 @@ import bulbArt from '../assets/bulb.webp'
 import rimArt from '../assets/marquee-rim.webp'
 import type { Effects } from '../fx/effects'
 import { beatPeriod, drumPulse, lampBeat, lampRow, lightWave, titleSweep, wrap } from '../fx/marquee'
-import { challengeDuration } from '../audio/timing'
+import { challengeDuration, victoryBeat } from '../audio/timing'
 import { Sunset } from './sunset'
 
 type Cue = 'idle' | 'intro' | 'spin' | 'challenge' | 'pour' | 'drain' | 'win'
@@ -83,6 +83,7 @@ export class Lights {
   private duration = 0
   private age = 0
   private drumClock?: () => number | undefined
+  private beat = victoryBeat
   private panel = document.querySelector<HTMLElement>('#legendary')!
   tension = 0
   private clock = 0
@@ -143,13 +144,14 @@ export class Lights {
     return this.cue !== 'idle' || !!this.titleClock || this.victoryTime !== undefined
   }
 
-  play(cue: Cue, duration = 0, clock?: () => number | undefined) {
+  play(cue: Cue, duration = 0, clock?: () => number | undefined, beat = victoryBeat) {
     if (this.cue === 'challenge') {
       this.panel.classList.remove('drums')
       this.panel.style.removeProperty('--drum-glow')
     }
     if (cue === 'challenge') this.panel.classList.add('drums')
     this.drumClock = clock
+    this.beat = beat
     this.cue = cue
     this.duration = duration
     this.age = 0
@@ -262,8 +264,10 @@ export class Lights {
     const progress = this.duration ? this.age / this.duration : 0
     const fade = Math.max(0, Math.min(1, (this.duration - this.age) / 0.25))
     const strength = 0.25 + 0.75 * this.tension
-    const pulse = this.cue === 'challenge' ? drumPulse(this.age) * strength : 0
-    const waveTime = this.victoryTime ?? (this.cue === 'challenge' ? this.age - challengeDuration : undefined)
+    // Scale only the beat-driven effects, keeping the reel clock in real seconds.
+    const drumTime = (this.age - challengeDuration) * victoryBeat / this.beat
+    const pulse = this.cue === 'challenge' ? drumPulse(challengeDuration + drumTime) * strength : 0
+    const waveTime = this.victoryTime ?? (this.cue === 'challenge' ? drumTime : undefined)
     const front = !reduced && waveTime !== undefined && this.rows.length
       ? lightWave(this.rows[0].frame, waveTime, this.victoryTime === undefined ? strength : 1, waveTime >= 0)
       : undefined

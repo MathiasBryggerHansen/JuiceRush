@@ -623,7 +623,7 @@ export class Stage {
     const cabinet = document.querySelector('main')!
     const panel = document.querySelector<HTMLElement>('#legendary')!
     const reduced = this.reduceMotion.matches
-    const duration = reduced ? 1.65 : beatPeriod * 4
+    const duration = reduced ? 1.65 : this.audio.music.beat * 8
     const clock = { time: 0 }
     const winners: { fruit: Sprite; light: Sprite }[] = []
     const end = () => {
@@ -637,7 +637,8 @@ export class Stage {
     tl.to(
       clock,
       {
-        time: duration,
+        // Drive all victory effects through two bars at the selected tempo.
+        time: beatPeriod * 4,
         duration,
         ease: 'none',
         onStart: () => {
@@ -1024,7 +1025,8 @@ export class Stage {
       }
       const baskets = this.challengeBaskets(after, before.locks)
       if (baskets?.last === -1) tl.call(baskets.show, [], spinAt)
-      const stops = bet && !this.reduceMotion.matches ? challengeStops(before, after.wheels, bet) : undefined
+      const beat = this.audio.music.beat
+      const stops = bet && !this.reduceMotion.matches ? challengeStops(before, after.wheels, bet, beat) : undefined
       let order = 0
       let stop = 0.12
       if (moving) tl.call(() => this.audio.lever(), [], spinAt)
@@ -1094,7 +1096,7 @@ export class Stage {
           () => {
             const clock = this.audio.music.build(stop, !!bet)
             if (stops) this.lights.tension = stops[0].tension
-            this.lights.play(stops ? 'challenge' : 'spin', stop, stops ? clock : undefined)
+            this.lights.play(stops ? 'challenge' : 'spin', stop, stops ? clock : undefined, beat)
           },
           [],
           spinAt,
@@ -1119,7 +1121,7 @@ export class Stage {
         const mid = this.pos(3, 1)
         if (bet.won) {
           celebration = this.celebrate(tl, cursor, after)
-          const payoutAt = cursor + celebration.duration - beatPeriod
+          const payoutAt = cursor + celebration.duration - 2 * beat
           credit(bet.fruit, bet.payout, mid, payoutAt)
           bet.bonus?.forEach((n, f) => credit(f, n, mid, payoutAt + 0.12))
           cursor += celebration.duration

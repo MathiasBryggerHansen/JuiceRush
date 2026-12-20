@@ -1,6 +1,5 @@
 import { reelBuffer, roll } from './reel'
 import { Music } from './music'
-import { victoryBeat } from './timing'
 import type { ReelMotion } from '../fx/reel'
 import starToken from '../assets/coins/star-token.wav'
 import starburst from '../assets/coins/starburst.wav'
@@ -170,7 +169,7 @@ export class Synth {
     // Let the drum hit through, then answer the opening E minor phrase.
     const notes = [659.26, 783.99, 987.77, 1318.51]
     notes.forEach((hz, i) => {
-      const delay = (i + 1) * victoryBeat / 4
+      const delay = (i + 1) * this.music.beat / 4
       const pan = (i - 1.5) * 0.22
       this.tone(hz, hz, 0.85, 0.105, 'triangle', delay, pan)
       this.tone(hz * 2.004, hz * 2, 0.65, 0.035, 'sine', delay, -pan)

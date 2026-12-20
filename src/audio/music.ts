@@ -1,5 +1,5 @@
 import voiceUrl from '../assets/juicerush.wav'
-import { challengeDuration, drumBar, victoryBeat } from './timing'
+import { arrangements, challengeDuration } from './timing'
 
 const clips = import.meta.glob<string>('../assets/jackpot/**/*.mp3', {
   eager: true,
@@ -23,7 +23,7 @@ type Build = 'rhythm' | 'spin' | 'rise' | 'drums'
 type Theme = Exclude<Cue, Build>
 const loopKey = 'juice-rush.music'
 type LoopPosition = { track: number; name: 'waiting' | 'legendary'; offset: number }
-const trackCues = ['waiting', 'start', 'spin', 'rise', 'bonus', 'legendary'] as const
+const trackCues = Object.keys(levels) as Cue[]
 
 // Downbeats within each clip. Keep the recorded tail beyond the landing.
 const downbeat = { rhythm: 3.614, spin: 3.665, rise: 3.611, drums: 203168 / 44100 }
@@ -31,10 +31,10 @@ const spliceFade = 0.022
 
 // Repeat four beats between snare hits, after the penultimate reel lands.
 // The original attack, final fill and transition to victory stay intact.
-function extendDrums(ctx: OfflineAudioContext, drums: AudioBuffer) {
+function extendDrums(ctx: OfflineAudioContext, drums: AudioBuffer, timing: typeof arrangements[number]) {
   const rate = drums.sampleRate
-  const bar = Math.round(drumBar * rate)
-  const start = Math.round(3.887 * rate)
+  const bar = Math.round(4 * timing.beat * rate)
+  const start = Math.round(timing.repeatAt * rate)
   const fade = Math.round(spliceFade * rate)
   const extended = ctx.createBuffer(drums.numberOfChannels, drums.length + bar, rate)
   for (let channel = 0; channel < drums.numberOfChannels; channel++) {
@@ -87,8 +87,6 @@ export class Music {
         console.warn('Title voice unavailable')
         return undefined
       })
-    // The title percussion and both sides of the challenge splice are shared.
-    for (const name of ['rhythm', 'drums', 'victory'] as const) void this.load(name)
     window.addEventListener('pagehide', () => {
       try {
         const loop = this.loopPosition?.()
@@ -109,41 +107,47 @@ export class Music {
     }
   }
 
-  setLevel(level: number) {
-    const track = Math.min(5, Math.ceil(level / 2))
-    if (track === this.track) return
-    // Leave the previous loop playing until the new one can take over.
-    if (this.theme) this.changeTheme('waiting')
-    this.track = track
-    this.alternate = false
-    for (const name of trackCues) {
-      this.buffers.delete(name)
-      void this.load(name, track)
-    }
+  private get timing() {
+    return arrangements[this.track - 1] ?? arrangements[0]
   }
 
-  private async load(name: Cue, track = 0) {
+  get beat() {
+    return this.timing.beat
+  }
+
+  setLevel(level: number) {
+    const track = Math.min(arrangements.length, Math.ceil(level / 2))
+    if (track === this.track) return
+    this.rolling?.release?.()
+    this.rolling = undefined
+    this.release?.()
+    this.release = undefined
+    if (this.theme) this.theme = 'waiting'
+    this.track = track
+    this.alternate = false
+    this.buffers.clear()
+    this.longDrums = undefined
+    for (const name of trackCues) void this.load(name, track)
+  }
+
+  private async load(name: Cue, track: number) {
     const decoder = this.decoder
     if (!decoder) return
     const folder = track > 1 ? track + '/' : ''
-    const decode = async (path: string) => {
-      const response = await fetch(clips[`../assets/jackpot/${path}${name}.mp3`])
-      if (!response.ok) throw Error(response.statusText)
-      return decoder.decodeAudioData(await response.arrayBuffer())
-    }
     let buffer: AudioBuffer
     try {
-      buffer = await (folder ? decode(folder).catch(() => decode('')) : decode(''))
+      const response = await fetch(clips[`../assets/jackpot/${folder}${name}.mp3`])
+      if (!response.ok) throw Error(response.statusText)
+      buffer = await decoder.decodeAudioData(await response.arrayBuffer())
     } catch {
-      console.warn(`Music cue unavailable: ${name}`)
+      console.warn(`Music cue unavailable: ${track}/${name}`)
       return
     }
-    if ((track && track !== this.track) || this.buffers.has(name)) return
-    if (name === 'drums') this.longDrums = extendDrums(decoder, buffer)
+    if (track !== this.track || this.buffers.has(name)) return
+    if (name === 'drums') this.longDrums = extendDrums(decoder, buffer, this.timing)
     this.buffers.set(name, buffer)
     if (this.theme === name) {
-      this.release?.()
-      this.startTheme({ attack: this.release ? 0.12 : undefined })
+      this.startTheme()
     }
     if (this.rolling?.name === name) this.startBuild()
   }
@@ -217,7 +221,7 @@ export class Music {
     const when = this.output.context.currentTime
     const left = end - when
     if (left <= 0) return
-    const beat = downbeat[name] + (extended ? drumBar : 0)
+    const beat = downbeat[name] + (extended ? Math.round(4 * this.beat * 44100) / 44100 : 0)
     this.rolling.release = this.sound(name, {
       when, offset: Math.max(0, beat - left), buffer: extended ? this.longDrums : undefined,
     })
@@ -264,13 +268,14 @@ export class Music {
       this.release = this.sound(name, { ...playback, ended: () => this.changeTheme('waiting') })
       return
     }
-    // The bonus has a long recorded decay. For victory, blend its final
-    // bar into bar six of the current loop, on the audio clock.
-    const join = origin + { start: buffer.duration - 0.92, bonus: 4.47, victory: 12 * victoryBeat }[name]
+    // Track one blends over its last bar. The other recordings resolve
+    // into A minor with a short recorded tail overlapping the waiting loop.
+    const { joinBeat, beat, loopOffset } = this.timing
+    const join = origin + { start: buffer.duration - 0.92, bonus: 4.47, victory: joinBeat * beat }[name]
     const theme = this.sound(name, {
       ...playback,
       when,
-      fadeAt: name === 'victory' ? join : undefined,
+      fadeAt: name === 'victory' && joinBeat === 12 ? join : undefined,
       ended: () => {
         this.theme = 'waiting'
         this.release = loop
@@ -278,8 +283,8 @@ export class Music {
     })
     const loop = this.sound('waiting', {
       when: join,
-      offset: name === 'victory' ? waiting.duration * 5 / 8 : 0,
-      attack: name === 'start' ? 0.06 : 0.38,
+      offset: name === 'victory' ? loopOffset : 0,
+      attack: name === 'start' ? 0.06 : name === 'victory' && joinBeat === 16 ? 0.12 : 0.38,
     })
     this.release = () => {
       theme?.()

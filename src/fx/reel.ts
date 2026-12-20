@@ -1,4 +1,4 @@
-import { challengeDuration, drumBar } from '../audio/timing'
+import { challengeDuration } from '../audio/timing'
 import type { ChallengeStop } from './challenge'
 
 export const kick = 0.056
@@ -12,7 +12,7 @@ export function reelMotion(order: number, count: number, offset: number, length:
   const extended = land > challengeDuration
   const power = extended ? 2.5 : 2
   let brake = stop?.brake ?? ramp
-  let travel = duration - (extended ? drumBar : 0) - (ramp + brake) / 2
+  let travel = Math.min(land, challengeDuration) - kick - settle - (ramp + brake) / 2
   const turns = Math.max(1, Math.round((travel * slotsPerSecond - offset) / length))
   let distance = turns * length + offset
   // An extra bar adds one turn at the same cruise speed. Solve for braking

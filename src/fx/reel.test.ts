@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
-import { challengeDuration, drumBar, victoryBeat } from '../audio/timing'
+import { arrangements, challengeDuration, victoryBeat } from '../audio/timing'
 import { createGame } from '../engine/game'
 import { challengeStops } from './challenge'
 import { drumPulse } from './marquee'
 import { kick, reelMotion, settle } from './reel'
 
 const offer = { fruit: 0, goal: 2, other: 1, otherGoal: 1, tier: 0, multiplier: 2 }
-const close = { land: challengeDuration + drumBar, tension: 1, brake: 0.68 }
+const close = { land: challengeDuration + 4 * victoryBeat, tension: 1, brake: 0.68 }
 
 it('keeps the reveal on the same downbeat with one to seven moving reels', () => {
   for (const challenge of [false, true]) {
@@ -67,7 +67,7 @@ it('spaces the last challenge clicks farther apart on exact fruit crossings', ()
   expect(reelMotion(0, 1, 0, 15).ticks).toEqual([])
 })
 
-it('gives a live final reel the same extra bar for a win and a miss', () => {
+it.each(arrangements)('adds one bar for either outcome at $beat seconds per beat', ({ beat }) => {
   const g = createGame(12)
   g.locks = [0, 1, 2, 3, 4]
   for (const w of g.wheels) w.strip.fill(3)
@@ -75,12 +75,13 @@ it('gives a live final reel the same extra bar for a win and a miss', () => {
   g.wheels[1].strip[0] = 1
   g.wheels[5].strip[4] = g.wheels[6].strip[4] = 0
   const landed = structuredClone(g.wheels)
-  const miss = challengeStops(g, landed, offer)
-  expect(miss[1].land).toBeCloseTo(6.391)
+  const miss = challengeStops(g, landed, offer, beat)
+  expect(miss[0].land).toBeCloseTo(challengeDuration - 4 * beat)
+  expect(miss[1].land).toBeCloseTo(challengeDuration + 4 * beat)
   landed[6].stop = 4
-  expect(challengeStops(g, landed, offer)).toEqual(miss)
+  expect(challengeStops(g, landed, offer, beat)).toEqual(miss)
   landed[5].stop = 4
-  const secured = challengeStops(g, landed, offer)
+  const secured = challengeStops(g, landed, offer, beat)
   expect(secured[0]).toEqual(miss[0])
   expect(secured[1]).toEqual({ land: 4.6, tension: 0, brake: 0.22 })
 })

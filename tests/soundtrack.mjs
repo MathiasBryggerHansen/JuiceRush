@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
 const { module: { install } } = await runnerImport('./src/engine/modules.ts')
 const { module: { createGame, spin, spinLevel } } = await runnerImport('./src/engine/game.ts')
 const { module: { chooseCard } } = await runnerImport('./src/engine/levels.ts')
+const { module: { arrangements, challengeDuration } } = await runnerImport('./src/audio/timing.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ reducedMotion: 'reduce' })
@@ -15,6 +17,7 @@ page.on('response', r => { if (!r.ok() && r.status() !== 304) errors.push(r.url(
 
 // Each eight-bar loop has a distinctive length, even for the two closest cuts.
 const loops = [14.383, 14.540, 14.535, 14.615, 14.015]
+const challenges = []
 await page.addInitScript(() => {
   const decode = OfflineAudioContext.prototype.decodeAudioData
   window.decoded = []
@@ -64,8 +67,14 @@ try {
       await decoded(loops[Math.ceil(level / 2) - 1])
       await page.waitForLoadState('networkidle')
       const tracks = await page.evaluate(() => performance.getEntriesByType('resource')
-        .filter(r => r.name.endsWith('.mp3')).length)
-      assert.equal(tracks, 9)
+        .filter(r => r.name.endsWith('.mp3')).map(r => r.name.split('/').pop()))
+      assert.equal(tracks.length, 9)
+      const track = Math.ceil(level / 2)
+      for (const file of tracks) {
+        const cue = file.split('-')[0]
+        const expected = await readFile(`src/assets/jackpot/${track === 1 ? '' : track + '/'}${cue}.mp3`)
+        assert(expected.equals(await readFile('dist/assets/' + file)), `Wrong ${cue} for level ${level}`)
+      }
       await page.click('[data-card="0"]')
       if (level < 9) {
         await playing(loops[level / 2])
@@ -87,6 +96,15 @@ try {
       console.log('Soundtrack passed for level', level, 'to', level + 1)
     }
     assert(chooseCard(g, 0))
+    if (level % 2 === 0 && level < 9) {
+      // Seed a close win on the last reel for each subsequent arrangement.
+      const challenge = structuredClone(g)
+      challenge.juice[5] = 50000
+      assert(spin(challenge).offer.overflow)
+      challenge.rng = [23, 23, 30, 2][challenges.length]
+      assert(spin(structuredClone(challenge)).gamble.won)
+      challenges.push(challenge)
+    }
   }
   await page.click('#restart')
   await page.click('#confirm')
@@ -101,6 +119,24 @@ try {
   await playing(4.964)
   await page.click('#skip')
   await playing(loops[4])
+  for (const [i, game] of challenges.entries()) {
+    const { beat, joinBeat, loopOffset } = arrangements[i + 1]
+    await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), game)
+    await page.reload()
+    await page.waitForSelector('main:not([inert])')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.click('#spin')
+    await playing(4.964 + 4 * beat)
+    await playing(16 * beat + 0.4)
+    const [drums, victory, loop] = await page.evaluate(() => window.cues.slice(-3))
+    const reveal = victory.when - victory.offset
+    assert(Math.abs(reveal - drums.when - challengeDuration - 4 * beat) < 1 / 44100)
+    assert(Math.abs(loop.when - reveal - joinBeat * beat) < 1 / 44100)
+    assert(loop.loop && Math.abs(loop.duration - loops[i + 1]) < 0.001)
+    assert.equal(loop.offset, loopOffset)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    console.log('Extended challenge and victory passed for track', i + 2)
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

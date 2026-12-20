@@ -167,7 +167,7 @@ The title highlights follow the spoken words in [juicerush.wav](src/assets/juice
 
 Levels 1–2 use the original *Jackpot 80s*. Levels 3–4, 5–6 and 7–8 use tracks 2, 3 and 4 respectively. Level 9 and all later levels use track 5, even when the scenery cycles. Choosing a card at a music change blends into the new loop. Reloading a run selects its current arrangement.
 
-The game loads only the current track's six excerpts plus the shared opening percussion, challenge drum roll and victory music. The cuts in `src/assets/jackpot/2/` through `5/` use each recording's own tempo. The second spin build leads directly into the eight-bar waiting loop. Both builds keep their landing in the same place relative to the final reel.
+The game loads nine excerpts from the current recording. The opening percussion, challenge roll and victory music follow the level along with the other six cues. The second regular spin build leads directly into the eight-bar waiting loop. Both builds land on the final reel.
 
 Times below are seconds into the original *Jackpot 80s.mp3* for levels 1–2.
 
@@ -186,11 +186,21 @@ Spin music starts with the wheels. Regular spins take 3.6 seconds from reel laun
 
 Legendary, Royal and Overflow spins normally take 4.6 seconds. All wheels launch as quickly as on a regular spin. The wheels brake more gradually as the targets get closer. The cabinet lights, challenge border and sky glow pulse on the drum beat. Each beat sends a wave of light out from the cabinet, catching stars and particles as it passes. On Ember Coast it lights the volcano and its plume. The wave reaches farther during the extra bar and victory music. The scenery keeps moving at its usual pace.
 
-If the last moving wheel can still decide the challenge and you need just one fruit or one of each target, the drum roll adds one bar, bringing the spin to 6.391 seconds. The motor winds down, the blur clears and three clicks mark the final fruit crossings. Only locked and already revealed fruit count toward this decision. A close miss and a close win get the same treatment. Reduced motion keeps the regular spin timing and steady lights.
+If the last moving wheel can still decide the challenge and you need just one fruit or one of each target, the drum roll adds one bar, bringing the spin to 6.35–6.42 seconds depending on the recording. The motor winds down, the blur clears and three clicks mark the final fruit crossings. Only locked and already revealed fruit count toward this decision. A close miss and a close win get the same treatment. Reduced motion keeps the regular spin timing and steady lights.
 
 During the opening, an extra percussion track plays under the melody. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build.
 
-On a Legendary win, the drum roll and victory music share one downbeat. For the first two bars the lights accent every other beat, with alternating bulbs answering on the offbeats. The waiting loop fades in during the final bar, or during the recorded decay of a regular bonus. Edit the mix in `src/audio/music.ts` and the shared victory tempo in `src/audio/timing.ts`.
+On a Legendary win, the drum roll and victory music overlap on the same recorded downbeat. For the first two bars the lights accent every other beat, with alternating bulbs answering on the offbeats. Track 1 blends into the waiting loop during the final bar. Tracks 2–5 play four full bars and overlap the next chord with the matching A minor chord in the waiting loop.
+
+| Levels | Victory downbeat in source | Four bars | Extended spin |
+| --- | ---: | ---: | ---: |
+| 1–2 | 179.243 s | 7.164 s | 6.391 s |
+| 3–4 | 191.550 s | 7.254 s | 6.414 s |
+| 5–6 | 176.457 s | 7.255 s | 6.414 s |
+| 7–8 | 176.056 s | 7.286 s | 6.422 s |
+| 9+ | 184.550 s | 6.988 s | 6.347 s |
+
+Edit the mix in `src/audio/music.ts` and the beat lengths, repeat points and loop entries in `src/audio/timing.ts`. To regenerate the three added cues per recording, run `python scripts/cut-jackpot.py "<source folder>"` with NumPy, SciPy, FFmpeg and the full recordings named `Jackpot 80s 2.mp3` through `Jackpot 80s 5.mp3`. The script isolates percussion for opening spins and preserves the original tempo and final fill.
 
 ## Source map
 
