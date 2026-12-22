@@ -1,8 +1,66 @@
 import { describe, expect, it } from 'vitest'
 import { affordable, betQuote, combinations, counts, createGame, spin, stranded } from '../src/engine/game'
-import { choosePump, chooseStake, planChallenge, planTicket, prepareTicket } from './player'
+import { choosePump, chooseStake, planChallenge, planTicket, prepareTicket, priorities } from './player'
 
 describe('balance players', () => {
+  it('can prefer a cheaper Pump when two reels offer identical gains', () => {
+    const g = createGame(1)
+    g.juice.fill(220)
+    g.wheels[1] = structuredClone(g.wheels[0])
+    const eligible = (i: number) => i < 2
+    expect(choosePump(g, eligible)).toBe(0)
+    expect(choosePump(g, eligible, undefined, i => i === 0 ? 80 : 40)).toBe(1)
+  })
+
+  it('changes the selected ticket, locks and Pump when the remaining goal changes', () => {
+    const g = createGame(1)
+    g.levelSpins = 19
+    g.juice.fill(220)
+    g.tasks = [{ kind: 'include', fruit: 1, goal: 4, progress: 0, reward: 40, left: 1 }]
+    const forPoints = { score: 100, tasksLeft: 0 }
+    const forTasks = { score: 100, tasksLeft: 1 }
+    const scoreTicket = planTicket(g, true, forPoints)!
+    const scorePump = choosePump(g, undefined, forPoints)
+    g.levelScore = 100
+    const before = structuredClone(g)
+    const taskTicket = planTicket(g, true, forTasks)!
+    expect(counts(g, scoreTicket.lines)[1]).toBeLessThan(4)
+    expect(counts(g, taskTicket.lines)[1]).toBeGreaterThanOrEqual(4)
+    expect(taskTicket.locks).not.toEqual(scoreTicket.locks)
+    expect(choosePump(g, undefined, forTasks)).not.toBe(scorePump)
+    expect(g).toEqual(before)
+    expect(planTicket(g, true, forPoints)).toEqual(planTicket(g))
+  })
+
+  it('reacts separately to each deficit and to the time remaining', () => {
+    const g = createGame(1)
+    const goals = { score: 100, tasksLeft: 2 }
+    const start = priorities(g, goals)!
+    g.levelSpins = 17
+    const late = priorities(g, goals)!
+    expect(late.matches).toBeGreaterThan(start.matches)
+    expect(late.finish).toBeGreaterThan(start.finish)
+    expect(priorities(g, { ...goals, tasksLeft: 0 })!.finish).toBe(0)
+    g.levelScore = goals.score
+    expect(priorities(g, goals)!.matches).toBeLessThan(late.matches)
+    expect(priorities(g, goals)!.finish).toBe(late.finish)
+    g.freeSpins = 1
+    expect(priorities(g, goals)).toBeUndefined()
+  })
+
+  it('can hold fruit for a future Use task only while there is time to finish', () => {
+    const g = createGame(1)
+    g.levelSpins = 18
+    g.levelScore = 100
+    g.juice.fill(220)
+    g.tasks = [{ kind: 'include', fruit: 0, goal: 5, progress: 0, reward: 40, left: 2 }]
+    const goals = { score: 100, tasksLeft: 1 }
+    const setup = { ...goals, setup: true }
+    expect(combinations.every(lines => counts(g, lines)[0] < 5)).toBe(true)
+    expect(planTicket(g, true, setup)!.locks).toEqual([1, 3, 6])
+    g.levelSpins++
+    expect(planTicket(g, true, setup)).toEqual(planTicket(g, true, goals))
+  })
   it('uses the visible board, respects cooldowns and finishes an expiring Use task', () => {
     const g = createGame(1)
     g.tasks = [{ kind: 'include', fruit: 3, goal: 7, progress: 5, reward: 36, left: 1 }]

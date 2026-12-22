@@ -14,9 +14,9 @@ const cards: Record<string, number> = {
   threeDown: -9, fourDown: -8, tasksDown: -4, dropsDown: -3, kiwiDown: -2,
 }
 const order = [3, 2, 4, 1, 5, 0, 6]
-function upgrade(g: Game, stake: number, ranked: boolean) {
+export function upgrade(g: Game, stake: number, ranked: boolean) {
   assert(spinLevel(g, stake))
-  const options = g.levelRoll!.options
+  const { options, rank } = g.levelRoll!
   const id = ranked ? options.reduce((a, b) => value(a) >= value(b) ? a : b) : options[0]
   const empty = order.find(i => !g.wheels[i].module)
   const reel = empty ?? (ranked ? order.reduce((a, b) =>
@@ -24,6 +24,7 @@ function upgrade(g: Game, stake: number, ranked: boolean) {
   assert(install(g, reel, id, ranked && id === 'orchard' ? 3 : 5))
   const scores = offeredCards(g).map(pair => pair.reduce((s, key) => s + (cards[key] ?? 0), 0))
   assert(chooseCard(g, ranked ? scores.indexOf(Math.max(...scores)) : 0))
+  return { rank, id }
 }
 
 // A point for each completed task and each paid spin with a direct match.
