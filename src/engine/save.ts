@@ -7,7 +7,7 @@ import {
   slot,
   symbol,
   RULES,
-  stakeAmount,
+  stakeAmount, juicePercent, coinPercent,
   sum,
   tierCost,
   type Game,
@@ -17,7 +17,7 @@ import {
 } from './game'
 
 import { challengeReturn, bonusAmounts, MAX_COLLECTION } from './legendary'
-import { moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
+import { activeModules, modules, type Module, moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
 import { draft, effects, levelLength, modifier, rulesFor, targetMissed, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
 const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
@@ -91,13 +91,21 @@ function validStake(g: Game, r: Result) {
     o.otherGoal > MAX_COLLECTION ||
     !uint(o.tier) ||
     (o.royal !== undefined &&
-      (o.royal !== true || o.fruit !== 5 || o.tier === 0 || o.overflow !== undefined)) ||
+      (o.royal !== true || o.fruit !== 5 || o.overflow !== undefined)) ||
     (o.difficulty === undefined
       ? !(o.royal ? [5] : [1.5, 2, 3]).includes(o.multiplier / scale - 0.25 * o.tier)
       : !(o.difficulty >= 0.2 && o.difficulty <= 0.96) ||
         o.multiplier !== challengeReturn(o.difficulty, o.tier, !!o.overflow, !!o.royal, scale))
   )
     return false
+  if (o.coinStake !== undefined && (!uint(o.coinStake) || (offer && o.coinStake > g.coins))) return false
+  if (gamble && gamble.coinStake !== undefined) {
+    const returned = gamble.won ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(gamble.coinStake * (1 + o.multiplier) / 2)) : 0
+    if (r.coinCost !== gamble.coinStake || gamble.coinReturn !== returned ||
+        gamble.scoreBonus !== (gamble.won && !o.overflow ? returned - gamble.coinStake : 0) ||
+        !Number.isInteger(gamble.tierChange) || gamble.tierChange! < (gamble.won ? 0 : -1) ||
+        gamble.tierChange! > (!gamble.won || o.overflow ? 0 : o.royal ? 3 : 1)) return false
+  }
   if (o.overflow !== undefined) {
     if (!uint(o.overflow) || !o.overflow || o.tier !== 0 || g.wager) return false
     if (offer) {
@@ -232,13 +240,22 @@ export function restore(raw: string | null): Game | null {
       g.cards.length * levelLength + g.levelSpins > g.stats.spins
     )
       return null
+    // Saves before dual goals have no level task count. Grandfather only this interval.
+    const legacy = g.levelTasks === undefined
+    if (legacy) {
+      g.levelTasks = 0
+      if (g.levelSpins) g.legacyLevel = true
+      delete g.wager
+      delete g.credit
+    }
+    if (!uint(g.levelTasks) || g.levelTasks > g.stats.completed) return null
     // Older runs have no match ledger. Let an in-progress level finish once.
     if (g.levelScore === undefined) {
       g.levelScore = 0
       if (g.cards.length >= 2 && g.levelSpins) g.legacyLevel = true
     }
     if (!uint(g.levelScore) || (g.hard !== undefined && g.hard !== true) ||
-      (g.legacyLevel !== undefined && (g.legacyLevel !== true || !g.levelSpins || g.cards.length < 2)) ||
+      (g.legacyLevel !== undefined && (g.legacyLevel !== true || !g.levelSpins)) ||
       (targetMissed(g) && (g.last?.offer || g.levelRoll))) return null
     const active: string[] = []
     for (const [i, pair] of g.cards.entries()) {
@@ -395,12 +412,14 @@ export function restore(raw: string | null): Game | null {
       // Already-paid rolls keep their original price and rarity across the pricing change.
       const current = stakesFor(g)
       const old = 30 + 5 * g.cards.length * (g.cards.length + 1)
-      const prices = [current, [0, old, old * 3, old * 9, old * 27], [0, 25, 75, 225, 675]]
+      const prior = Math.round(([21,30,45,65,95,140,210,315,470,700][g.cards.length] ?? 700) * 30 / 21)
+      const prices = [current, [0, prior, 3 * prior, 9 * prior, 27 * prior], [0, old, old * 3, old * 9, old * 27], [0, 25, 75, 225, 675]]
       if (
         g.levelSpins !== levelLength ||
         r?.offer ||
-        !prices.some(p => p.includes(l.stake) &&
-          l.rank === thresholdsFor(g, l.stake, p).filter((t) => l.count >= t).length - 1) ||
+        !(g.legacyLevel ? prices.some(p => p.includes(l.stake) &&
+          l.rank === thresholdsFor(g, l.stake, p).filter(t => l.count >= t).length - 1)
+          : l.stake === 0 && l.rank === thresholdsFor(g).filter(t => l.count >= t).length - 1) ||
         !uint(l.credit) ||
         l.credit > l.stake ||
         !uint(l.count) ||
@@ -414,16 +433,41 @@ export function restore(raw: string | null): Game | null {
       )
         return null
     }
+    // Replace retired upgrades on existing reels and already-drawn choices.
+    const used = new Set([...installed, ...(g.levelRoll?.options ?? [])])
+    const replacements = new Map<Module, Module>()
+    function migrateModule(id: Module) {
+      if (activeModules.includes(id)) return id
+      const prior = replacements.get(id)
+      if (prior) return prior
+      const pool = activeModules.filter(m => !used.has(m) && !needsFruit(m))
+      const next = pool.find(m => modules[m][0] === modules[id][0]) ?? pool[0]
+      used.add(next)
+      replacements.set(id, next)
+      return next
+    }
+    for (const w of g.wheels) {
+      if (w.module) w.module = migrateModule(w.module)
+      if (legacy) {
+        if (w.retained) w.retained.forEach((tier, i) => { if (w.dry?.[i]) w.tiers[i] = tier })
+        delete w.dry
+        delete w.retained
+      }
+    }
+    if (g.levelRoll) g.levelRoll.options = g.levelRoll.options.map(migrateModule)
     syncOrchard(g)
     // Older runs stored Collect progress in tenths, including the last spin's tasks.
     for (const t of [...g.tasks, ...(r?.completed ?? []), ...(r?.expired ?? [])]) {
       if (t.kind === 'collect') t.progress = Math.round(t.progress)
     }
-    // Keep the original bank for full-tank bets so later Drain income stays safe.
-    // Reopen smaller legacy bets for consent before increasing their stake.
-    if (g.wager?.percent === 100) g.wager.percent = RULES.stakePercent
-    if (g.wager && (g.wager.percent !== RULES.stakePercent || !stakeAmount(g.wager.bank))) delete g.wager
-    if (r?.offer && !r.offer.overflow && !g.wager && !stakeAmount(g.juice[r.offer.fruit])) delete r.offer
+    if (r?.offer) {
+      const o = r.offer
+      const percent = juicePercent(o)
+      if (g.wager?.percent === 100) g.wager.percent = percent
+      if (g.wager && (g.wager.percent !== percent || !stakeAmount(g.wager.bank, percent))) delete g.wager
+      if (!o.overflow && !g.wager && !stakeAmount(g.juice[o.fruit], percent)) delete r.offer
+      else o.coinStake ??= Math.floor(g.coins * coinPercent(g, o) / 100)
+    }
     // Older saves only recorded wins on selected lines. Undo pending upgrades
     // on a copy so they can still improve a held match after reloading.
     if (r && !r.landed) {

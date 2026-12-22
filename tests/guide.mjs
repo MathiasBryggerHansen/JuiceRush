@@ -79,8 +79,10 @@ try {
   const { module: { offeredCards, rulesFor } } = await runnerImport('./src/engine/levels.ts')
   const g = createGame(1)
   g.stats.spins = g.levelSpins = 20
+  g.levelTasks = g.stats.completed = 4
+  g.levelScore = 300
   g.cards=[offeredCards(g)[0]]
-  g.levelSpins=0
+  g.levelTasks = g.levelScore = g.levelSpins = 0
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
   await page.reload()
   await page.waitForSelector('#spin:enabled')

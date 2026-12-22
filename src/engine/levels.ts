@@ -22,20 +22,28 @@ export const RULES = {
   stakePercent: 80,
   zest: [1, 1.5, 2, 3, 5, 8],
   concentrate: 10,
-  flavor: [0, 1, 2, 4, 60, 200],
+  flavor: [0, 1, 2, 4, 8, 16],
   royal: [1, 1.25, 1.5, 2, 3, 6],
 }
 export const levelLength = 20
-const tickets = [21, 30, 45, 65, 95, 140, 210, 315, 470, 700]
+export const scores = [300, 750, 1800, 3500, 6500, 11000, 18000, 32000, 56000, 100000]
+export const taskTargets = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
+export const lastLevel = scores.length
 export function ticketFor(level: number) {
-  // Keep the largest upgrade stake and its intermediate arithmetic safe.
-  return tickets[level - 1] ?? Math.min(1e14, Math.round(700 * 1.5 ** (level - tickets.length)))
+  return Math.round(21 * 1.25 ** (Math.min(level, lastLevel) - 1))
 }
 export function payoutTarget(level: number, hard = false) {
-  return level < 3 ? 0 : Math.min(Number.MAX_SAFE_INTEGER, (hard ? 1500 : 1000) * 2 ** (level - 3))
+  return scores[Math.min(level, lastLevel) - 1] * (hard ? 1.5 : 1)
 }
 export const levelTarget = (g: Game) => g.legacyLevel ? 0 : payoutTarget(levelOf(g), g.hard)
-export const targetMissed = (g: Game) => g.levelSpins === levelLength && g.levelScore < levelTarget(g)
+export const taskTarget = (g: Game) => g.legacyLevel ? 0 : taskTargets[Math.min(levelOf(g), lastLevel) - 1]
+export const goalsMet = (g: Game) => g.levelScore >= levelTarget(g) && g.levelTasks >= taskTarget(g)
+export const targetMissed = (g: Game) => g.levelSpins === levelLength && !goalsMet(g)
+const cleared = (g: Game) => g.levelSpins === levelLength && !g.last?.offer && goalsMet(g)
+export const wonRun = (g: Game) => levelOf(g) >= lastLevel && cleared(g)
+export const milestones = [2, 4, 8, 16]
+export const upgradeSteps = (g: Game) => levelTarget(g) ? milestones.filter(n => g.levelScore >= n * levelTarget(g)).length : 0
+export const nextMilestone = (g: Game) => levelOf(g) >= lastLevel ? 0 : (milestones[upgradeSteps(g)] ?? 0) * levelTarget(g)
 export type Rules = typeof RULES
 type Effect = {
   label: string
@@ -76,7 +84,7 @@ export const effects: Record<string, Effect> = {
   },
   orangeUp: { label: 'Orange Concentrate +50% strength', apply: (r) => (r.concentrate *= 1.5) },
   orangeDown: { label: 'Orange Concentrate half strength', apply: (r) => (r.concentrate /= 2) },
-  pumpUp: { label: 'Pump prices −20%', apply: (r) => (r.firstTier = 20) },
+  pumpUp: { label: 'Pump juice cost −20%', apply: (r) => (r.firstTier = 20) },
   pumpDown: { label: 'Pump prices +20%', apply: (r) => (r.firstTier = 30) },
   life: { label: 'One extra Press life', apply: (r) => r.pressLives++ },
   loseLife: { label: 'One fewer Press life', apply: (r) => r.pressLives-- },
@@ -158,7 +166,7 @@ for (const [f, name] of FRUITS.entries()) {
   }
 }
 export const levelOf = (g: Game) => 1 + g.cards.length
-export const pending = (g: Game) => g.levelSpins === levelLength && !g.last?.offer && !targetMissed(g)
+export const pending = (g: Game) => levelOf(g) < lastLevel && cleared(g)
 export function offeredCards(g: Game) {
   return pending(g) ? draft(g.seed, levelOf(g) + 1, g.cards.flat()) : []
 }
@@ -222,6 +230,7 @@ export function chooseCard(g: Game, index: number) {
   delete g.levelRoll
   g.levelSpins = 0
   g.levelScore = 0
+  g.levelTasks = 0
   delete g.legacyLevel
   return true
 }

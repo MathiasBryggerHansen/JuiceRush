@@ -10,7 +10,7 @@ import {
   counts,
   createGame,
   decline,
-  gameOver, recovery,
+  gameOver,
   hold,
   juiceWheel,
   livesLeft,
@@ -22,7 +22,6 @@ import {
   stranded,
   symbol,
   toggleLine,
-  withdrawWheel,
   tierAt,
 } from '../game'
 import { restore, serialize } from '../save'
@@ -83,25 +82,17 @@ describe('visible prices and actions', () => {
     expect(affordable(mono)).toBe(true)
     expect(press(mono)).toBe(false)
   })
-  it('checks remaining lives, level spins and coin sales before game over', () => {
+  it('checks remaining lives and level goals before game over', () => {
     const g=createGame(1)
     g.coins=0
     expect(gameOver(g)).toBe(false)
     g.stats.presses=3
-    expect(recovery(g)?.mode).toBe('invest')
-    expect(gameOver(g)).toBe(false) // A Pump and immediate sale can fund a ticket.
-    g.juice.fill(0)
     expect(gameOver(g)).toBe(true)
-    g.levelSpins=levelLength
-    expect(gameOver(g)).toBe(false)
-    g.levelSpins=0
-    g.coins=17
-    expect(recovery(g)?.mode).toBe('withdraw')
-    const before=serialize(g)
-    expect(gameOver(g)).toBe(false)
-    expect(serialize(g)).toBe(before)
-    withdrawWheel(g,0)
+    g.levelSpins = levelLength
     expect(gameOver(g)).toBe(true)
+    g.levelTasks = g.stats.completed = 4
+    g.levelScore = 300
+    expect(gameOver(g)).toBe(false)
   })
   it('keeps an unresolved challenge visible when regular spins run out', () => {
     const g = createGame(21)
@@ -472,7 +463,11 @@ describe('progression', () => {
         { row: 0, fruit: 2, amount: 75, gained: 2 },
         { row: 1, fruit: 0, amount: 25, gained: 1 },
       ])
+      expect(juiceWheel(g, 6)).toEqual([])
+      expect(serialize(g)).toBe(before)
+      g.coins = plan.coinFee
       expect(juiceWheel(g, 6)).toEqual(plan.transfers)
+      expect(g.coins).toBe(0)
       expect(g.juice).toEqual([46, 31, 117, 32, 16, 1])
       expect(g.wheels[6].tiers.slice(0, 3)).toEqual([2, 1, 0])
       expect(spin(g)).toBeNull()
@@ -534,6 +529,7 @@ describe('progression', () => {
   })
   it('passes maxed copies and charges only for reaching tier five, even with a full tank', () => {
     const g = fixed()
+    g.coins = 2025
     g.wheels[0].tiers.splice(0, 3, 5, 5, 2)
     g.juice[0] = Number.MAX_SAFE_INTEGER
     const plan = lockPreview(g, 0)
@@ -679,6 +675,7 @@ describe('progression', () => {
     g.juice = cost(g)
     g.juice[0] = 74
     expect(juiceWheel(g, 1)).toEqual([])
+    g.coins = 675
     g.juice[0] += 601
     expect(juiceWheel(g, 1)).toMatchObject([{ amount: 675, gained: 3, saved: 300 }])
     expect(g.wheels[1].tiers.slice(0, 2)).toEqual([4, 0])
@@ -714,7 +711,9 @@ describe('progression', () => {
       const options = combinations.filter((lines) => affordable(g, lines))
       expect(options.length).toBeGreaterThan(0)
       g.lines = [...options[i % options.length]]
-      if (i % 3) for (const wheel of g.locks) juiceWheel(g, wheel)
+      if (i % 3) for (const wheel of g.locks) {
+        if (g.coins >= coinCost(g) + lockPreview(g, wheel).coinFee) juiceWheel(g, wheel)
+      }
       const r = spin(g)!
       expect(g.coins).toBeGreaterThanOrEqual(0)
       expect(r.coinCost).toBeLessThanOrEqual(coinCost(g)+21)

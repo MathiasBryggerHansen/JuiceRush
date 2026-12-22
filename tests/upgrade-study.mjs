@@ -1,19 +1,20 @@
+import { historical } from './historical.mjs'
 // Same seeded opening games and decisions for each upgrade. This is a fixed
 // strategy comparison, not a prediction of returns under optimal play.
 import assert from 'node:assert/strict'
 import { runnerImport } from 'vite'
 const {
   module: { createRun, spin, hold, juiceWheel, withdrawWheel, press, decline, affordable, spinLevel, sum },
-} = await runnerImport('./src/engine/game.ts')
+} = await runnerImport('./src/engine/game.ts', { plugins: [historical] })
 const {
   module: { moduleIds, install, modules, stakesFor },
-} = await runnerImport('./src/engine/modules.ts')
+} = await runnerImport('./src/engine/modules.ts', { plugins: [historical] })
 const {
   module: { chooseCard },
-} = await runnerImport('./src/engine/levels.ts')
+} = await runnerImport('./src/engine/levels.ts', { plugins: [historical] })
 const {
   module: { bestCollectionPlan },
-} = await runnerImport('./src/engine/legendary.ts')
+} = await runnerImport('./src/engine/legendary.ts', { plugins: [historical] })
 const n = Number(process.argv[2] ?? 100)
 function play(g) {
   while (g.levelSpins < 20) {

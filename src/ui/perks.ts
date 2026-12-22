@@ -1,8 +1,8 @@
-import { NAMES, FRUITS, withdrawPreview, sum, type Game, type Wheel } from '../engine/game'
+import { NAMES, FRUITS, type Game, type Wheel } from '../engine/game'
 import { levelLength, pending } from '../engine/levels'
 import { boosts, durations, turnsLeft } from '../engine/effects'
 import { modules, moduleIds, rarities, type Module } from '../engine/modules'
-import { el, icon, pic, coin } from './layout'
+import { el, icon, pic } from './layout'
 
 export function upgradeArt(id: Module) {
   const pos = moduleIds.indexOf(id) % 9
@@ -15,10 +15,8 @@ export function perkLabel(w: Wheel) {
 }
 export function wheelDetails(g: Game, index: number) {
   const w = g.wheels[index]
-  const next = withdrawPreview(g, index)
   return `<div class="notice">${w.module ? upgradeArt(w.module) : ''} ${perkLabel(w)}</div>
   <p>Every 20 regular spins, play for a permanent reel upgrade. Once all seven slots are full you can replace one.</p>
-  ${next.ready ? '<p>Drain here · ' + coin + ' +' + sum(next.transfers.map((t) => t.amount)) + ' coins. Installed upgrades stay in place.</p>' : ''}
   <button class="primary" data-open="level">View level</button>`
 }
 

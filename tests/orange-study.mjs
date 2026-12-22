@@ -1,5 +1,6 @@
+import { historical } from './historical.mjs'
 import { runnerImport } from 'vite'
-const { module: { simulate, RULES } } = await runnerImport('./tests/payout-study.ts')
+const { module: { simulate, RULES } } = await runnerImport('./tests/payout-study.ts', { plugins: [historical] })
 const n = Number(process.argv[2] ?? 100)
 const trials = process.argv.slice(3).map(Number)
 if (!Number.isSafeInteger(n) || n < 1 || trials.some(rate => !Number.isFinite(rate) || rate < 0))
@@ -15,7 +16,7 @@ for (const strategy of ['random', 'planner']) {
 
 // Re-score identical stops so changes in later purchases and luck cannot mask a strong combo.
 // Score unlocked reels, then lock them all to measure potential Kiwi income.
-const { module: engine } = await runnerImport('./src/engine/game.ts')
+const { module: engine } = await runnerImport('./src/engine/game.ts', { plugins: [historical] })
 const rates = [0, 10, 15, 20]
 for (const tier of [1, 3, 5]) {
   const sums = rates.map(rate => ({tier, rate, coins: 0, flavor: 0}))

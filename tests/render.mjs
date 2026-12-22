@@ -25,7 +25,7 @@ try {
   const spin = page.locator('#spin')
   assert(await spin.isDisabled())
   assert(await page.locator('#juice').isDisabled())
-  assert(await page.locator('#withdraw').isDisabled())
+  assert.equal(await page.locator('#withdraw').count(), 0)
   assert(await page.locator('.line').first().isEnabled())
   for (let i = 0; i < introDuration * 10 - 1; i++) await page.clock.fastForward(100)
   assert(await spin.isDisabled())

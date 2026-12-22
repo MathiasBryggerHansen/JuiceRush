@@ -24,10 +24,18 @@
   --accent: #7defff;
   background: linear-gradient(160deg, #286895, #22406c 48%, #222c58 50%, #21205c);
 }
-#soak #withdraw {
-  --accent: #ffb268;
-  color: #ffeab7;
-  background: linear-gradient(#984849, #71304a 49%, #612a43 50%, #412141);
+#soak #level-progress {
+  --accent: #ffcd72;
+  background: linear-gradient(#56386a, #2c1848);
+  color: #fff3ce;
+  gap: .26em;
+  font: 800 1.02cqw/1.1 Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#level-progress span { color: var(--gold); }
+#level-progress b.done { color: #80ffc1; }
+@media (orientation:portrait) {
+  #soak #level-progress { font-size: 2.25cqw; }
 }
 #soak strong {
   text-transform: uppercase;
@@ -42,9 +50,6 @@
   stroke-width: 2.7;
   color: var(--accent);
   filter: drop-shadow(0 0.2cqw 0.18cqw #19092d);
-}
-#withdraw .up {
-  transform: rotate(180deg);
 }
 #soak button[aria-pressed='true'] {
   box-shadow:
@@ -115,21 +120,7 @@
 #console .confirm-pump .icon {
   color: inherit;
 }
-#console .hold.can-drain {
-  white-space: nowrap;
-  letter-spacing: 0;
-  gap: 0.18em;
-  color: #fff3cf;
-  background: linear-gradient(#ac4c3a, #7a2c39);
-  border-color: #ffca76;
-}
-.hold.can-drain .treasure {
-  width: 1.2em;
-}
-.hold.can-drain:focus-visible {
-  outline-offset: -3px;
-}
-#console #spin:is(.dry-warning, .pump-preview) {
+#console #spin.pump-preview {
   border: 0.12cqw solid #d88a5f;
   background: linear-gradient(140deg, #4b203d, #231332);
   color: #ffdd90;
@@ -146,11 +137,11 @@
   gap: 5%;
   padding: 0 0.4cqw;
 }
-#console #spin:is(.dry-warning, .pump-preview) span {
+#console #spin.pump-preview span {
   font-size: 1.39cqw;
   text-shadow: none;
 }
-#console #spin:is(.dry-warning, .pump-preview) small {
+#console #spin.pump-preview small {
   font:
     bold 1.05cqw/1.26 'Trebuchet MS',
     sans-serif;
@@ -436,12 +427,6 @@
   #soak .used::after {
     font-size: 2.52cqw;
   }
-  #console #spin.dry-warning span {
-    font-size: 3.18cqw;
-  }
-  #console #spin.dry-warning small {
-    font-size: 2.52cqw;
-  }
   .hold[aria-pressed='true'] {
     font-size: 2.25cqw;
   }
@@ -461,12 +446,6 @@
   }
   #console .confirm-pump .icon {
     display: none;
-  }
-  #console .hold.can-drain {
-    font-size: 2.65cqw;
-  }
-  #console .hold.large-sale {
-    font-size: 2cqw;
   }
   .gauge strong {
     font-size: 0.94em;

@@ -1,7 +1,7 @@
 import type { Game, Wheel } from './game'
 import { collectionFruits } from './collection'
 import { LINES } from './lines'
-import { levelOf, pending, RULES, ticketFor } from './levels'
+import { levelOf, pending, RULES, ticketFor, upgradeSteps } from './levels'
 
 export const rarities = ['Uncommon', 'Rare', 'Epic', 'Legendary']
 export function stakesFor(g: Game) {
@@ -10,7 +10,6 @@ export function stakesFor(g: Game) {
   return [0, first, 3 * first, 9 * first, 27 * first]
 }
 export const startingCoins = 260
-export const saleRates = [0.5, 0.7, 0.7, 1, 1, 2]
 export const modules = {
   golden: [0, 'Golden Reel', 'Double coin wins through this reel.'],
   ride: [0, 'Free Ride', 'Save one seventh of the base ticket and all surcharges here.'],
@@ -59,6 +58,9 @@ export const modules = {
 } as const
 export type Module = keyof typeof modules
 export const moduleIds = Object.keys(modules) as Module[]
+// Retain the old IDs for receipts and save migration only.
+const retired: Module[] = ['juicer', 'preserve', 'piggy', 'phoenix', 'wild', 'press', 'immortality']
+export const activeModules = moduleIds.filter(id => !retired.includes(id))
 export const needsFruit = (m: Module) => ['orchard', 'magnet', 'mutation'].includes(m)
 export interface LevelRoll {
   stake: number
@@ -99,14 +101,14 @@ export function stopsFor(w: Wheel) {
 }
 
 export const levelFruit = (g: Game) => (Math.imul(g.seed ^ (g.cards.length + 1), 2654435761) >>> 8) % 6
-export function thresholdsFor(g: Game, stake: number, prices = stakesFor(g)) {
+export function thresholdsFor(g: Game, stake = 0, prices?: number[]) {
   const base = [7, 6, 6, 5, 5, 4][levelFruit(g)]
-  const reduction = prices.indexOf(stake)
+  const reduction = prices ? prices.indexOf(stake) : upgradeSteps(g)
   return [0, Math.max(1, base - reduction), base + 2 - reduction, base + 5 - reduction]
 }
 export const stakePrice = (g: Game, stake: number) => Math.max(0, stake - (g.credit ?? 0))
 
-export function levelOdds(g: Game, stake: number) {
+export function levelOdds(g: Game, stake = 0) {
   const fruit = levelFruit(g)
   let dist = [1]
   g.wheels.forEach((w, i) => {
@@ -127,7 +129,7 @@ export function levelOdds(g: Game, stake: number) {
 }
 
 export function drawModules(g: Game, rank: number, draw: (n: number) => number) {
-  const pool = moduleIds.filter((id) => !g.wheels.some((w) => w.module === id))
+  const pool = activeModules.filter((id) => !g.wheels.some((w) => w.module === id))
   return [rank, rank, Math.max(0, rank - 1)].map((r) => {
     let choices = pool.filter((id) => modules[id][0] === r)
     if (!choices.length) choices = pool.filter((id) => modules[id][0] === r + 1)

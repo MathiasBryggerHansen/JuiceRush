@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { canPreviewJuice, canWithdraw, createGame, createRun, decline, gameOver, press, spin, spinLevel } from '../game'
+import { canPreviewJuice, createGame, createRun, decline, gameOver, press, spin, spinLevel } from '../game'
 import { chooseCard, levelTarget, offeredCards, payoutTarget, pending, ticketFor } from '../levels'
-import { install, stakesFor } from '../modules'
+import { install } from '../modules'
 import { restore, serialize } from '../save'
 
 function thirdLevel() {
@@ -9,6 +9,8 @@ function thirdLevel() {
   for (let i = 0; i < 2; i++) {
     g.stats.spins += 20
     g.levelSpins = 20
+    g.levelScore = 2000
+    g.levelTasks = g.stats.completed = 5
     g.cards = [...g.cards, offeredCards(g)[0]]
   }
   g.levelSpins = 19
@@ -17,14 +19,11 @@ function thirdLevel() {
 }
 
 describe('level score', () => {
-  it('scales prices, stakes and both targets beyond level ten', () => {
-    expect(Array.from({ length: 11 }, (_, i) => ticketFor(i + 1)))
-      .toEqual([21, 30, 45, 65, 95, 140, 210, 315, 470, 700, 1050])
-    expect([1, 2, 3, 4, 10, 11].map(l => payoutTarget(l))).toEqual([0, 0, 1000, 2000, 128000, 256000])
-    expect(payoutTarget(10, true)).toBe(192000)
-    const g = thirdLevel()
-    g.cards.length = 9
-    expect(stakesFor(g)).toEqual([0, 1000, 3000, 9000, 27000])
+  it('uses the ten level curve and keeps Hard at 150%', () => {
+    const levels = Array.from({ length: 10 }, (_, i) => i + 1)
+    expect(levels.map(ticketFor)).toEqual([21,26,33,41,51,64,80,100,125,156])
+    expect(levels.map(l => payoutTarget(l))).toEqual([300,750,1800,3500,6500,11000,18000,32000,56000,100000])
+    expect(payoutTarget(10, true)).toBe(150000)
   })
 
   it('counts only direct paid matches and preserves progress across a reload', () => {
@@ -57,7 +56,7 @@ describe('level score', () => {
     expect(offeredCards(g)).toEqual([])
     expect(spinLevel(g, 0)).toBe(false)
     expect(spin(g)).toBeNull()
-    expect(press(g) || canWithdraw(g) || canPreviewJuice(g)).toBe(false)
+    expect(press(g) || canPreviewJuice(g)).toBe(false)
     // Use real strips for save validation.
     const saved = thirdLevel()
     saved.levelSpins++
@@ -72,7 +71,7 @@ describe('level score', () => {
     const last = spin(structuredClone(g))!
     const earned = last.hits.reduce((total, h) => total + h.paid, 0)
     expect(earned).toBeGreaterThan(0)
-    g.levelScore = 1500 - earned
+    g.levelScore = 2700 - earned
     spin(g)
     decline(g)
     expect(g.levelScore).toBe(levelTarget(g))
@@ -80,10 +79,10 @@ describe('level score', () => {
     expect(install(g, 0, g.levelRoll!.options[0], 5)).toBe(true)
     expect(chooseCard(g, 0)).toBe(true)
     expect(g.levelScore).toBe(0)
-    expect(levelTarget(restore(serialize(g))!)).toBe(3000)
+    expect(levelTarget(restore(serialize(g))!)).toBe(5250)
   })
 
-  it('honors old rolls and waives only a level already in progress', () => {
+  it('waives only a level already in progress', () => {
     const g = thirdLevel()
     g.levelSpins++
     g.stats.spins++
@@ -92,11 +91,10 @@ describe('level score', () => {
     delete old.levelScore
     const saved = restore(JSON.stringify(old))!
     expect(levelTarget(saved)).toBe(0)
-    expect(spinLevel(saved, 64)).toBe(true)
-    saved.levelRoll!.stake = 60
+    expect(spinLevel(saved)).toBe(true)
     const paid = restore(serialize(saved))!
     expect(install(paid, 0, paid.levelRoll!.options[0], 5)).toBe(true)
     expect(chooseCard(paid, 0)).toBe(true)
-    expect(levelTarget(paid)).toBe(2000)
+    expect(levelTarget(paid)).toBe(3500)
   })
 })

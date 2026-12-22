@@ -4,11 +4,9 @@ import {
   cooling,
   concentrate,
   canPreviewJuice,
-  canWithdraw,
   FRUITS,
   lockPreview,
   kiwiFlavor,
-  withdrawPreview,
   slot,
   sum,
   type Game,
@@ -53,19 +51,17 @@ export function renderLocks(
   focus = g.locks.length === 1 ? g.locks[0] : -1,
   phase: 'preview' | 'confirm' | 'commit' = 'preview',
 ) {
-  const draining = choosing === 'withdraw'
   const pumping = choosing === 'invest'
   const committing = phase === 'commit'
   const confirming = phase === 'confirm'
   const overflow = !!g.last?.offer?.overflow
   modeButton(el('#juice'), pumping, !busy && canPreviewJuice(g), !!g.pours.length, overflow)
-  modeButton(el('#withdraw'), draining, !busy && canWithdraw(g), !!g.withdrawn, overflow)
 
   // Badges compare all wheels. Tank, ticket and task projections describe just one.
-  type Plan = ReturnType<typeof lockPreview> | ReturnType<typeof withdrawPreview>
+  type Plan = ReturnType<typeof lockPreview>
   const plans = g.wheels.map((_, i): Plan | undefined => {
     if (!choosing || (committing && i !== focus)) return
-    return draining ? withdrawPreview(g, i) : lockPreview(g, i, percent)
+    return lockPreview(g, i, percent)
   })
   const playing = percent || overflow ? { ...g, boosts: undefined } : g
   many('#perks button').forEach((button, i) => {
@@ -77,26 +73,23 @@ export function renderLocks(
   })
   const plan = plans[focus]
   const spin = el('#spin')
-  spin.classList.toggle('dry-warning', draining)
   spin.classList.toggle('pump-preview', pumping)
   let projected = g
   if (choosing) {
-    const action = draining ? 'Drain' : 'Pump'
+    const action = 'Pump'
     let heading = `${action} preview`
-    let hint = draining ? 'Choose a coin amount' : 'Pick a wheel to preview its cost'
-    if (!plans.some((p) => p?.transfers.length)) hint = draining ? 'No fruit to sell' : 'No upgrades available'
+    let hint = 'Pick a wheel to preview its cost'
+    if (!plans.some((p) => p?.transfers.length)) hint = 'No upgrades available'
     if (plan?.transfers.length) {
       const wheels = [...g.wheels]
       wheels[focus] = plan.wheel
       projected = { ...g, wheels, juice: plan.juice }
-      if (!percent && !committing) previewRisk(g, projected, draining)
+      if (!percent && !committing) previewRisk(g, projected)
       const total = sum(plan.transfers.map((t) => t.amount))
-      const saved = sum(plan.transfers.map((t) => t.saved))
       heading = `${action} wheel ${focus + 1}`
       if (confirming) heading = 'Tap again to confirm'
-      hint = `${draining ? '+' : '−'}${amount(total)} ${draining?'coins':'juice'}`
-      if (draining) hint += ' · '+(plan.wheel.module==='immortality'?'Keep fruit':'Sell fruit')
-      if (saved) hint += ` · Save ${amount(saved)} juice`
+      if (!plan.canPay) heading = 'Not enough free coins'
+      hint = amount(plan.coinFee) + ' coins · ' + amount(total) + ' juice'
     }
     spin.innerHTML = `<span>${heading}</span><small>${hint}</small>`
     spin.title = spin.querySelector('small')!.textContent!
@@ -109,17 +102,16 @@ export function renderLocks(
       k = slot(w, row),
       f = w.strip[k]
     const base = w.tiers[k],
-      tier = displayTier(w, k),
-      dry = w.dry?.[k]
-    cell.classList.toggle('wild-aura', !dry && f === 3 && (!busy || g.locks.includes(i)))
+      tier = displayTier(w, k)
+    cell.classList.toggle('wild-aura', f === 3 && (!busy || g.locks.includes(i)))
     const candidate = plans[i]
-    const pump = candidate && 'shortfalls' in candidate ? candidate : undefined
+    const pump = candidate
     const t = candidate?.transfers.find((t) => t.row === row)
     const short = pump?.shortfalls[row]
     const text = `${FRUITS[f]} on wheel ${i + 1}, ${['top', 'middle', 'bottom'][row]}`
-    const status = dry ? 'shrivelled, inactive until Tier 1' : tier ? 'tier ' + tier : 'fresh'
+    const status = tier ? 'tier ' + tier : 'fresh'
     let details = tier > base ? `power tier ${tier}, base tier ${base}` : status
-    if (!dry) details += ', ' + (base + 1) + ' juice per crossing, +' + (base * 5) + '% when matched'
+    details += ', ' + (base + 1) + ' juice per crossing, +' + (base * 5) + '% when matched'
     if (f === 2 && tier)
       details +=
         ', basket extras · ' +
@@ -137,34 +129,32 @@ export function renderLocks(
       const purchased = pump.wheel.tiers[k]
       // When a reel already grants the destination power, only the base tier changes.
       const baseOnly = target === tier
-      const from = dry ? 'Dry' : baseOnly ? base : tier
+      const from = baseOnly ? base : tier
       const to = baseOnly ? purchased : target
       const boosted = !baseOnly && target > purchased
       forecast = `<strong class="tier-change">
         ${baseOnly ? `<small>Base</small>` : ''}
-        <span class="tier-path"><span class="tier-source${dry ? ' revival' : ''}">${from}</span>${icon('advance')}<i class="destination${boosted ? ' boosted' : ''}">${to}</i></span>
+        <span class="tier-path"><span class="tier-source">${from}</span>${icon('advance')}<i class="destination${boosted ? ' boosted' : ''}">${to}</i></span>
         <span class="meter"></span>
       </strong>`
       details += `, spend ${t.amount} to upgrade ${baseOnly ? 'base ' : ''}tier from ${from} to ${to}`
       if (baseOnly) details += ` (power stays at tier ${tier})`
       else if (target > purchased || tier > base) details += ` (base tier ${purchased})`
       if (t.saved) details += `, saving ${t.saved}`
-    } else if (t) details += `, sell for ${t.amount} coins`
+    }
     cell.disabled = busy
     cell.setAttribute('aria-label', `Inspect ${text}, ${details}`)
-    cell.title = tier || t || dry || short ? `${FRUITS[f]} · ${details}` : ''
+    cell.title = tier || t || short ? `${FRUITS[f]} · ${details}` : ''
     cell.style.setProperty('--juice', colors[f])
-    if ((!tier && !t && !dry && !short) || (busy && !g.locks.includes(i))) return
-    let state = dry ? 'inactive' : ''
-    let badge = dry ? '<strong>Dry</strong>' : ''
+    if ((!tier && !t && !short) || (busy && !g.locks.includes(i))) return
+    let state = ''
+    let badge = ''
     if (short) {
       state = 'shortfall'
       badge = `<strong>${amount(short)} short</strong>`
     } else if (t) {
-      state = draining ? 'forecast reclaim' : 'forecast'
-      badge = draining
-        ? `<strong>+${amount(t.amount)}</strong>`
-        : forecast
+      state = 'forecast'
+      badge = forecast
     }
     gauges.push(`<div aria-hidden="true" class="gauge ${state}" data-wheel-index="${i}" data-fruit="${f}" style="grid-area:${row + 1}/${i + 1};--juice:${colors[f]};--fill:0%">
       ${badge}
@@ -187,28 +177,19 @@ export function renderLocks(
     if (target) b.removeAttribute('aria-pressed')
     else b.setAttribute('aria-pressed', String(locked))
     b.classList.toggle('can-juice', target)
-    b.classList.toggle('can-drain', target && draining)
-    const sale = draining && plan ? sum(plan.transfers.map((t) => t.amount)) : undefined
-    b.classList.toggle('large-sale', sale !== undefined && sale >= 1000)
-    const action = target ? (draining ? 'Drain' : 'Pump') : locked ? 'Unlock' : 'Lock'
+    const action = target ? 'Pump' : locked ? 'Unlock' : 'Lock'
     let label = wait ? 'Cooling down for one spin' : `${action} wheel ${i + 1}`
     if (pumping && !committing) label = (selected ? 'Confirm ' : 'Preview ') + label
-    if (sale !== undefined) label += ` for ${sale.toLocaleString('en-US')} coins`
-    const hint = target
-      ? plan.transfers.map((t) =>
-          draining
-            ? `${FRUITS[t.fruit]} +${amount(t.amount)} coins`
-            : `${FRUITS[t.fruit]} −${amount(t.amount)} to gain ${t.gained} tier${t.gained === 1 ? '' : 's'}`,
-        )
-      : []
+    if (plan) label += ' · ' + plan.coinFee + ' coins' + (plan.canPay ? '' : ' · insufficient free coins')
+    const hint = plan ? plan.transfers.map(t => FRUITS[t.fruit] + ' −' + amount(t.amount) + ' juice · +' + t.gained + ' tiers') : []
     const flavor = !target && !wait ? sum(kiwiFlavor(playing, [i]).income) : 0
     b.classList.toggle('has-flavor', !!flavor)
     if (flavor) hint.push('Kiwi Flavor +' + flavor + ' juice when locked')
     b.title = [label, ...hint].join(' · ')
     b.setAttribute('aria-label', b.title)
-    b.disabled = busy || wait || (target && !plan.transfers.length)
-    if (selected) b.innerHTML = icon('check') + ' Confirm'
-    else if (sale !== undefined) b.innerHTML = coin + '+' + amount(sale)
+    b.disabled = busy || wait || (target && (!plan.transfers.length || (selected && !plan.canPay)))
+    if (selected) b.innerHTML = plan?.canPay ? icon('check') + ' Confirm' : 'Too costly'
+    else if (plan?.transfers.length) b.innerHTML = coin + amount(plan.coinFee)
     else if (wait) b.innerHTML = icon('clock') + ' Wait'
     else b.innerHTML = icon(target ? 'up' : locked ? 'lock' : 'unlock') + ' ' + action
   })
@@ -220,7 +201,6 @@ export function renderLocks(
     const preview = delta < 0 && !committing
     tank.classList.remove('drained', 'flavored')
     tank.classList.toggle('forecast', !!delta)
-    tank.classList.toggle('returning', !!delta && draining)
     if (preview) {
       const fill = loadLevel(balance) * 100
       tank.style.setProperty('--filled', fill + '%')
@@ -234,12 +214,6 @@ export function renderLocks(
   })
   if (!busy && !choosing) previewFlavor(playing)
   return projected
-}
-
-export function beginWithdrawal(transfers: Transfer[]) {
-  el('#spin').innerHTML = '<span>Draining…</span>'
-  many('.hold')[transfers[0].wheel].innerHTML = icon('drop') + ' Drain'
-  many('.gauge.reclaim').forEach((gauge) => gauge.classList.add('emptying'))
 }
 
 // Only a confirmed pour activates the bars and tank effects.

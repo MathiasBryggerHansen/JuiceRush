@@ -8,7 +8,7 @@ const topics = {
   lines: ['Paylines & cost', 'What will I spend?', icon('lines')],
   tasks: ['Active tasks', 'Collect or Match?', icon('tasks')],
   wins: ['Winning streaks', 'What pays out?', icon('trophy')],
-  wheels: ['Wheel controls', 'Lock, Pump & Drain', icon('up')],
+  wheels: ['Wheel controls', 'Lock & Pump', icon('up')],
   powers: ['Fruit powers', 'Try all six upgrades', pic(2, 2)],
   lives: ['Low on coins?', 'Swaps, refills & lives', strawberries(1, 1)],
   levels: ['Levels & cards', 'Prices and perks', icon('map')],
@@ -88,7 +88,7 @@ function kiwiExample(g: Game, n: number) {
 }
 function taskRules(g: Game) {
   const r = rulesFor(g)
-  return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump still spends juice. Tasks and challenges start on spin four.</p>' : ''}
+  return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump still costs coins and juice. Tasks and challenges start on spin four.</p>' : ''}
     <p class="rule-lead"><b>Collect</b> tasks count fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks where they stop.</p>
     <div class="rule-split">
       <div class="rule-example">
@@ -112,7 +112,7 @@ function taskRules(g: Game) {
     <p>New goals scale with your reels at level entry. Pump now to get ahead of the current goal. Both types of Collect task pay <b>${r.taskPercent}%</b> of that median. Match pays <b>${r.matchPercent}%</b>. You get the higher of that amount and the level minimum (×${taskScale(g)} the starting prize), up to 1.5× that minimum. Prize cards then apply. The main prize stays fixed once shown. Bonus drops follow the current level and cards.</p>
     <p>Legendary tasks have a gold bolt. Select the numbered payline to make progress across all three lines. Tap Use Line to add it. Skipping it still uses a spin. Earn powers for 1–3 regular spins. Different powers stack. Earning the same one adds time. Challenge and level spins pause them. ${open('boosts','See all six boosts')}</p>
     ${question('What do Next, the stripes and the clock mean?', `<p><b>Next</b> and the stripes preview progress for the lines you’ve selected. A <b>×2</b> or <b>×3</b> marker shows where two or three lines share a fruit. Changing lines is free.</p><p>The clock shows how many regular spins you have left. You can finish on the last one. ${link('challenges')} pause all three timers.</p><p>Collect tasks pay before the wheels move. Match pays after they stop. Completed and expired tasks are replaced immediately. Expired tasks pay nothing. New tasks start counting on the next regular spin.</p>`)}
-    ${question('Do baskets, wilds and dry fruit count?', `<p>For both Collect goals, each line through a basket adds one of each fruit inside. Only the Grape counts for Match. A Wild Cherry can fill a Match, but always counts as a Cherry for Collect. Dry fruit never counts.</p><button data-guide="2">Try a Fruit Basket →</button>`)}
+    ${question('Do baskets and wilds count?', `<p>For both Collect goals, each line through a basket adds one of each fruit inside. Only the Grape counts for Match. A Wild Cherry can fill a Match, but always counts as a Cherry for Collect.</p><button data-guide="2">Try a Fruit Basket →</button>`)}
     ${question('Which tanks get bonus juice?', `<p>Completing a task pays the main prize plus the drops shown. Lemon, Orange and Grape tasks help one other tank, Cherry and Kiwi help two, and Blueberry helps three.</p><p>The lowest other balances after payment get the bonus, before winnings. Ties follow tank order. Several tasks can help the same tank.</p><p>Rarer fruit gets less bonus juice. For example, a Grape task can give +${r.taskBonus[3]} Cherry or +${r.taskBonus[5]} Blueberry, depending on which tank is lowest.</p><h4>Bonus by receiving tank · Level ${levelOf(g)}</h4>${fruitValues(r.taskBonus, '+')}`)}
     <div class="rule-links">${link('lines')} ${link('wins')} ${open('last', 'Spin breakdown')}</div>`
 }
@@ -139,19 +139,18 @@ function topicBody(g: Game, page: Topic) {
       ${question('How do upgrades change a win?', `<p>Add 5% per matching base tier to the whole streak. A Tier 5 and a Tier 2 together add 35%. Wild substitutes fill gaps without adding tiers. Lemons boost zigzag wins and nearby Blueberries boost other fruit. Each streak uses the strongest Zest and the strongest Royal Fortune. Multiply the base prize by both applicable powers and the line combo, then round to whole coins.</p>${link('powers', 'See each power in action')}`)}
       ${question('Why did a locked match pay less or nothing?', `<p>Locking an unchanged streak won’t pay it again, even if you switch lines. A streak with a Cherry, including a Wild Cherry, needs a freshly rolled fruit to pay again. For other streaks, upgrading a matched fruit also works. A qualifying streak made entirely of locked wheels pays a ${Math.round(100 * r.fee)}% fee, rounded up.</p>`)}
       <div class="rule-links">${open('payouts', 'Payout table')}${open('last', 'Last spin breakdown')}${link('challenges')}</div>`
-    case 'wheels': return `<p class="rule-lead">Lock keeps a wheel in place. Pump spends juice on stronger fruit. Drain sells fruit for coins.</p>
+    case 'wheels': return `<p class="rule-lead">Lock keeps a wheel in place. Pump spends juice and coins on stronger fruit.</p>
       <div class="rule-actions">
         <div>${pic(1)}<h4>Lock</h4><p>Hold all three fruit on a wheel for one spin. You still pay for crossings. The wheel must move on the following spin.</p></div>
         <div>${pic(1, 2)}<h4>Pump</h4><p>Buy the highest affordable tier for each fruit type on a wheel. Upgrades stay with that copy, even offscreen.</p></div>
-        <div>${pic(1, 0, true)}<h4>Drain</h4><p>Sell every live fruit on one wheel, including duplicates. Each becomes dry until you Pump it.</p></div>
+        <div>${icon('up')}<h4>Prices</h4><p>Per fruit, pay 25, 75, 225, 675 or 2,025 coins for Tier 1–5, plus the same standard juice cost.</p></div>
       </div>
-      <p>Use Pump and Drain once each per turn, in either order. For Pump, tap the button under a wheel. The arrow shows how much juice will remain. Stripes mark the drop on the bar and, at higher balances, in the round tank. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. For Drain, tap a coin amount to sell. Your locks stay in place.</p>
-      <h4>Reel upgrades</h4><p>Win a permanent upgrade every level. Tap a reel badge for its effect. Drain leaves these upgrades in place.</p>
-      <p>An orange ring means a nearby Orange boosts this power. A blue badge shows the power tier boosted by a reel upgrade. Tap the fruit to see its base tier, which sets Pump prices and Drain values.</p>
-      ${question('How does Pump choose what to buy?', `<p>Pump protects any selected challenge stake. Pump can still work with fewer than three lines selected. For duplicates, it tries the top dry copy first, otherwise the top live one below base Tier 5. Pump skips copies at base Tier 5, the maximum.</p>
-        <p>Read the badge from left to right. 1 → 4 means Tier 1 becomes Tier 4. A blue number includes a boost. “Base” means only the base tier changes. A shortfall tells you how much more juice you need. An Orange task boost halves Pump prices for two regular turns.</p>`)}
+      <p>Use Pump once per turn, including on consecutive turns. For Pump, tap the button under a wheel. The arrow shows how much juice will remain. Stripes mark the drop on the bar and, at higher balances, in the round tank. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. Your locks stay in place.</p>
+      <h4>Reel upgrades</h4><p>Earn a permanent upgrade between levels. Tap a reel badge for its effect.</p>
+      <p>An orange ring means a nearby Orange boosts this power. A blue badge shows the power tier boosted by a reel upgrade. Tap the fruit to see its base tier, which sets Pump prices.</p>
+      ${question('How does Pump choose what to buy?', `<p>Pump protects any selected challenge stake. Pump can still work with fewer than three lines selected. For duplicates, it tries the first copy below base Tier 5. Pump skips copies at base Tier 5, the maximum.</p>
+        <p>Read the badge from left to right. 1 → 4 means Tier 1 becomes Tier 4. A blue number includes a boost. “Base” means only the base tier changes. A shortfall tells you how much more juice you need. An Orange task boost halves Pump juice prices for two regular turns.</p>`)}
       ${question('Why skip a tier?', `<p>You pay only for the destination tier. Before discounts, going from Tier 1 straight to Tier 4 costs ${amount(tierCost(3, r))} juice. You save ${amount(tierCost(1, r) + tierCost(2, r))} by skipping the two separate purchases.</p>`)}
-      ${question('How much does Drain return?', '<p>Fresh fruit sells for 1 coin, or 2 for Blueberry. Upgrades extract 40–60% of the price paid. Each extracted juice sells for 0.5, 0.7, 0.7, 1, 1 or 2 coins in tank order, rounded to the nearest coin. Dry fruit costs nothing and can’t help matches, tasks or challenges. Pump it back to Tier 1 to revive it.</p>')}
       ${question('Where did my upgraded fruit go?', `<p>Each wheel has ${sum(r.strip)} positions in a fixed loop. Unlocked wheels stop at random. Tap a fruit on the board to inspect its tier, or open the reel map. Its gold frame marks the three visible rows.</p>`)}
       <div class="rule-links">${open('reels', 'Reel map')}${link('powers')}${link('wins', 'Locked wins')}</div>`
     case 'powers': return `<p class="rule-lead">Pump a fruit to unlock its power. Choose one below to try different tiers on an example board.</p>
@@ -165,31 +164,31 @@ function topicBody(g: Game, page: Topic) {
       ].map((text, f) => `<button data-guide="${f}" data-tier="1">${pic(f, 1)}<span><strong>${FRUITS[f]} · ${UPGRADES[f]}</strong>${text}</span></button>`).join('')}</div>
       <div class="rule-links">${link('wheels', 'How to Pump')}${link('tasks')}${open('payouts', 'Payout table')}</div>`
     case 'lives': return `<div class="rule-example press-status">${strawberries(lives, r.pressLives)}<b>${lifeCount(lives)}</b></div>
-      <p>Swap lines to avoid surcharges. You can also sell fruit with Drain.</p>
-      <p>When no ticket is affordable, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives and a sale cannot save you, the run ends.</p>
-      <div class="rule-links">${link('wheels', 'How to Drain')}<button data-guide="4">Try Kiwi Flavor →</button>${open('lives', 'Juice Press details')}</div>`
-    case 'levels': return `<p class="rule-lead">Each level lasts 20 regular spins. From Level 3, reach 1,000 points on Normal or 1,500 on Hard. Your score resets and the target doubles each level. Missing it ends your run. Choose difficulty when restarting. Play an upgrade spin, install a reel upgrade and choose a permanent card.</p>
+      <p>Swap lines to avoid surcharges.</p>
+      <p>When no ticket is affordable, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives, the run ends.</p>
+      <div class="rule-links">${link('wheels', 'How to Pump')}<button data-guide="4">Try Kiwi Flavor →</button>${open('lives', 'Juice Press details')}</div>`
+    case 'levels': return `<p class="rule-lead">Clear 10 levels. Meet both the score and task targets in 20 spins per level. Each paid match coin and each coin of profit from a voluntary gamble adds a point. Losses keep your score intact. Score and task count reset each level. Hard raises score targets by 50%.</p>
       <div class="rule-example"><h4>Level ${levelOf(g)} · ${g.levelSpins}/${levelLength} regular spins</h4>
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>
-      <h4>Upgrade spin</h4><p>Tap Level to see the target fruit. Adjust lines and Locks to collect it when the reels land. Play free or stake coins to lower the targets. Stakes cost more each level. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
+      <h4>Upgrade spin</h4><p>Tap Level to see the target fruit. Adjust lines and Locks to collect it when the reels land. The spin is free. Reach 2×, 4×, 8× and 16× the score target to lower the rarity requirements by one at each milestone. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
       <p>Pick from three upgrades. Two match your earned rarity and one can be a lower rarity. Fill all seven reels before replacing an upgrade. Tap a badge to inspect it.</p><h4>Choose one of three cards</h4><p>Read both effects. The perk and the penalty last for the rest of the run. A fruit surcharge adds to the level price. Inspect the machine first to compare your next ticket before you choose.</p>
       ${question('When does my next level start?', '<p>Challenge spins pause the counter. If a challenge appears on the final spin, play it or decline an optional offer before choosing a card. You can reopen your choices from the Level button.</p>')}
       <div class="rule-links">${open('level', 'Level & cards')}${link('lines')}${link('challenges')}</div>`
-    case 'challenges': return `<p class="rule-lead">A winning match can offer an optional Legendary Challenge. The original win is already yours. Decline for free or stake juice on landing both targets.</p>
+    case 'challenges': return `<p class="rule-lead">A winning match can offer an optional Legendary Challenge. The original win is already yours. Decline for free or stake juice, coins and one tier of the matched fruit if available.</p>
       ${question('How does juice affect my odds?', `<p>Overflow gets the first chance. If no tank overflows, the game checks each fruit’s longest paid match once. A tank with a 12% Overflow rate before the spin adds 12 percentage points to that fruit’s chance. Only one challenge can appear.</p>`)}
       <div class="rule-example"><h4>Example · ${r.stakePercent}% stake on a tank holding 100</h4>
       <div class="rule-count"><span>Stake <b>${r.stakePercent} juice</b></span><span>Return at 2× <b>${2*r.stakePercent} juice</b></span></div></div>
-      <h4>Before you commit</h4><p>Choose <b>Stake ${r.stakePercent}%</b> to see the amount at risk, rounded down from the winning tank. Pump protects that amount. Adjust locks and lines to review the odds. Cancel the bet for free or press <b>Gamble</b> to play.</p>
+      <h4>Before you commit</h4><p>Choose <b>Stake</b> to see the amount at risk, rounded down from the winning tank. Pump protects that amount. Adjust locks and lines to review the odds. Cancel the bet for free or press <b>Gamble</b> to play.</p>
       <h4>Land both targets in one spin</h4><p>Locked fruit already counts. Other fruit counts when its wheel stops, once per selected line. Look for the orange glow. Grape baskets can help both targets.</p>
-      ${question('What do I win or lose?', `<p>The stake replaces the ticket. A win returns the displayed amount including the stake, plus 25% of your stake and 10× each marked tank’s level price in that tank. Royal pays 50% plus 20× price. Overflow pays 2% plus 3× price. A miss loses the stake. Regular matches still pay either way. Tasks and levels pause, and challenges can’t trigger more challenges.</p>`)}
-      ${question('What is a Royal Challenge?', `<p>An upgraded Blueberry match can offer tougher targets with an 8× minimum return. Like a Legendary offer, it’s optional.</p>`)}
+      ${question('What do I win or lose?', `<p>The stake replaces the ticket. Legendary risks 80% of its tank and 50% of your coins, rising by 5 percentage points per level to 95%. Royal risks 50% of both. Coin returns include your stake plus half the juice profit multiplier. A 3× juice return pays 2× coins. Win up to one fruit tier on Legendary or three on Royal. A miss removes one tier from the strongest copy if available. A win returns the displayed amount including the stake, plus 25% of your stake and 10× each marked tank’s level price in that tank. Royal pays 50% plus 20× price. Overflow pays 2% plus 3× price. A miss loses the stake. Regular matches still pay either way. Tasks and levels pause, and challenges can’t trigger more challenges.</p>`)}
+      ${question('What is a Royal Challenge?', `<p>Any Blueberry match can offer tougher targets with an 8× minimum return. Like a Legendary offer, it’s optional.</p>`)}
       <div class="rule-links">${open('legendary', 'Challenge odds')}${link('overflow', 'Mandatory Overflow')}${link('wheels')}</div>`
     case 'overflow': return `<p class="rule-lead">At ${amount(threshold)} juice or more, a tank can trigger a mandatory challenge on a regular spin. The warning above the wheels shows your risk.</p>
       <div class="rule-example"><h4>Chance per tank before payment</h4>
       <div class="rule-rates">${OVERFLOW.map(([min, rate]) => `<span>${amount(Math.round(min * modifier(g, 'overflow')))}+<b>${rate}%</b></span>`).join('')}</div></div>
       <h4>Before the spin</h4><p>Spending juice on upgrades can lower your risk. The game checks the fullest tank first and stops at the first Overflow.</p>
-      <h4>If a tank overflows</h4><p>After paying the ticket, the tank keeps its starting balance. The excess becomes your stake. Winnings from this spin stay safe.</p>
+      <h4>If a tank overflows</h4><p>After paying the ticket, the tank keeps its starting balance. Risk the excess juice, the same coin percentage as Legendary and one tier if available. No score or extra tiers are awarded. Winnings from this spin stay safe.</p>
       <p>Play the challenge next. Choose locks and lines to land both targets. A win returns the displayed amount including the stake. A miss loses the stake. There’s no second charge.</p>
       <div class="rule-links">${open('risk', 'Your Overflow risk')}${link('challenges')}${link('wheels', 'How to Pump')}</div>`
   }

@@ -1,5 +1,5 @@
 import {fruitTier} from '../engine/modules'
-import { activeSymbol, betQuote, FRUITS, hold, LINES, livesLeft, RULES, stranded, slot, toggleLine, type Game } from '../engine/game'
+import { activeSymbol, betQuote, FRUITS, hold, LINES, livesLeft, juicePercent, coinPercent, stranded, slot, toggleLine, type Game } from '../engine/game'
 import { collectionFruits } from '../engine/collection'
 import { collectionChance, type Offer } from '../engine/legendary'
 import { colors } from '../render/fruit'
@@ -142,7 +142,7 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   el('#cost').hidden = active
   const spin = el<HTMLButtonElement>('#spin')
   if (!o) return
-  const bet = betQuote(g, forced ? 0 : RULES.stakePercent)!
+  const bet = betQuote(g, forced ? 0 : juicePercent(o))!
   const fruit = FRUITS[o.fruit]
   el('#factor').textContent = o.multiplier + '×'
   el('#factor').title = forced
@@ -156,13 +156,14 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   el('#odds').innerHTML = busy ? 'Rolling…' : oddsText(bet.chance, g.lines)
   const accept = el<HTMLButtonElement>('#accept'),
     cancel = el<HTMLButtonElement>('#decline')
-  el('#bet-note').innerHTML = forced
-    ? `${amount(bet.stake)} ${fruit} already staked<br>${amount(g.juice[o.fruit])} safe · No spin fee`
-    : active
-      ? `Stake ${amount(bet.stake)} ${fruit}<br>Replaces spin cost`
-      : 'Try different locks and lines'
+  const loss = bet.atRisk ? ' · −1 tier' : ''
+  const gain = bet.reward ? ' · +' + bet.reward + (bet.reward === 1 ? ' tier' : ' tiers') : ''
+  const profit = bet.coinReturn - bet.coinStake
+  el('#bet-note').innerHTML = active
+    ? amount(bet.coinStake) + ' coins at risk<br>' + (forced ? 'Overflow' : '+' + amount(profit) + ' score') + gain
+    : 'Win +' + amount(profit) + ' score' + gain
   accept.hidden = active
-  accept.innerHTML = `Stake ${RULES.stakePercent}% <small>${amount(bet.stake)} ${fruit} juice</small>`
+  accept.innerHTML = `Stake ${juicePercent(o)}% <small>${amount(bet.stake)} ${fruit} juice<br>+ ${amount(bet.coinStake)} coins</small>`
   cancel.textContent = active ? 'Cancel bet' : 'Decline'
   cancel.disabled = busy || forced
   cancel.hidden = busy || forced
@@ -177,15 +178,13 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
       spin.insertAdjacentHTML('beforeend', '<small>Skip challenge</small>')
     return
   }
-  el('#wager h3').innerHTML = `Stake ${drop(o.fruit)} ${amount(bet.stake)} ${fruit}`
-  el('#wager h3').title = forced
-    ? `${bet.stake} ${fruit} juice already staked`
-    : `${bet.stake} ${fruit} juice · Replaces spin cost`
+  el('#wager h3').innerHTML = `${drop(o.fruit)} ${amount(bet.stake)} juice · ${coinPercent(g,o)}% coins`
+  el('#wager h3').title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}`
   el('#fixed-stake').innerHTML =
-    `<b>Miss loses ${amount(bet.stake)}</b><strong>Win returns ${amount(bet.payout)}</strong>`
+    `<b>Miss −${amount(bet.coinStake)} coins${loss}</b><strong>Win ${amount(bet.coinReturn)} coins · ${amount(bet.payout)} juice</strong>`
   if (busy) return
   spin.disabled = !ready || !bet.chance || bet.chance >= 1
   spin.classList.add('alt')
-  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Recover' : 'Gamble'}</span><small>Win ${amount(bet.payout)} ${fruit}</small>`
-  spin.title = `Risk ${bet.stake} ${fruit} juice to win ${bet.payout}. No regular spin cost.`
+  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Recover' : 'Gamble'}</span><small>${forced ? '+' + amount(profit) + ' coins' : '+' + amount(profit) + ' score'}</small>`
+  spin.title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}. Returns ${bet.payout} juice and ${bet.coinReturn} coins${gain}.`
 }

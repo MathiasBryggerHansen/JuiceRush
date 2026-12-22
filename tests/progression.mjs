@@ -62,31 +62,23 @@ async function checkWalletAndRecovery() {
   lost.coins = 0
   lost.stats.presses = 3
   await load(lost)
-  for(const action of ['Pump','Drain']) {
-    const text=await page.innerText('#spin')
-    const match=text.match(new RegExp(action+' reel ([1-7])','i'))
-    assert(match,text)
-    assert(await page.locator('#game-over img').isHidden())
-    await page.click('#spin')
-    await page.click('.hold[data-i="'+(Number(match[1])-1)+'"]')
-    if (action === 'Pump') await page.click('.hold.confirm-pump')
-    await page.waitForSelector('#spin:enabled')
-  }
-  assert((await save()).coins>=21)
+  assert.equal(await page.locator('#withdraw').count(), 0)
+  assert(await page.locator('#game-over img').isVisible())
+  assert.match(await page.innerText('#spin'), /New run/i)
 }
 async function checkScore() {
   const g = setup(1, 3, 19)
-  g.levelScore = 999
+  g.levelScore = 1799
   await load(g)
-  assert.match(await page.innerText('#run-level'), /999 \/ 1,000/)
+  assert.match(await page.innerText('#run-level'), /1,799 \/ 1,800/)
   await page.click('#run-level')
-  assert.match(await page.innerText('.level-goal'), /1 per spin needed/)
+  assert.match(await page.innerText('.level-goal'), /1 per paid spin needed/)
   await page.click('#close')
   await page.click('#spin')
   await page.click('#skip')
   await page.waitForSelector('#confirm-hard')
   assert.match(await page.innerText('#modal'), /Target missed/i)
-  assert.equal((await save()).levelScore, 999)
+  assert.equal((await save()).levelScore, 1799)
   await page.reload()
   await page.waitForSelector('#confirm-hard')
   await page.click('#cancel')
@@ -102,22 +94,23 @@ async function checkScore() {
   for (const [width, height] of [[320,568], [390,844], [844,390], [1280,800]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(100)
-    assert.match(await page.getAttribute('#run-level', 'aria-label'), /145,000 of 192,000/)
+    assert.match(await page.getAttribute('#run-level', 'aria-label'), /145,000 of 150,000/)
     assert(await page.locator('#run-level span').evaluate(s => s.clientWidth >= s.scrollWidth), String(width))
   }
 }
-async function upgrade(stake=0) {
-  await page.click('[data-stake="'+stake+'"]')
+async function upgrade() {
+  assert.equal(await page.locator('[data-stake]').count(), 0)
+  await page.waitForSelector('[data-roll="0"]')
   await checkDialog(page)
   await page.click('#upgrade-map')
   await page.keyboard.press('Escape')
-  await page.waitForSelector('[data-roll="'+stake+'"]')
+
   const before = await save()
   await page.click('[data-roll]')
   await page.waitForSelector('[data-module]')
   await checkDialog(page)
   const rolled=await save()
-  assert.equal(rolled.coins,before.coins-stake)
+  assert.equal(rolled.coins,before.coins)
   assert.equal(rolled.levelRoll.options.length,3)
   await page.reload()
   await page.waitForSelector('[data-module]')
@@ -132,6 +125,7 @@ async function upgrade(stake=0) {
 }
 async function checkUpgradeMap() {
   const g = setup(1, 1, 20)
+  g.levelScore = 300
   g.levelRoll = { stake: 0, credit: 0, count: 10, rank: 2, options: ['boost', 'magnet', 'roots'] }
   await load(g)
   await page.click('[data-module="magnet"]')
@@ -154,6 +148,7 @@ async function checkUpgradeMap() {
 function setup(seed, level, turn) {
   const g = createGame(seed)
   g.sound = false
+  g.levelTasks = g.stats.completed = 6
   for (let i = 1; i < level; i++) {
     g.levelScore = 1_000_000
     g.levelSpins = 20
@@ -173,15 +168,15 @@ try {
   const g = setup(1, 1, 19)
   await load(g)
   await page.click('#spin')
-  await page.waitForSelector('[data-stake]')
+  await page.waitForSelector('[data-roll]')
   for (const [width, height] of [[1000,556], [320,568], [568,320], [390,844], [844,390], [1280,800]]) {
     await page.setViewportSize({ width, height })
-    await page.click('[data-stake="90"]')
+    assert.match(await page.innerText('[data-roll]'), /Free/i)
     await checkDialog(page)
     assert.equal(await page.locator('.upgrade-panel .decide button:visible').count(), 2)
     assert.equal(await page.locator('.odds-grid > div:visible').count(), 4)
   }
-  await upgrade(90)
+  await upgrade()
   assert.equal(await page.locator('.perk').count(), 3)
   await shot('cards')
   const labels = await page.locator('.perks').innerText()
@@ -320,8 +315,7 @@ try {
   later.coins = 3672
   await load(later)
   assert(await page.locator('#sunset canvas').isVisible())
-  assert.deepEqual(await page.locator('[data-stake]').evaluateAll(nodes => nodes.map(n => +n.dataset.stake)), [0, 136, 408, 1224, 3672])
-  await upgrade(3672)
+  await upgrade()
   await shot('phone')
   await page.click('.perk:first-child')
   await page.waitForTimeout(300)

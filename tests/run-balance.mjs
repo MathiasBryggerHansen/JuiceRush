@@ -1,3 +1,4 @@
+import { historical } from './historical.mjs'
 // node tests/run-balance.mjs 256 live [random planner ranked noLocks noPump]
 // Set OFFSET=256 for the next 256 starting seeds.
 import assert from 'node:assert/strict'
@@ -58,7 +59,7 @@ if (!isMainThread) {
   const { i, workers, n, schedule, selected } = workerData
   const prices = schedules[schedule]
   const { module: { run, check, RULES } } = await runnerImport('./tests/run-balance.ts', {
-    plugins: prices ? [pricing] : ['singleWild', 'both'].includes(schedule) ? [oneWild] : [],
+    plugins: [historical, ...(prices ? [pricing] : ['singleWild', 'both'].includes(schedule) ? [oneWild] : [])],
   })
   if (['smallerCombo', 'both'].includes(schedule)) RULES.extraLine = 0.25
   if (!i) check()

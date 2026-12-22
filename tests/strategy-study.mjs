@@ -1,3 +1,4 @@
+import { historical } from './historical.mjs'
 // node tests/strategy-study.mjs 300 progressive --trace baseline casual
 // node tests/strategy-study.mjs 300 progressive noLocks noWild noKiwi noBerry noLemon neither
 // node tests/strategy-study.mjs 300 progressive mod_jackpot mod_amplify mod_echo
@@ -194,7 +195,7 @@ if (!isMainThread) {
   const { runnerImport } = await import('vite')
   const {
     module: { simulate, RULES },
-  } = await runnerImport('./tests/payout-study.ts', { plugins: [pricing, experiment] })
+  } = await runnerImport('./tests/payout-study.ts', { plugins: [historical, pricing, experiment] })
   const { n, schedule, tests, i, workers, trace, installed } = workerData
   const tracker = trace ? await import('./strategy-trace.mjs') : null
   const original = [...RULES.zest.slice(4), ...RULES.royal.slice(4)]

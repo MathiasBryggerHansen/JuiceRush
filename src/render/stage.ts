@@ -33,7 +33,7 @@ import { loadLevel, pourSequence } from '../fx/pour'
 import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops } from '../fx/challenge'
 import { juiceBall, stream } from '../fx/stream'
-import { infusion, liquid, motionBlur, plasma, shader, shrivel } from '../fx/shaders'
+import { infusion, liquid, motionBlur, plasma, shader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
 import { taskEnabled } from '../engine/tasks'
@@ -66,7 +66,6 @@ export class Stage {
   private sky = new Sprite(Texture.WHITE)
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
   private idleTime = 0
-  private draining = indices(3).map(() => shader('dry-fruit', shrivel))
   private reels = indices(7).map(() => {
     const group = this.window.addChild(new Container<Sprite>())
     const sprites = indices(5).map(() => {
@@ -301,14 +300,13 @@ export class Stage {
       const f = w.strip[k]
       const p = this.pos(i, row + reel.d - scroll)
       const tier = displayTier(w, k)
-      const dry = w.dry?.[k]
-      s.texture = dry ? this.textures.dry[f] : this.textures.tiers[artTier(tier)][f]
+      s.texture = this.textures.tiers[artTier(tier)][f]
       s.position.set(p.x, p.y)
       const scale = this.size / Math.max(s.texture.width, s.texture.height)
       s.scale.set(scale, scale * (moving ? 1 + 0.14 * reel.blur.uniforms.uForce : 1))
       s.visible = moving || (j > 0 && j < 4)
       if (s.filters?.length) s.filters = []
-      if (j > 0 && j < 4) this.upgrades.set(s, f, dry || moving ? 0 : tier)
+      if (j > 0 && j < 4) this.upgrades.set(s, f, moving ? 0 : tier)
       s.alpha = 1
       s.tint = 0xffffff
     })
@@ -318,7 +316,7 @@ export class Stage {
   }
   private updateShadows() {
     // Keep shadows in a single batch behind the reels, including the temporary
-    // husks during a drain and fruit rendered by the upgrade meshes.
+    // fruit rendered by the upgrade meshes.
     const pool = this.shadows.children
     let used = 0
     for (const reel of this.reels) {
@@ -377,79 +375,6 @@ export class Stage {
         fluid.uniforms.uFill = loadLevel(g.juice[f])
         fluid.uniforms.uForce = 0
       }
-    })
-  }
-
-  async withdraw(before: Game, after: Game, moves: Transfer[]) {
-    this.preview(-1)
-    if (this.reduceMotion.matches) return this.sync(after)
-    this.sync(before)
-    const index = moves[0].wheel
-    const reel = this.reels[index]
-    const strength = Math.min(1, Math.max(...moves.map((t) => -t.gained)) * 0.2)
-    const duration = 0.96 + strength * 0.64
-    this.lights.play('drain', duration + 0.5)
-    const drying = moves.map(({ fruit, row, gained }) => {
-      const husk = reel.group.addChild(new Sprite(this.textures.dry[fruit]))
-      husk.anchor.set(0.5)
-      husk.alpha = 0
-      return { fruit, row, gained, husk }
-    })
-    const clock = { age: 0 }
-    this.audio.glug(false)
-    return new Promise<void>((resolve) => {
-      const tl = (this.active = gsap.timeline())
-      const done = () => {
-        this.active = undefined
-        this.finish = undefined
-        drying.forEach(({ husk }) => husk.destroy())
-        this.streams.clear()
-        this.fx.stop()
-        this.sync(after)
-        resolve()
-      }
-      this.finish = done
-      const received = new Set<number>()
-      tl.to(clock, {
-        age: duration + 0.5,
-        duration: duration + 0.5,
-        ease: 'none',
-        onUpdate: () => {
-          this.streams.clear()
-          for (const { fruit, row, gained, husk } of drying) {
-            const time = clock.age - row * 0.064
-            if (time < 0) continue
-            const effect = this.draining[row]
-            const sprite = reel.sprites[row + 1]
-            const fade = Math.min(1, time / (duration - 0.36))
-            const progress = fade * fade * (3 - 2 * fade)
-            effect.uniforms.uFill = 1 - progress
-            sprite.filters = [effect.filter]
-            // Fade from the contracting skin into the permanent dried artwork.
-            husk.position.copyFrom(sprite.position)
-            husk.scale.set(this.size / husk.texture.width)
-            husk.alpha = before.wheels[index].module==='immortality' ? 0 : Math.max(0, 2 * progress - 1)
-            sprite.alpha = 1 - husk.alpha
-            const target = center(this.bounds(document.querySelector<HTMLElement>('#coins')!))
-            stream(
-              this.streams,
-              this.pos(index, row),
-              target,
-              fruit,
-              this.size,
-              time,
-              duration,
-              Math.min(0.95, 0.15 - gained * 0.19),
-            )
-            if (time >= 0.36 && !received.has(fruit)) {
-              received.add(fruit)
-              this.fx.popup(this.pos(index,row),'+'+moves.filter(t=>t.fruit===fruit).reduce((a,t)=>a+t.amount,0)+' COINS','#ffdc55')
-              this.audio.note(3 - row, 1 + strength)
-            }
-          }
-        },
-        onComplete: done,
-      })
     })
   }
 
@@ -514,7 +439,6 @@ export class Stage {
             const frame = frames[i],
               k = slot(wheel, row)
             if (wheel.tiers[k] === frame.tier) return
-            if (wheel.dry && frame.tier > 0) wheel.dry[k] = false
             wheel.tiers[k] = frame.tier
             changed = true
             const scale = 0.63 + 0.75 * frame.force
@@ -640,7 +564,7 @@ export class Stage {
           const mode = after.last?.gamble
           const label = cabinet.querySelector<HTMLElement>('#special-win')!
           label.textContent = mode?.overflow ? 'Recovered!' : mode?.royal ? 'Royal win!' : ''
-          // The settled collection already excludes dry and off-line fruit.
+          // The settled collection already excludes off-line fruit.
           // Each cell gets one highlight even if several paylines cross it.
           for (const cell of cabinet.querySelectorAll<HTMLElement>('.cell')) {
             const fruit = this.reels[Number(cell.dataset.i)].sprites[Number(cell.dataset.r) + 1]

@@ -79,7 +79,7 @@ export class Upgrades {
 
   update() {
     for (const [s, skin] of this.skins) {
-      // Pour and drain filters temporarily need the original sprite.
+      // Pour filters temporarily need the original sprite.
       s.renderable = !!s.filters?.length
       if (s.renderable) continue
       const { batch, fruit, force, time } = skin

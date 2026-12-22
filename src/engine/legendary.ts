@@ -36,11 +36,15 @@ export interface Offer {
   royal?: boolean
   // Excess already removed from a tank for a mandatory challenge.
   overflow?: number
+  coinStake?: number
 }
 
 export interface Gamble extends Offer {
   stake: number
   payout: number
+  coinReturn?: number
+  tierChange?: number
+  scoreBonus?: number
   bonus?: number[]
   collected: number[]
   lines: number[]
@@ -217,9 +221,7 @@ export function challenge(
   }
   if (!choices.length && fallback) choices.push(fallback)
   if (!choices.length) return
-  // Only an upgraded Blueberry win can offer the harder optional challenge.
-  // Overflow always enters with tier zero and keeps normal collection goals.
-  if (fruit === 5 && tier > 0) {
+  if (fruit === 5 && !overflow) {
     const hardest = choices.reduce((a, b) => (a.chance <= b.chance ? a : b))
     if (hardest.chance < 0.45) {
       return {

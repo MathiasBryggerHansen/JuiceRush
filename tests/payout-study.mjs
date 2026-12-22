@@ -1,3 +1,4 @@
+import { historical } from './historical.mjs'
 // node tests/payout-study.mjs [seeds] [reserve in next-level spins] [--sensitivity] [curve ...]
 // Normal mode plays casual and planner. Sensitivity repeats casual with x2 or free upgrades.
 // node tests/payout-study.mjs 300 5 --minimum=progressive (or --minimum=aggressive) runs all four.
@@ -12,7 +13,7 @@ if (!isMainThread) {
   const { runnerImport } = await import('vite')
   const {
     module: { simulate, checkEconomy },
-  } = await runnerImport('./tests/payout-study.ts', { plugins: [pricing] })
+  } = await runnerImport('./tests/payout-study.ts', { plugins: [historical, pricing] })
   const { i, workers, n, reserve, curves, strategies, schedule } = workerData
   checkEconomy()
   for (let seed = i + 1; seed <= n; seed += workers) {

@@ -5,8 +5,7 @@ import { openDialog, modal } from './panels'
 
 export function showReels(g: Game) {
   let hasBoost = false,
-    upgraded = 0,
-    drained = 0
+    upgraded = 0
   const columns = g.wheels
     .map((wheel, i) => {
       // Centre the three live rows and wrap around each circular strip.
@@ -16,11 +15,9 @@ export function showReels(g: Game) {
             k = slot(wheel, row)
           const f = wheel.strip[k],
             tier = displayTier(wheel, k),
-            boosted = tier > wheel.tiers[k],
-            dry = wheel.dry?.[k]
+            boosted = tier > wheel.tiers[k]
           if (tier) upgraded++
           if (boosted) hasBoost = true
-          if (dry) drained++
           const live = row >= 0 && row <= 2
           const position = live
             ? 'In view'
@@ -28,11 +25,11 @@ export function showReels(g: Game) {
               ? `${-row} above the window`
               : `${row - 2} below the window`
           const name = `${FRUITS[f]} · Wheel ${i + 1}`
-          const detail = `${tier ? 'Tier ' + tier : dry ? 'Drained' : 'Fresh'}${boosted ? ' (base ' + wheel.tiers[k] + ')' : ''} · ${position}`
-          return `<button class="slot ${live ? 'live' : ''} ${tier ? 'up' : dry ? 'dry' : ''}"
+          const detail = `${tier ? 'Tier ' + tier : 'Fresh'}${boosted ? ' (base ' + wheel.tiers[k] + ')' : ''} · ${position}`
+          return `<button class="slot ${live ? 'live' : ''} ${tier ? 'up' : ''}"
         data-name="${name}" data-detail="${detail}" aria-label="${name}, ${detail}" aria-pressed="false">
-        <i class="art" style="${fruitStyle(f, tier, dry)}"></i>
-        ${tier ? `<b class="badge${boosted ? ' boosted' : ''}">${tier}</b>` : dry ? '<i class="slash"></i>' : ''}</button>`
+        <i class="art" style="${fruitStyle(f, tier)}"></i>
+        ${tier ? `<b class="badge${boosted ? ' boosted' : ''}">${tier}</b>` : ''}</button>`
         })
         .join('')
       return `<div class="wheel"><div class="num">${i + 1}</div><div class="strip">${cells}</div></div>`
@@ -44,12 +41,11 @@ export function showReels(g: Game) {
     <div class="filters" role="group" aria-label="Highlight fruit">
       <button data-filter="all" aria-pressed="true">All fruit</button>
       <button data-filter="up" aria-pressed="false">Upgrades<small>${upgraded}</small></button>
-      <button data-filter="dry" aria-pressed="false">Drained<small>${drained}</small></button>
     </div>
     <div id="map">${columns}</div>
     <aside><span><i class="frame"></i>In view</span><span><i class="badge">3</i>Tier</span>
       ${hasBoost ? '<span><i class="badge boosted">4</i>Boosted</span>' : ''}
-      <span><i class="slash"></i>Drained</span></aside>
+      </aside>
     <div class="readout" aria-live="polite">Tap a fruit to inspect it.</div>`,
     'reel-map',
   )

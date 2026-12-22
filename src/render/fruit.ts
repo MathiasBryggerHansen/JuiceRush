@@ -2,7 +2,6 @@ import { Rectangle, Texture } from 'pixi.js'
 import type { Wheel } from '../engine/game'
 import { fruitTier } from '../engine/modules'
 import atlas from '../assets/fruit-cutouts.webp'
-import drained from '../assets/fruit-drained.webp'
 import oranges from '../assets/fruit-oranges.webp'
 import blueberries from '../assets/fruit-blueberries.webp'
 import baskets from '../assets/fruit-baskets.webp'
@@ -30,22 +29,22 @@ const strips = new Map([[2, baskets], [3, cherries]])
 export const artTier = (tier: number) => Math.min(tier, sheets.length - 1)
 
 // Show the active power. Pump prices and Drain values still use the stored tier.
-export const displayTier = (w: Wheel, k: number) => w.dry?.[k] ? 0 : fruitTier(w, k)
+export const displayTier = (w: Wheel, k: number) => fruitTier(w, k)
 
-// Fresh and drained sheets have 512px cells. Power sheets have 384px cells.
+// Fresh sheets have 512px cells. Power sheets have 384px cells.
 function frame(tier: number, f: number) {
   const size = tier ? 384 : 512
   return new Rectangle((f % 3) * size, Math.floor(f / 3) * size, size, size)
 }
 
-export function fruitStyle(f: number, tier: number, dry = false) {
-  const t = dry ? 0 : artTier(tier)
+export function fruitStyle(f: number, tier: number) {
+  const t = artTier(tier)
   const grid = grids.get(f)
   if (grid && t) return gridStyle(grid, t - 1)
   const strip = strips.get(f)
   if (strip && t)
     return `background-image:url('${strip}');background-size:500% 100%;background-position:${(t - 1) * 25}% 0`
-  return gridStyle(dry ? drained : sheets[t], f)
+  return gridStyle(sheets[t], f)
 }
 
 async function loadSource(url: string) {
@@ -60,10 +59,7 @@ async function loadSource(url: string) {
 
 async function loadSheet(url: string, tier: number) {
   const source = await loadSource(url)
-  // Give the dried cutouts a little extra space below for the Dry badge.
-  const padding =
-    url === drained ? { orig: new Rectangle(0, 0, 608, 608), trim: new Rectangle(48, 16, 512, 512) } : {}
-  return colors.map((_, f) => new Texture({ source, frame: frame(tier, f), ...padding }))
+  return colors.map((_, f) => new Texture({ source, frame: frame(tier, f) }))
 }
 
 // One padded atlas for all silhouettes. Only the shadow lands on the canvas,
@@ -101,10 +97,9 @@ function bakeShadows(rows: Texture[][]) {
 }
 
 export async function loadFruitTextures() {
-  // Fresh and drained fruit share the same 512px grid, but only fresh fruit pays.
-  const [sources, dry, ...tiers] = await Promise.all([
+  const [sources, ...tiers] = await Promise.all([
     Promise.all(Array.from([...strips, ...grids], async ([fruit, url]) => ({ fruit, source: await loadSource(url) }))),
-    loadSheet(drained, 0), ...sheets.map(loadSheet),
+    ...sheets.map(loadSheet),
   ])
   for (const { fruit, source } of sources) {
     for (let t = 1; t < tiers.length; t++)
@@ -113,5 +108,5 @@ export async function loadFruitTextures() {
         frame: grids.has(fruit) ? frame(t, t - 1) : new Rectangle((t - 1) * 384, 0, 384, 384),
       })
   }
-  return { dry, tiers, shadows: bakeShadows([...tiers, dry]) }
+  return { tiers, shadows: bakeShadows(tiers) }
 }

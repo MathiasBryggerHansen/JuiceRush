@@ -1,14 +1,12 @@
 import {
   affordable,
   canPreviewJuice,
-  canWithdraw,
   coinCost,
   FRUITS,
   livesLeft,
   lockPreview,
   stranded,
 
-  withdrawPreview,
   type Game,
   type JuiceMode,
 } from '../engine/game'
@@ -62,13 +60,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
   const tips: Lesson[] = []
   if (g.last?.offer) {
     if (!g.last.offer.overflow)
-      tips.push(['offer', '#legendary', 'Decline to keep your winnings. A failed challenge loses the stake.'])
-  } else if (mode === 'withdraw') {
-    tips.push([
-      'draining',
-      '.hold.can-drain:enabled',
-      'Choose a coin amount to sell the live fruit on that wheel.',
-    ])
+      tips.push(['offer', '#legendary', 'Decline to keep your winnings. A miss costs coins, juice and one tier if available.'])
   } else if (mode === 'invest') {
     tips.push([
       'pumping',
@@ -88,27 +80,13 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
         'Lock a wheel to keep its three fruit for one spin. It must move next time.',
       ])
   } else if (!affordable(g)) {
-    const index = canWithdraw(g)
-      ? g.wheels.findIndex((_, i) => {
-          const plan = withdrawPreview(g, i)
-          const wheels = [...g.wheels]
-          wheels[i] = plan.wheel
-          return plan.ready && affordable({ ...g, wheels, coins:plan.coins })
-        })
-      : -1
-    if (index >= 0)
-      tips.push([
-        'rescue',
-        '#withdraw',
-        'Draining wheel ' + (index + 1) + ' covers this ticket. Check the sale price first.',
-      ])
     if (!stranded(g))
       tips.push(['swap', '#spin', 'Swap lines finds an affordable ticket. Review it before spinning.'])
     else if (livesLeft(g))
       tips.push([
         'press',
         '#lives',
-        'Juice Press adds coins for one life. Check Drain first.',
+        'Juice Press adds coins for one life. Use it when no ticket is affordable.',
       ])
   } else {
     if (g.pours.length) {
@@ -127,12 +105,6 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
         'Your upgraded ' + FRUITS[t.fruit] + ' ' + power + '. Tap it to inspect.',
       ])
     }
-    if (g.withdrawn)
-      tips.push([
-        'tiers',
-        '#perks',
-        'Pump dry fruit to bring it back. Installed reel upgrades survive Drain.',
-      ])
     tips.push([
       'cost',
       '#cost',
@@ -145,12 +117,6 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
         'collect',
         '#tasks',
         'Total carries over between spins. Stripes show how much your lines will add.',
-      ])
-    if (canWithdraw(g) && !g.wheels.some((w) => w.module))
-      tips.push([
-        'drain',
-        '#withdraw',
-        'Preview Drain. Trade all live fruit on one wheel for coins.',
       ])
     if (canPreviewJuice(g)) {
       const i = g.wheels.findIndex((_, i) => lockPreview(g, i).transfers.length)
@@ -183,7 +149,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
     tips.push([
       'level',
       '#run-level',
-      'Tap Level for your upgrade target. After 20 spins, stake coins or play for free.',
+      'Tap Level for your upgrade target. Beat both targets. Higher scores improve your free upgrade spin.',
     ])
   }
   return tips.find(([id]) => !learned.has(id))

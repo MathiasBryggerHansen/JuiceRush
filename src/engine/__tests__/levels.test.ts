@@ -11,14 +11,14 @@ import {
   press,
   spin,
   sum,
-  withdrawPreview,
-  withdrawWheel,
   type Game,
 } from '../game'
 import { chooseCard, draft, levelOf, offeredCards, pending, rulesFor, levelLength, taskReward, typicalWin } from '../levels'
 import { restore, serialize } from '../save'
 import {install} from '../modules'
 function finishLevel(g: Game,index: number) {
+  g.levelScore = 100000
+  g.levelTasks = g.stats.completed = 6
   if (!spinLevel(g,0)) return false
   const i = Math.max(0,g.wheels.findIndex(w=>!w.module))
   return install(g,i,g.levelRoll!.options[0],5) && chooseCard(g,index)
@@ -28,6 +28,8 @@ import { bestCollectionPlan } from '../legendary'
 function onLastSpin(seed = 1) {
   const g = createGame(seed)
   g.stats.spins = g.levelSpins = levelLength - 1
+  g.levelScore = 100000
+  g.levelTasks = g.stats.completed = 6
   return g
 }
 function gamble(g: Game) {
@@ -135,7 +137,6 @@ describe('persistent level progression', () => {
     expect(spin(g)).toBeNull()
     expect(press(g)).toBe(false)
     expect(juiceWheel(g, 1)).toEqual([])
-    expect(withdrawWheel(g, 1)).toEqual([])
     expect(g).toEqual(copy)
     expect(finishLevel(g, 1)).toBe(true)
     expect(chooseCard(g, 2)).toBe(false)
@@ -209,9 +210,10 @@ describe('persistent level progression', () => {
   })
   it('keeps pressure, powers and stake multipliers valid across repeated late drafts', () => {
     let g = createGame(52)
-    for (let i = 1; i <= 26; i++) {
+    for (let i = 1; i <= 9; i++) {
       g.stats.spins += 19
       g.levelSpins = 19
+      g.levelTasks = g.stats.completed = 6
       g.levelScore = Number.MAX_SAFE_INTEGER
       g.coins = 10000000
       g.juice.fill(10000)
@@ -230,19 +232,17 @@ describe('persistent level progression', () => {
       expect(rulesFor(g).cost.every((c) => c >= levelOf(g))).toBe(true)
     }
   })
-  it('does not reprice past Pump purchases and uses the reduced price for new receipts', () => {
+  it('keeps Pump coin fees fixed when a card lowers juice cost', () => {
     const g = createGame(1)
     g.juice.fill(35)
     juiceWheel(g, 1)
-    expect(withdrawPreview(g, 1).transfers[0].amount).toBe(5)
     g.pours = []
     g.cards = [['pumpUp', 'Blueberry']]
-    expect(withdrawPreview(g, 1).transfers[0].amount).toBe(5)
     g.juice.fill(35)
     const plan = lockPreview(g, 3)
+    expect(plan.coinFee).toBe(75)
     expect(plan.transfers.every((t) => t.amount === 20)).toBe(true)
     expect(juiceWheel(g, 3)).toEqual(plan.transfers)
-    expect(withdrawPreview(g, 3).transfers.find((t) => t.fruit === 0)?.amount).toBe(4)
   })
   it('adopts pre-level saves without charging for past challenges', () => {
     const g = createGame(5)

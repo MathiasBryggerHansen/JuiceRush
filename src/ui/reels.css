@@ -107,10 +107,6 @@ dialog.reel-map {
   margin-right: 4px;
   filter: drop-shadow(0 0 4px #ffae474f);
 }
-.reel-map .slot.dry .art {
-  filter: grayscale(0.85);
-  opacity: 0.62;
-}
 .reel-map .badge {
   font: bold 12px Arial;
   color: #38164b;

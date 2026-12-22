@@ -6,7 +6,7 @@ import { beatPeriod, drumPulse, lampBeat, lampRow, lightWave, titleSweep, wrap }
 import { challengeDuration, victoryBeat } from '../audio/timing'
 import { Sunset } from './sunset'
 
-type Cue = 'idle' | 'intro' | 'spin' | 'challenge' | 'pour' | 'drain' | 'win'
+type Cue = 'idle' | 'intro' | 'spin' | 'challenge' | 'pour' | 'win'
 type Box = { x: number; y: number; width: number; height: number }
 const gold = 0xffae38
 const ice = 0x37deff
@@ -324,13 +324,6 @@ export class Lights {
           head = 0.75 + direction * progress ** 1.6 * (inner ? 1.5 : 2.5)
           color = inner ? 0x56ffae : ice
           power = (0.5 + 0.5 * progress) * fade
-          break
-        case 'drain':
-          direction *= -1
-          head = 0.75 - direction * (1 - progress) ** 1.4 * (inner ? 0.75 : 1.25)
-          color = inner ? 0xff537b : 0xff8a30
-          power = (1 - 0.6 * progress) * fade
-          repeats = 2
           break
         case 'win':
           color = inner ? 0xff7c28 : 0xffdf6c

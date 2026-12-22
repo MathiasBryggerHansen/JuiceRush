@@ -28,8 +28,8 @@ const icons = {
 export function icon(name: keyof typeof icons) {
   return `<svg class="icon ${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 }
-export const pic = (f: number, tier = 0, dry = false) =>
-  `<span aria-hidden="true" class="fruit${tier ? ' enhanced' : ''}" data-fruit="${f}" data-tier="${tier}" style="${fruitStyle(f, tier, dry)}"></span>`
+export const pic = (f: number, tier = 0) =>
+  `<span aria-hidden="true" class="fruit${tier ? ' enhanced' : ''}" data-fruit="${f}" data-tier="${tier}" style="${fruitStyle(f, tier)}"></span>`
 export const drop = (f: number) => `<i class="droplet" style="--juice:${colors[f]}" aria-hidden="true"></i>`
 export function bonusDrops(bonus: number[]) {
   const fruits = bonus.flatMap((n, f) => n ? [f] : [])
@@ -125,9 +125,7 @@ export function layout() {
         <button id="juice" aria-pressed="false" aria-controls="holds gauges">
           ${icon('up')}<strong>Pump</strong>${icon('x')}
         </button>
-        <button id="withdraw" aria-pressed="false" aria-controls="holds gauges">
-          ${icon('up')}<strong>Drain</strong>${icon('x')}
-        </button>
+        <button id="level-progress" data-open="level" aria-haspopup="dialog"></button>
       </section>
       <section class="panel" id="deck">
         <div id="lines"><h3>Paylines <small id="selection"></small></h3>

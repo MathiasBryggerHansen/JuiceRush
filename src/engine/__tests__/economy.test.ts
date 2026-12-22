@@ -3,10 +3,7 @@ import {
   createGame,
   coinCost,
   spin,
-  hold,
   juiceWheel,
-  withdrawWheel,
-  withdrawPreview,
   sum,
   activeSymbol,
   collectionCounts,
@@ -23,6 +20,8 @@ import { chooseCard } from '../levels'
 
 function installFixture(g: Game, id: Module, index = 3) {
   g.levelSpins = g.stats.spins = 20
+  g.levelTasks = g.stats.completed = 4
+  g.levelScore = 300
   spinLevel(g, 0)
   const options = g.levelRoll!.options
   if (!options.includes(id)) options[0] = id
@@ -51,39 +50,10 @@ describe('coin economy', () => {
     delete old.coins
     delete old.bet
     old.wheels[1].passive = { tier: 3, fruits: [4, 3] }
-    expect(restore(JSON.stringify(old))).toEqual(g)
+    expect(restore(JSON.stringify(old))).toEqual({ ...g, coins: 260 })
     expect(restore(serialize({ ...g, coins: -1 }))).toBeNull()
     expect(restore(JSON.stringify({ ...g, bet: 3 }))).toBeNull()
     expect(restore(JSON.stringify({ ...g, bet: 10 }))).toEqual(g)
-  })
-  it('restores preserved tiers once and values the next sale using only the revival price', () => {
-    const g = createGame(9)
-    const w = g.wheels[0]
-    w.module = 'preserve'
-    w.tiers[0] = 5
-    g.juice.fill(25)
-    const before = g.coins
-    const receipt = withdrawWheel(g, 0)
-    expect(receipt[0].amount).toBe(1053)
-    expect(g.coins - before).toBe(sum(receipt.map((t) => t.amount)))
-    expect(activeSymbol(g.wheels[0], 0)).toBe(-1)
-    juiceWheel(g, 0)
-    expect(g.wheels[0].tiers[0]).toBe(5)
-    expect(g.juice[3]).toBe(0)
-    hold(g, 0)
-    spin(g)
-    expect(withdrawPreview(g, 0).transfers[0].amount).toBe(13)
-    expect(restore(serialize(g))).toEqual(g)
-  })
-  it('never sells an immortal purchase twice', () => {
-    const g = createGame(3)
-    g.wheels[0].module = 'immortality'
-    juiceWheel(g, 0)
-    expect(withdrawWheel(g, 0)).toHaveLength(3)
-    hold(g, 0)
-    spin(g)
-    expect(withdrawWheel(g, 0)).toEqual([])
-    expect(g.wheels[0].tiers.slice(0, 3)).toEqual([1, 1, 1])
   })
   it('applies the 2%, 25% and 50% bonuses using the receiving price', () => {
     const g = createGame(3)
@@ -106,55 +76,44 @@ describe('coin economy', () => {
   })
 })
 describe('level spin', () => {
-  it('raises prices each level while keeping the same target reduction per step', () => {
+  it('reduces targets according to earned milestones, never the wallet', () => {
     const g = createGame(2)
-    expect(stakesFor(g)).toEqual([0, 30, 90, 270, 810])
-    installFixture(g, 'piggy')
-    expect(stakesFor(g)).toEqual([0, 43, 129, 387, 1161])
-    const free = thresholdsFor(g, 0)
-    stakesFor(g).forEach((stake, i) => {
-      expect(thresholdsFor(g, stake)).toEqual([0, Math.max(1, free[1] - i), free[2] - i, free[3] - i])
+    const free = thresholdsFor(g)
+    ;[1, 2, 4, 8, 16].forEach((multiple, i) => {
+      g.levelScore = 300 * multiple
+      expect(thresholdsFor(g)).toEqual([0, Math.max(1, free[1] - i), free[2] - i, free[3] - i])
     })
-    g.levelSpins = 20
-    g.stats.spins = 40
-    g.coins = 361
-    g.credit = 800
+    g.levelSpins = g.stats.spins = 20
+    g.levelTasks = g.stats.completed = 4
+    g.coins = 0
+    expect(spinLevel(g)).toBe(true)
     expect(restore(serialize(g))).toEqual(g)
-    expect(restore(serialize({ ...g, credit: 1162 }))).toBeNull()
-    expect(spinLevel(g, 810)).toBe(false)
-    expect(spinLevel(g, 1161)).toBe(true)
-    expect(g.coins).toBe(0)
-    expect(g.credit).toBeUndefined()
-    expect(g.levelRoll).toMatchObject({ stake: 1161, credit: 800 })
-    expect(restore(serialize(g))).toEqual(g)
-  })
-  it('caps Piggy Bank earnings at the current maximum stake', () => {
-    const g = createGame(2)
-    installFixture(g, 'piggy')
-    g.wheels.forEach((w) => w.strip.fill(5))
-    expect(spin(g)!.coinWin).toBeGreaterThan(10800)
-    expect(g.credit).toBe(1161)
   })
   it('preserves a paid legacy roll without offering the old price again', () => {
     const g = createGame(2)
     g.levelSpins = g.stats.spins = 20
-    expect(spinLevel(g, 75)).toBe(false)
-    expect(spinLevel(g, 90)).toBe(true)
-    g.levelRoll!.stake = 75
+    g.legacyLevel = true
+    expect(spinLevel(g)).toBe(true)
+    const roll = g.levelRoll!
+    roll.stake = 75
+    roll.rank = thresholdsFor(g, 75, [0,25,75,225,675]).filter(t => roll.count >= t).length - 1
     const copy = restore(serialize(g))!
     expect(copy).toEqual(g)
     expect(spinLevel(copy, 0)).toBe(false)
   })
   it('rejects invalid stakes and blocks repeat rolls after reload', () => {
     const g = createGame(2)
+    g.levelTasks = g.stats.completed = 4
+    g.levelScore = 300
     g.coins = 30
     g.levelSpins = g.stats.spins = 20
     const saved = serialize(g)
     for (const n of [-1, 25, 29, 90, 270, 810, NaN]) expect(spinLevel(g, n)).toBe(false)
     expect(serialize(g)).toBe(saved)
-    expect(spinLevel(g, 30)).toBe(true)
+    expect(spinLevel(g, 30)).toBe(false)
+    expect(spinLevel(g)).toBe(true)
     const copy = restore(serialize(g))!
-    expect(copy.coins).toBe(0)
+    expect(copy.coins).toBe(30)
     expect(spinLevel(copy, 0)).toBe(false)
     expect(copy).toEqual(g)
     expect(chooseCard(copy, 1)).toBe(false)
@@ -166,7 +125,8 @@ describe('level spin', () => {
     g.wheels[1].tiers.fill(5)
     g.wheels[3].dry = g.wheels[3].strip.map((_, i) => i % 3 === 0)
     const original = serialize(g)
-    for (const stake of stakesFor(g)) {
+    for (const [i,stake] of stakesFor(g).entries()) {
+      g.levelScore = 300 * 2 ** i
       const expected = [0, 0, 0, 0]
       const goals = thresholdsFor(g, stake)
       for (let a = 0; a < 15; a++)
@@ -179,6 +139,7 @@ describe('level spin', () => {
         }
       levelOdds(g, stake).forEach((p, i) => expect(p).toBeCloseTo(expected[i] / 225, 12))
     }
+    g.levelScore = 0
     expect(serialize(g)).toBe(original)
   })
   it('keeps a magnet target visible even after restoring a game', () => {

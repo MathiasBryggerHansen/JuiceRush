@@ -1,6 +1,6 @@
 # Juice Rush
 
-A seven-wheel roguelike slot game. Pay coins to spin, collect juice to grow fruit, and stake coins on a permanent reel upgrade at each level change. The game bundles [ImageGen artwork](src/assets/ARTWORK.md) and [music](src/assets/jackpot/) locally and generates the visual effects and mechanical sounds at runtime.
+A seven-wheel roguelike slot game. Pay coins to spin, collect juice to grow fruit, and push past each score goal for better reel upgrades. The game bundles [ImageGen artwork](src/assets/ARTWORK.md) and [music](src/assets/jackpot/) locally and generates the visual effects and mechanical sounds at runtime.
 
 ## Deploy to juicerush.fabulari.dk
 
@@ -42,12 +42,11 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 
 ## Coins and juice
 
-- Start with **260 coins**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 30, 45, 65, 95, 140, 210, 315, 470 and 700** coins for Levels 1–10. After that the base grows by 50% per level, rounded to whole coins. Cards can add charges on live crossings.
+- Start with **260 coins**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 26, 33, 41, 51, 64, 80, 100, 125 and 156** coins for Levels 1–10. Cards can add charges on live crossings.
 - **Spin** or **Space** collects juice from the board before it moves. Each live crossing collects 1 juice plus 1 per tier, including repeats where lines overlap. Each extra fruit in a basket adds 1 juice. Ordinary matches pay coins only. Each real matching fruit adds 5% per tier to the streak, before special powers. **Last Win** opens the receipt. Skip or Space finishes the animation.
 - **Reel map** shows all 105 positions. **Lock** keeps a wheel in place for one spin. Normally it must move on the next spin. Tap a fruit to inspect its price and powers. Each physical symbol remembers its own tier offscreen.
-- **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Dry copies take priority from the top. An accepted juice stake stays reserved. Pay just the destination price, so Tier 1 to 4 costs 675 instead of 975. The two-spin Orange task boost halves Pump prices.
-- **Drain** sells the visible fruit on one reel for coins. Dry fruit stops contributing until pumped. Fresh fruit sells for at least 1 coin. Upgraded fruit returns 40–60% of the actual purchase price, converted at 0.5, 0.7, 0.7, 1, 1 or 2 coins per juice in tank order. The preview shows the final sale. Pump and Drain can each be used once per turn, in either order. Escape cancels a preview.
-- When a ticket costs too much, try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, the game checks for a sale or a Pump followed by a sale before showing **Game Over**. Restart requires confirmation.
+- **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Each fruit costs juice plus a fixed coin fee of **25, 75, 225, 675 or 2,025** for its destination tier. Jumping straight to Tier 4 costs 675 coins. The Orange task boost discounts the juice only. Pump once per turn, including on consecutive turns. The game reserves the quoted coins and accepted juice stake.
+- When a ticket costs too much, try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, running out of tickets ends the run with **Game Over**. Restart requires confirmation.
 
 ## Tasks and boosts
 
@@ -68,15 +67,16 @@ The opening Cherry task and around one in five replacements are **Legendary**. L
 
 ## Levels
 
-Each level lasts **20 regular spins**. The first two levels have no score requirement. Level 3 requires **1,000 points on Normal** or **1,500 on Hard**. Score resets and the target doubles with each level. The first run uses Normal. Select Restart to choose the difficulty for a new run.
+Each level lasts **20 regular spins**. Reach both goals by the last spin to advance. The first three free spins count toward the opening level. Hard increases score goals by 50%. Score and task counts reset between levels. An older save in the middle of a level can finish that level without the new goals.
 
-Each direct match coin earned on a paid spin adds one point after fees. Free and challenge spins, task coins, Echo, refunds and Drain add no points. Spending coins leaves score intact. Tap Level for the exact target and average needed per remaining spin. A miss on spin 20 ends the run even with lives left. Older saves can finish a level already in progress without a target, as they have no score history.
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal score | 300 | 750 | 1,800 | 3,500 | 6,500 | 11,000 | 18,000 | 32,000 | 56,000 | 100,000 |
+| Tasks | 4 | 5 | 5 | 5 | 5 | 6 | 6 | 6 | 6 | 6 |
 
-After clearing the level, resolve any pending challenge and play an upgrade spin. Tap Level to see the target fruit ahead of time. Play free or stake **30, 90, 270 or 810 coins** after Level 1. The first paid stake equals the completed level’s base ticket times 30/21, rounded to whole coins. The other stakes stay at 3×, 9× and 27× that price. Piggy Bank credit can cover up to the highest stake for the level.
+Each coin paid by a direct match on a paid regular spin earns one point. Winning an optional challenge also adds the profit on the coin stake. Spending coins leaves score intact. Free spins, Overflow, challenge matches, task coins and refunds give no score.
 
-Each step lowers the collection thresholds by one, down to a minimum of one for Rare. The odds include the selected lines, locked fruit, baskets and Magnet. This spin consumes the quoted stake once and awards only an upgrade. It pauses tasks and pressure.
-
-Choose from three upgrades and install one on a reel. There are **36 upgrades** across Uncommon, Rare, Epic and Legendary. Fill empty reels first. Once all seven are full you can replace any one. Drain leaves the upgrade in place. The result and installation survive reload. Finally choose a level card to change the rules of the run. The card preview includes the next ticket price.
+After clearing Levels 1–9, resolve any pending challenge and play a free upgrade spin. Scoring 2×, 4×, 8× and 16× the target lowers the collection thresholds by one per milestone, down to a minimum of one for Rare. Tap Level to see progress and the target fruit. The odds include the selected lines, locked fruit, baskets and Magnet. Choose one of three upgrades and install it on an empty reel, or replace any upgrade once all seven reels are full. Then choose a level card. Clearing Level 10 wins the run.
 
 The [nine environments](src/assets/ARTWORK.md#level-environments) progress from palms, waterfalls and volcanic shores to floating islands and fractured skies. From Level 5, the scenery glitches on the beat. The distortion swells and recedes over four bars. Loud passages produce more slices and push them farther across the sky, even between beats. Only the music drives this response. Beyond Level 9 the last four scenes cycle with new colors and increasing distortion. The system reduced-motion setting disables drifting particles, animated glitches and sweeping light.
 
@@ -99,7 +99,7 @@ At Level 1, each bonus tank gets 5 juice per copy of its fruit on a reel. For ex
 
 Legendary, Royal and Overflow wins use the same number of other tanks based on the staked fruit. Each marked tank gets a share of the stake plus a level-scaled amount described below.
 
-The lowest other balances after payment get the bonus. Ties follow tank order. All tasks on the ticket use the same balances before prizes, so simultaneous bonuses can add up in the same tank. Changing lines, pumping or draining can change the preview. Expired tasks, declined offers and missed challenges give no bonus. Last Win shows the credited juice.
+The lowest other balances after payment get the bonus. Ties follow tank order. All tasks on the ticket use the same balances before prizes, so simultaneous bonuses can add up in the same tank. Changing lines or pumping can change the preview. Expired tasks, declined offers and missed challenges give no bonus. Last Win shows the credited juice.
 
 ## Fruit powers
 
@@ -111,12 +111,12 @@ Select **Paytable → Powers** to try five tiers and different examples, or open
 | Orange · Orange Concentrate | The strongest live Orange in the eight surrounding spots increases Kiwi income and the bonus part of Zest and Royal Fortune by 10%, 20%, 30%, 40% or 50%. Oranges never stack. Cross Pollination extends their reach to all three rows on the same and adjacent reels. |
 | Grape · Fruit Basket | Each selected line through a basket collects 1 Grape juice plus 1 per tier and 1 of each extra fruit. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. All contents count toward both types of Collect task. Legendary, Royal and Overflow challenges count them on locked or landed wheels. Only the Grape counts for cost and matches. |
 | Cherry · Wild Cherry | Tiers 1 through 5 unlock Lemon, Orange, Grape, Kiwi and Blueberry in order. At least one real fruit must anchor a win. The highest combined direct payout wins on each line with no overlapping streaks. A substitute contributes no tiers. Costs and collections count the real symbol. |
-| Kiwi · Kiwi Flavor | On Spin, each upgraded Kiwi on a locked wheel generates 1, 2, 4, 60 or 200 juice per live neighbor in that neighbor’s own tank. Preview with Lock. No match or selected line is needed. |
+| Kiwi · Kiwi Flavor | On Spin, each upgraded Kiwi on a locked wheel generates 1, 2, 4, 8 or 16 juice per live neighbor in that neighbor’s own tank. Preview with Lock. No match or selected line is needed. |
 | Blueberry · Royal Fortune | Each non-Blueberry streak uses the strongest neighboring Blueberry multiplier of 1.25×, 1.5×, 2×, 3× or 6×. A Blueberry can be off the selected lines and boost several streaks. |
 
 Neighbors include horizontal, vertical and diagonal positions within the visible board. Each Kiwi pays independently, even when two Kiwis share a neighbor. Locking, unlocking and previewing spend nothing. Pump and stake quotes use the juice already banked. Flavor enters the totals once and stays safe from the current spin’s Overflow.
 
-A Tier 5 Orange turns ×3 Zest into ×4 because it boosts the +2 bonus by half. A locked Tier 4 Kiwi beside it pays 90 juice per neighbor. Kiwi checks the board before the spin, rounds its total once and spreads whole juice across live neighbors in board order. The lock preview shows each share. Lemon and Blueberry check the landed board. Supercharger doubles the bonus, including Concentrate. The Orange level card raises the rate to 15% per tier.
+A Tier 5 Orange turns ×3 Zest into ×4 because it boosts the +2 bonus by half. A locked Tier 4 Kiwi beside it pays 12 juice per neighbor. Kiwi checks the board before the spin, rounds its total once and spreads whole juice across live neighbors in board order. The lock preview shows each share. Lemon and Blueberry check the landed board. Supercharger doubles the bonus, including Concentrate. The Orange level card raises the rate to 15% per tier.
 
 Each streak uses the highest Royal Fortune multiplier after reel and card effects. Two ×6 Blueberries still give ×6. Multiply this by Zest and the line combo, round, then apply any all-held fee. For example, two fresh Lemons and one Tier 5 Lemon on a zigzag beside a Tier 5 Blueberry yield 12 × 1.25 × 8 × 6 = 720 coins before any combo or fee.
 
@@ -126,7 +126,7 @@ The six illustrated power labels appear at the contributing fruit. Basket and Fl
 
 The gold percentage above **Spin** shows the next regular spin’s Legendary trigger chance. Select it for details. Each tank’s star shows the rate for a paid three-fruit match if no tank overflows. Tap a tank to compare match lengths and juice levels. Pump and Drain preview how the projected board changes the odds.
 
-The calculator counts the possible physical reel stops, advancing all three lines together. It uses the same scoring rules as a spin, including Wild Cherries, held wins and disabled fruit. It accounts for Overflow priority and the juice needed for a stake. A trigger still requires playable targets to become an offer and can upgrade to Royal. The calculation runs in a worker and leaves the saved game and random sequence untouched.
+The calculator counts the possible physical reel stops, advancing all three lines together. It uses the same scoring rules as a spin, including Wild Cherries, and held wins. It accounts for Overflow priority and the juice needed for a stake. A trigger still requires playable targets to become an offer and can upgrade to Royal. The calculation runs in a worker and leaves the saved game and random sequence untouched.
 
 With starting balances and three straight lines, an ordinary spin offers a Legendary Challenge about once in 30 spins. The game checks each fruit’s longest paid match once, starting with the longest match. Seven in a row guarantees a check at 100%. See **Paytable → Legendary** for the odds at your current balances.
 
@@ -134,7 +134,9 @@ Upgraded Grape baskets can make the usual goals guaranteed with locks. If none o
 
 Overflow gets first priority. If no tank overflows, each matching fruit adds its own pre-spin Overflow rate to its base chance, up to 100%. For example, three Oranges have a 4% base chance. At 500 Orange juice under standard rules, the 12% Overflow rate raises that chance to 16% if Overflow misses. Level cards that change the thresholds affect both checks. The ticket and winnings from this spin do not change the rate. Only one challenge can appear per spin.
 
-A paid match can light up the cabinet orange. The match is already paid. Choose **Stake 80%** to wager 80% of that fruit's tank, rounded down to whole juice, or **Decline** to keep playing. The stake replaces the next ticket. **Pump** preserves the quoted stake. **Drain** still pays coins. Press **Gamble** to place the bet.
+A paid match can light up the cabinet orange. The match is already paid. Accept or decline the offer. Legendary risks 80% of the matching juice and 50% of your coins at Level 1, rising by five percentage points per level to 95%. Royal risks 50% of both. The game rounds stakes down and quotes the coin amount when the offer appears. Press **Gamble** to commit.
+
+A win returns the juice payout and coins equal to the coin stake multiplied by the average of 1 and the juice multiplier, rounded to the nearest coin. Legendary also awards one tier and Royal awards three, starting with the strongest matching fruit with room to grow. A miss costs the stakes and one tier on the strongest matching fruit, even offscreen, if any is upgraded. Overflow uses the Legendary coin percentage and the same loss rule, with no tier or score prize.
 
 Land both targets in one spin. Choose three paylines and any available locks before committing. Locked fruit already counts. An orange glow marks qualifying fruit as you lock each wheel and as the other wheels stop. Each payline through a fruit counts it once, so a ×3 crossing adds three. The fruit can be anywhere along those lines. The displayed odds update with the selection. Hover or focus a lock or a new line to preview its effect.
 
@@ -146,7 +148,7 @@ A win returns the displayed amount including the stake. A miss loses the stake. 
 | Legendary | ×2–6 plus ×0.5 per matching tier | ×2 | 25% of stake + 10 × price |
 | Royal | ×8 plus ×1 per matching tier | ×8 | 50% of stake + 20 × price |
 
-The receiving fruit price is the level number plus that fruit’s crossing surcharge. An upgraded Blueberry win can unlock Royal when the hardest available goal has a best chance below 45%.
+The receiving fruit price is the level number plus that fruit’s crossing surcharge. Any paid Blueberry win can unlock Royal when the hardest available goal has a best chance below 45%.
 
 ## Legendary Overflow
 
@@ -167,7 +169,7 @@ The excess over the affected tank’s starting balance goes into the stake. With
 
 ## Music
 
-The 5.2-second opening plays five pulses on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin, Pump and Drain unlock when the last pulse settles, even if the melody is still playing. Reduced motion skips the opening animation and the wait.
+The 5.2-second opening plays five pulses on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin and Pump unlock when the last pulse settles, even if the melody is still playing. Reduced motion skips the opening animation and the wait.
 
 Music starts automatically with the game. Refreshing the browser skips the opening melody and spoken title. The waiting or Legendary loop picks up where it left off if the tab saved its position. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
 
@@ -200,7 +202,7 @@ Legendary, Royal and Overflow spins normally take 4.6 seconds. All wheels launch
 
 If the last moving wheel can still decide the challenge and you need just one fruit or one of each target, the drum roll adds one bar, bringing the spin to 6.35–6.42 seconds depending on the recording. The motor winds down, the blur clears and three clicks mark the final fruit crossings. Only locked and already revealed fruit count toward this decision. A close miss and a close win get the same treatment. Reduced motion keeps the regular spin timing and steady lights.
 
-Starting a spin, pumping or draining juice fades the opening melody out over two seconds. A spin started during the opening uses a percussion track. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build and lets the opening fade finish.
+Starting a spin or pumping juice fades the opening melody out over two seconds. A spin started during the opening uses a percussion track. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build and lets the opening fade finish.
 
 On a Legendary win, the drum roll and victory music overlap on the same recorded downbeat. The lights accent every other beat, with alternating bulbs answering on the offbeats. After two bars, the reels highlight any additional winning lines while the cabinet keeps pulsing. Track 1 blends into the waiting loop during the final bar. Tracks 2–5 play at least four full bars and overlap the next chord with the matching A minor chord in the waiting loop.
 
@@ -220,7 +222,7 @@ Edit the mix in `src/audio/music.ts` and the beat lengths, repeat points and loo
 | --- | --- |
 | `src/engine/game.ts` | Seeded Mulberry32 stream, independent persistent strips, actions, economy, streaks and tasks |
 | `src/engine/levels.ts` | Starting rules, 20-spin interval, seeded card choices and cumulative modifiers |
-| `src/engine/modules.ts` | Reel upgrades, bets, sale rates, stake thresholds and exact upgrade odds |
+| `src/engine/modules.ts` | Reel upgrades, score thresholds and exact upgrade odds |
 | `src/engine/legendary.ts` | Unlock chances by match length, two-fruit targets, joint probabilities and stake multipliers |
 | `src/engine/save.ts` | JSON round trips and validation with no browser dependencies |
 | `src/assets/` | Landscape and portrait scenes, transparent marquee, base and upgraded fruit sheets and prompts |
@@ -257,6 +259,8 @@ Consecutive runs can start anywhere. A fully locked streak already visible on th
 
 ### Reel upgrade comparison
 
+The original upgrade, payout, strategy, Orange, run and pressure experiments use the pre-balance engine from Git through [historical.mjs](tests/historical.mjs). Run these experiments in a checkout with the full Git history. The task completion study and `npm run balance` use the current game.
+
 Run `node tests/upgrade-study.mjs 12` to play twelve openings, then replay each survivor’s second level with each upgrade and a control. The script always uses reel four, targets Blueberry where applicable, plays the top and two zigzag lines, pumps, occasionally locks and sells, declines optional challenges and plays forced ones. It reports level clears and median changes in coins, juice, tasks and tiers. Effects that require other decisions or high tank pressure may go unused.
 
 ### Task completion study
@@ -287,12 +291,12 @@ Run `npm run balance -- 100 --compare` to play the same 100 starting seeds with 
 
 | Strategy | Regular spins | Challenges |
 | --- | --- | --- |
-| Smart (default) | Scores every three-line ticket and legal lock combination for reserves, task progress, Kiwi income and likely matches. | Searches the displayed odds and stakes 80% or declines. |
+| Smart (default) | Scores every three-line ticket and legal lock combination for reserves, task progress, Kiwi income and likely matches. | Searches the displayed odds and accepts the quoted stake or declines. |
 | `--careful` | Same budgeting and task planning, but only locks for guaranteed Kiwi income and skips match prediction. | Same as smart. |
-| `--random` | Picks affordable lines and random holds. Pumps a single locked wheel when possible. | Tries greedy locks on each line set and stakes 80% of the tank on optional offers. |
+| `--random` | Picks affordable lines and random holds. Pumps a single locked wheel when possible. | Tries greedy locks on each line set and risks the quoted stake on optional offers. |
 | `--hoard` | Same random choices without upgrades. | Same greedy challenge plan without upgrades. |
 
-The two planners in [tests/player.ts](tests/player.ts) keep about four typical tickets in reserve when pumping. They compare Drain previews before spending a life and use the game's odds calculation to evaluate challenge lines and locks. They compare the value of keeping the tank with wagering 80% of its balance, penalizing outcomes that leave low reserves. Overflow always plays at its forced stake.
+The two planners in [tests/player.ts](tests/player.ts) keep about four typical tickets in reserve when pumping. They use the game's odds calculation to evaluate challenge lines and locks. They weigh the quoted juice and coin returns, the replacement cost of tiers at risk, and the remaining score gap. Ticket and Pump decisions also account for remaining tasks. Overflow always plays at its forced stake.
 
 The match estimate uses visible fruit, wilds and base strip frequencies. It approximates overlapping streaks and does not predict the next stop. The controls reset their decision RNG per seed. Different choices can change subsequent game draws, so a shared starting seed does not guarantee identical boards throughout a run.
 
@@ -306,7 +310,7 @@ In portrait, the cabinet fits the visible browser area and safe insets. The reel
 
 The WebGL stage starts at the display's pixel density, limiting extra pixels to a four-megapixel buffer on large displays. It measures idle and animation frame rates separately. A second below 80% of the target lowers resolution by up to 0.5×, with a floor of two-thirds of the starting resolution or 1× on standard displays. Six smooth seconds bring back one step of detail. Changing the backing buffer leaves the board and tap targets in place.
 
-Upgraded fruit share one WebGL draw per visible upgrade sheet. Each fruit keeps its own motion, tint and strength. During a pour or drain, the affected fruit temporarily uses its individual sprite filter.
+Upgraded fruit share one WebGL draw per visible upgrade sheet. Each fruit keeps its own motion, tint and strength. During a pour, the affected fruit temporarily uses its individual sprite filter.
 
 ## Verify
 

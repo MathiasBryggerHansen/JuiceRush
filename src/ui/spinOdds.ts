@@ -52,6 +52,6 @@ export function spinDetails(g: Game) {
     Forced Overflow <b>${odds(overflowRisks(g).chance)}</b></div>
     <p>The gold number above Spin counts all possible reel stops with your selected lines and locks. It includes the chance that Overflow goes first and blocks Legendary.</p>
     <p>Each fruit rolls once for its longest paid match. The gold stars on the tanks show the rate for a match of three if no tank overflows. Tap a tank to compare juice levels.</p>
-    <p>A successful roll needs playable targets to become an offer. An upgraded Blueberry can turn it into a Royal Challenge.</p>
+    <p>A successful roll needs playable targets to become an offer. Any paid Blueberry match can turn it into a Royal Challenge.</p>
     <button class="breakdown-link" data-open="legendary">See all match odds →</button>`
 }

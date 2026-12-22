@@ -86,7 +86,7 @@ describe('balance players', () => {
     expect(affordable(g)).toBe(true)
   })
 
-  it.each([true, false])('uses locked Kiwi income before a Drain or Press (match search %s)', (seek) => {
+  it.each([true, false])('uses locked Kiwi income before a Press (match search %s)', (seek) => {
     const g = createGame(1)
     g.juice.fill(10)
     g.juice[5] = 0
@@ -99,14 +99,14 @@ describe('balance players', () => {
     expect(affordable(g)).toBe(true)
   })
 
-  it('drains to save a life, presses when necessary and stops on exhaustion', () => {
+  it('presses when necessary and stops on exhaustion', () => {
     const g = createGame(1)
     g.juice.fill(10)
     g.juice[5] = 0
     g.coins=17
     expect(prepareTicket(g)).toBe(true)
-    expect(g.withdrawn![5]).toBeGreaterThan(0)
-    expect(g.stats.presses).toBe(0)
+    expect(g.withdrawn).toBeUndefined()
+    expect(g.stats.presses).toBe(1)
     expect(affordable(g)).toBe(true)
     const empty = createGame(1)
     empty.coins=0
@@ -147,6 +147,12 @@ describe('balance players', () => {
     const g = createGame(21)
     const offer = spin(g)!.offer!
     expect(chooseStake(g, offer, 0.1)).toBe(0)
+    expect(chooseStake(g, offer, 0.75)).toBe(80)
+    // With every matching copy maxed the same odds risk an expensive tier
+    // and offer no new growth. Near-certainty still justifies the gamble.
+    for (const w of g.wheels) w.strip.forEach((f, k) => {
+      if (f === offer.fruit) w.tiers[k] = 5
+    })
     expect(chooseStake(g, offer, 0.75)).toBe(0)
     expect(chooseStake(g, offer, 0.99)).toBe(80)
     offer.overflow = 200

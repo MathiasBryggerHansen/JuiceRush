@@ -65,17 +65,7 @@ try {
   await page.click('.task-boost')
   await page.waitForSelector('#modal[open]')
   await page.click('#close')
-  await page.click('#withdraw')
-  await page.waitForSelector('.can-drain')
-  assert.equal(await page.locator('.can-drain.coached').count(), 7)
-  assert.equal(await page.locator('#perks.coached').count(), 0)
-  await shot('drain')
-  await page.click('#perks button:first-child')
-  assert.match(await page.innerText('#modal'), /Drain here/)
-  await page.click('#close')
-  await page.click('.hold[data-i="0"]')
-  await finish()
-  assert((await read()).withdrawn.some(Boolean))
+  assert.equal(await page.locator('#withdraw').count(), 0)
   await reload()
   assert.equal(await page.locator('#perks button:empty').count(), 7)
   assert.equal(await page.locator('#perks button').first().getAttribute('aria-label'), 'Wheel 1 · Empty upgrade slot')
@@ -84,7 +74,7 @@ try {
   fixture.tasks[0].special = true
   fixture.tasks[0].progress = 9
   fixture.wheels.forEach((w, i) => {
-    w.module = ['golden','juicer','press','watch','citrus','lemonade','phoenix'][i]
+    w.module = ['golden','boost','roots','watch','citrus','lemonade','anchor'][i]
   })
   await page.evaluate((game) => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), fixture)
   await reload()
@@ -157,7 +147,7 @@ try {
   await page.click('#reset-guide')
   assert.equal(await page.locator('#tips').getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
-  console.log('Free spins, saved guide, wheel preview, Drain, special tasks and mobile layout passed.')
+  console.log('Free spins, saved guide, wheel preview, special tasks and mobile layout passed.')
 } finally {
   if (errors.length) console.error(errors)
   await browser.close()

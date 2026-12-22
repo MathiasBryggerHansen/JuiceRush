@@ -2,10 +2,7 @@ import {
   drawModules,
   fruitTier,
   levelFruit,
-  saleRates,
   startingCoins,
-  stakePrice,
-  stakesFor,
   stopsFor,
   syncOrchard,
   thresholdsFor,
@@ -42,9 +39,8 @@ export interface Wheel {
   stop: number
   // Tiers follow physical strip positions, including hidden fruit.
   tiers: number[]
-  // A fresh, unupgraded copy still pays. Only withdrawn copies are dry.
+  // Legacy save fields. Loading restores all copies to play.
   dry?: boolean[]
-  // Only discounted purchases need a receipt for a later drain.
   prices?: number[]
   cooldown: boolean
 }
@@ -106,6 +102,7 @@ export interface Result {
 export interface Game {
   coins: number
   levelScore: number
+  levelTasks: number
   hard?: true
   legacyLevel?: true
   levelRoll?: LevelRoll
@@ -155,6 +152,7 @@ export function createGame(seed: number): Game {
     version: 4,
     coins: startingCoins,
     levelScore: 0,
+    levelTasks: 0,
     levelSpins: 0,
     cards: [],
     seed: seed >>> 0,
@@ -300,28 +298,9 @@ export const stranded = (g: Game) => !combinations.some((lines) => coinCost(g, l
 export const livesLeft = (g: Game) => Math.max(0, rulesFor(g).pressLives - g.stats.presses)
 
 export function gameOver(g: Game) {
-  return targetMissed(g) || (!livesLeft(g) && !g.last?.offer && g.levelSpins !== levelLength && stranded(g) && !recovery(g))
+  return targetMissed(g) || (!livesLeft(g) && !g.last?.offer && g.levelSpins !== levelLength && stranded(g))
 }
 
-// Prefer a direct sale to spending juice when both can save the run.
-export function recovery(g: Game) {
-  if (g.withdrawn || g.levelSpins === levelLength || g.last?.offer?.overflow) return
-  // A last Pump followed by a sale can still fund a ticket.
-  function canSell(board: Game, i: number) {
-    const { wheel, coins } = withdrawPreview(board, i)
-    const wheels = [...board.wheels]
-    wheels[i] = wheel
-    return !stranded({ ...board, wheels, coins })
-  }
-  for (const i of g.wheels.keys()) if (canSell(g, i)) return { i, mode: 'withdraw' as const }
-  for (const i of g.wheels.keys()) {
-    const plan = lockPreview(g, i)
-    if (!plan.transfers.length) continue
-    const wheels = [...g.wheels]
-    wheels[i] = plan.wheel
-    if (canSell({ ...g, wheels }, i)) return { i, mode: 'invest' as const }
-  }
-}
 export const pressValue = (g: Game) => 3 * baseTicket(g) + rulesFor(g).press
 export function press(g: Game) {
   if (g.levelSpins === levelLength || !livesLeft(g) || g.last?.offer?.overflow || !stranded(g)) return false
@@ -361,16 +340,9 @@ export interface Transfer {
   saved: number
 }
 
-export type JuiceMode = 'invest' | 'withdraw' | null
+export type JuiceMode = 'invest' | null
 const visibleRows = [0, 1, 2]
-// Spin settles and clears both receipts. Only successful actions consume a use.
-export const canPreviewJuice = (g: Game) => !pending(g) && !targetMissed(g) && !g.last?.offer?.overflow && !g.pours.length
-export const canWithdraw = (g: Game) =>
-  !targetMissed(g) &&
-  !pending(g) &&
-  !g.last?.offer?.overflow &&
-  !g.withdrawn &&
-  g.wheels.some((w) => visibleRows.some((row) => activeSymbol(w, row) >= 0))
+export const canPreviewJuice = (g: Game) => g.levelSpins < levelLength && !g.last?.offer?.overflow && !g.pours.length
 
 export function concentratePercent(tier: number, r = RULES) {
   return Math.min(tier, MAX_TIER) * r.concentrate
@@ -381,73 +353,10 @@ export function upgradeCost(tier: number, discount: number, r = RULES) {
   return cost === Number.MAX_SAFE_INTEGER ? cost : Math.round((cost * (100 - discount)) / 100)
 }
 
-export function withdrawalValue(fruit: number, tier: number, price?: number, r = RULES) {
-  if (!tier) return r.cost[fruit]
-  return Math.floor(((price || tierCost(tier - 1)) * (40 + 4 * fruit)) / 100)
-}
-
 function copyWheel(w: Wheel): Wheel {
   const wheel = { ...w, tiers: [...w.tiers] }
-  if (w.retained) wheel.retained = [...w.retained]
-  if (w.sold) wheel.sold = [...w.sold]
-  if (w.dry) wheel.dry = [...w.dry]
   if (w.prices) wheel.prices = [...w.prices]
   return wheel
-}
-
-export function saleValue(w: Wheel, k: number, r = RULES) {
-  const f = w.strip[k],
-    tier = w.tiers[k]
-  if (w.dry?.[k] || (w.module === 'immortality' && (!tier || w.sold?.[k]))) return 0
-  const price = w.sold?.[k] || !tier ? 0 : w.prices?.[k] || tierCost(tier - 1)
-  const value = !tier ? 1 : w.module === 'juicer' ? price : price ? withdrawalValue(f, tier, price, r) : 0
-  return Math.max(1, Math.round(value * saleRates[f] * (w.module === 'press' ? 3 : 1)))
-}
-export function withdrawPreview(g: Game, index: number) {
-  const wheel = copyWheel(g.wheels[index])
-  const juice = [...g.juice]
-  let coins = g.coins
-  const transfers: Transfer[] = []
-  if (canWithdraw(g)) {
-    for (const row of visibleRows) {
-      const k = slot(wheel, row)
-      const amount = Math.min(saleValue(wheel, k, rulesFor(g)), Number.MAX_SAFE_INTEGER - coins)
-      if (!amount) continue
-      const fruit = wheel.strip[k],
-        tier = wheel.tiers[k]
-      coins += amount
-      if (wheel.prices) wheel.prices[k] = 0
-      if (wheel.module === 'immortality') {
-        wheel.sold ??= wheel.strip.map(() => false)
-        wheel.sold[k] = true
-      } else {
-        if (wheel.module === 'preserve') {
-          wheel.retained ??= wheel.strip.map(() => 0)
-          wheel.retained[k] = tier
-        }
-        wheel.dry ??= wheel.strip.map(() => false)
-        wheel.tiers[k] = 0
-        wheel.dry[k] = true
-      }
-      transfers.push({ wheel: index, row, fruit, amount, gained: -tier, saved: 0 })
-    }
-  }
-  return { wheel, juice, coins, transfers, ready: !!transfers.length }
-}
-
-export function withdrawWheel(g: Game, index: number, percent = 0): Transfer[] {
-  if (!Number.isInteger(index) || !g.wheels[index]) return []
-  if (percent && !stakeSize(g, percent)) return []
-  const { wheel, coins, transfers } = withdrawPreview(g, index)
-  if (!transfers.length) return []
-  const offer = g.last?.offer
-  if (offer && percent && !g.wager) g.wager = { percent, bank: g.juice[offer.fruit] }
-  g.withdrawn = empty()
-  for (const t of transfers) g.withdrawn[t.fruit] = cap(g.withdrawn[t.fruit] + t.amount)
-  g.coins = coins
-  g.wheels[index] = wheel
-  syncOrchard(g)
-  return transfers
 }
 
 // Each wheel is an alternative calculated against the same unspent balances.
@@ -464,9 +373,7 @@ export function lockPreview(g: Game, index: number, percent = 0) {
   const ready = canPreviewJuice(g) && (!percent || !!stakeSize(g, percent))
   if (ready) {
     const seen = new Set<number>()
-    // Restore the top dry copy first, even if a live duplicate is above it.
-    const dry = (row: number) => !!w.dry?.[slot(w, row)]
-    for (const row of [...visibleRows].sort((a, b) => Number(dry(b)) - Number(dry(a)))) {
+    for (const row of visibleRows) {
       const k = slot(w, row),
         fruit = w.strip[k]
       // Maxed copies pass priority to the next copy of this fruit.
@@ -476,7 +383,6 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       let amount = 0,
         saved = 0
       while (
-        !(wheel.retained?.[k] && amount) &&
         wheel.tiers[k] < MAX_TIER &&
         upgradeCost(wheel.tiers[k], discount, r) <= budget
       ) {
@@ -488,20 +394,10 @@ export function lockPreview(g: Game, index: number, percent = 0) {
         shortfalls[row] = upgradeCost(w.tiers[k], discount, r) - budget
         continue
       }
-      if (wheel.dry) wheel.dry[k] = false
       saved -= amount
       const customPrice = discount > 0 || r.firstTier !== RULES.firstTier
       if (customPrice) wheel.prices ??= wheel.strip.map(() => 0)
       if (wheel.prices) wheel.prices[k] = customPrice ? amount : 0
-      if (wheel.sold) wheel.sold[k] = false
-      if (wheel.retained?.[k]) {
-        if (wheel.retained[k] > wheel.tiers[k]) {
-          wheel.tiers[k] = wheel.retained[k]
-          wheel.prices ??= wheel.strip.map(() => 0)
-          wheel.prices[k] = amount
-        }
-        wheel.retained[k] = 0
-      }
       if (wheel.module === 'wholesale')
         wheel.strip.forEach((f, j) => {
           if (f === fruit && !wheel.dry?.[j] && wheel.tiers[j] < wheel.tiers[k])
@@ -519,18 +415,21 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       })
     }
   }
-  return { wheel, juice, transfers, ticket, ready, shortfalls, discount }
+  const coinFee = sum(transfers.map(t => tierCost(wheel.tiers[slot(wheel, t.row)] - 1)))
+  const reserved = g.last?.offer?.coinStake ?? 0
+  return { wheel, juice, transfers, ticket, ready, shortfalls, discount, coinFee, canPay: g.coins >= coinFee + reserved }
 }
 
 export function juiceWheel(g: Game, index: number, percent = 0): Transfer[] {
   if (!Number.isInteger(index) || !g.wheels[index]) return []
-  const { wheel, juice, transfers } = lockPreview(g, index, percent)
-  if (!transfers.length) return []
+  const { wheel, juice, transfers, coinFee, canPay } = lockPreview(g, index, percent)
+  if (!transfers.length || !canPay) return []
+  g.coins -= coinFee
   const offer = g.last?.offer
   if (offer && percent) {
-    // Juice added by Drain after accepting stays outside the quoted stake.
+    // Keep the accepted juice quote through Pump and reload.
     g.wager ??= { percent, bank: g.juice[offer.fruit] }
-  } else if (offer && !stakeAmount(juice[offer.fruit])) decline(g)
+  } else if (offer && !stakeAmount(juice[offer.fruit], juicePercent(offer))) decline(g)
   g.juice = juice
   g.wheels[index] = wheel
   if (wheel.module === 'symbiosis')
@@ -546,16 +445,8 @@ export function juiceWheel(g: Game, index: number, percent = 0): Transfer[] {
   return transfers
 }
 
-// Free growth changes the power, never the paid basis for Drain.
 function grow(w: Wheel, k: number, tier = w.tiers[k] + 1) {
   if (w.tiers[k] >= MAX_TIER) return
-  if (w.tiers[k]) {
-    w.prices ??= w.strip.map(() => 0)
-    w.prices[k] ||= tierCost(w.tiers[k] - 1)
-  } else {
-    w.sold ??= w.strip.map(() => false)
-    w.sold[k] = true
-  }
   w.tiers[k] = tier
 }
 function growOne(g: Game, wheels: Wheel[], fruit?: number) {
@@ -878,6 +769,7 @@ function advance(g: Game, res: Result, ticket: ReturnType<typeof regularTicket>,
       res.completed.push({ ...t, bonus })
       payCompletion(res, f, t.reward, bonus)
       g.stats.completed++
+      g.levelTasks++
     } else if (!t.left) res.expired.push(t)
     else return
     const available = empty()
@@ -937,14 +829,35 @@ export function decline(g: Game) {
   return true
 }
 
+export const juicePercent = (o: Offer) => o.royal ? 50 : RULES.stakePercent
+export const coinPercent = (g: Game, o?: Offer) => o?.royal ? 50 : Math.min(95, 50 + 5 * g.cards.length)
+const coinStakeFor = (g: Game, o: Offer) => Math.floor(g.coins * coinPercent(g, o) / 100)
+
+// Wagers follow physical copies, even offscreen. Ties use reel and strip order.
+function copies(g: Game, fruit: number) {
+  return g.wheels.flatMap(w => w.strip.flatMap((f, k) =>
+    f === fruit && !w.dry?.[k] ? [{ w, k, tier: w.tiers[k] }] : []))
+    .sort((a,b) => b.tier - a.tier)
+}
+function tierAwards(fruit: ReturnType<typeof copies>, remaining: number) {
+  const awards = []
+  for (const copy of fruit) {
+    if (!remaining) break
+    const gained = Math.min(MAX_TIER - copy.tier, remaining)
+    if (gained) awards.push({ ...copy, gained })
+    remaining -= gained
+  }
+  return awards
+}
+
 export function stakeAmount(bank: number, percent = RULES.stakePercent) {
   return Math.floor(bank / (100 / percent))
 }
 
 function stakeSize(g: Game, percent: number) {
   const offer = g.last?.offer
-  if (!offer || offer.overflow || percent !== RULES.stakePercent) return null
-  const stake = stakeAmount(g.wager?.bank ?? g.juice[offer.fruit])
+  if (!offer || offer.overflow || percent !== juicePercent(offer)) return null
+  const stake = stakeAmount(g.wager?.bank ?? g.juice[offer.fruit], percent)
   return stake <= g.juice[offer.fruit] ? stake : null
 }
 
@@ -964,7 +877,14 @@ export function betQuote(g: Game, percent = 0) {
   const stake = offer?.overflow ?? stakeSize(g, percent)
   if (!offer || !stake) return null
   const chance = collectionChance(g, offer)
-  return { stake, chance, payout: cap(stake * offer.multiplier) }
+  const coinStake = offer.coinStake ?? coinStakeFor(g, offer)
+  const coinReturn = cap(coinStake * (1 + offer.multiplier) / 2)
+  const prize = offer.overflow ? 0 : offer.royal ? 3 : 1
+  const fruit = copies(g, offer.fruit)
+  const atRisk = fruit.find(c => c.tier > 0)
+  const awards = tierAwards(fruit, prize)
+  const reward = sum(awards.map(a => a.gained))
+  return { stake, chance, payout: cap(stake * offer.multiplier), coinStake, coinReturn, awards, reward, atRisk }
 }
 
 export function spin(g: Game, percent?: number): Result | null {
@@ -972,11 +892,11 @@ export function spin(g: Game, percent?: number): Result | null {
   const betting = !!offer?.overflow || percent !== undefined
   if (!betting && g.levelSpins >= levelLength) return null
   const bet = betting ? betQuote(g, percent) : null
-  if (betting ? !bet || bet.chance <= 0 || bet.chance >= 1 : !affordable(g)) return null
+  if (betting ? !bet || bet.coinStake > g.coins || bet.chance <= 0 || bet.chance >= 1 : !affordable(g)) return null
   const risks = betting ? [] : overflowRisks(g).risks
   const free = g.freeSpins ?? 0
   const collection = regularTicket(g)
-  const price = bet ? 0 : coinCost(g)
+  const price = bet ? bet.coinStake : coinCost(g)
   const master = g.wheels.find((w) => w.module === 'master')
   const special = master ? visibleRows.map((r) => activeSymbol(master, r)) : []
   g.coins -= price
@@ -1000,10 +920,6 @@ export function spin(g: Game, percent?: number): Result | null {
   const flavor = bank.map((n, f) => n - g.juice[f])
   if (flavor.some(Boolean)) res.flavor = flavor
   g.juice = bank.map((x, f) => x - ticket[f])
-  if (g.withdrawn) {
-    res.withdrawn = g.withdrawn
-    delete g.withdrawn
-  }
   g.pours = []
   delete g.wager
   rollWheels(g, !bet && boost(g, 4))
@@ -1055,18 +971,9 @@ export function spin(g: Game, percent?: number): Result | null {
     if (!w.module) continue
     const through = live.filter((h) => h.start <= i && h.start + h.length > i)
     const wins = sum(through.map((h) => h.paid))
-    if (w.module === 'piggy') g.credit = Math.min(stakesFor(g).at(-1)!, (g.credit ?? 0) + Math.round(wins / 10))
     if (w.module === 'echo' && wins) g.echoCoins = cap((g.echoCoins ?? 0) + wins)
     if (w.module === 'rain' && !wins && price) coins += Math.ceil(baseTicket(g) / 2)
     if (w.module === 'growth' && !bet && (g.levelSpins + 1) % 3 === 0) growOne(g, [w])
-    if (w.module === 'phoenix')
-      for (const _ of through) {
-        const k = w.dry?.indexOf(true) ?? -1
-        if (k >= 0) {
-          w.dry![k] = false
-          grow(w, k)
-        }
-      }
     if (w.module === 'midas')
       for (const h of through) {
         const candidates = g.wheels.flatMap((v, j) => {
@@ -1083,6 +990,27 @@ export function spin(g: Game, percent?: number): Result | null {
           grow(v, slot(v, row))
         }
       }
+  }
+  if (bet && res.gamble) {
+    const b = res.gamble
+    b.coinStake = bet.coinStake
+    b.coinReturn = b.won ? bet.coinReturn : 0
+    b.scoreBonus = b.won && !b.overflow ? Math.max(0, b.coinReturn - b.coinStake) : 0
+    b.tierChange = 0
+    if (b.won) {
+      // Midas may have filled the quoted copy during this roll.
+      for (const { w, k, gained } of tierAwards(copies(g, b.fruit), bet.reward)) {
+        grow(w, k, w.tiers[k] + gained)
+        b.tierChange += gained
+      }
+      coins += b.coinReturn
+      g.levelScore = cap(g.levelScore + b.scoreBonus)
+    } else if (bet.atRisk) {
+      const { w, k } = bet.atRisk
+      w.tiers[k]--
+      if (w.prices) w.prices[k] = 0
+      b.tierChange = -1
+    }
   }
   syncOrchard(g)
   res.coinWin = cap(coins)
@@ -1109,9 +1037,10 @@ export function spin(g: Game, percent?: number): Result | null {
     }
     if (!res.offer) {
       const next = makeOffer(g, res.hits, risks, (n) => draw(g, n))
-      if (next && stakeAmount(g.juice[next.fruit])) res.offer = next
+      if (next && stakeAmount(g.juice[next.fruit], juicePercent(next))) res.offer = next
     }
   }
+  if (res.offer) res.offer.coinStake = coinStakeFor(g, res.offer)
   g.last = res
   return res
 }
@@ -1136,18 +1065,15 @@ function rollWheels(g: Game, noCooldown = false) {
   })
 }
 
-// The level spin consumes only its quoted stake. It never advances tasks, boosts or Pressure.
-export function spinLevel(g: Game, stake: number) {
-  const price = stakePrice(g, stake)
-  if (!pending(g) || g.levelRoll || !stakesFor(g).includes(stake) || g.lines.length !== 3 || g.coins < price)
-    return false
-  g.coins -= price
+// The score determines rarity thresholds. Upgrade spins are free.
+export function spinLevel(g: Game, stake = 0) {
+  if (!pending(g) || g.levelRoll || stake !== 0 || g.lines.length !== 3) return false
   rollWheels(g)
   const count = collectionCounts(g)[levelFruit(g)]
   const rank = thresholdsFor(g, stake).filter((t) => count >= t).length - 1
   g.levelRoll = {
     stake,
-    credit: stake - price,
+    credit: 0,
     count,
     rank,
     options: drawModules(g, rank, (n) => draw(g, n)),

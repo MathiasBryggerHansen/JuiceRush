@@ -81,7 +81,7 @@
 #game[data-powers~="4"] #console:not(.juicing) .hold {box-shadow:inset 0 0 0 1px #72ff88,0 0 .46em #40ff81}
 #game[data-powers~="5"] #wallet {color:#ffdc54;filter:drop-shadow(0 0 .25em #ffae21)}
 #game[data-powers~="5"] #wallet span:after {content:" ×3"}
-#game[data-powers]:not([data-powers=""]) #spin:not(.alt,.dry-warning,.pump-preview) {
+#game[data-powers]:not([data-powers=""]) #spin:not(.alt,.pump-preview) {
   position:relative;
   isolation:isolate;
   border-color:#fff4ad;

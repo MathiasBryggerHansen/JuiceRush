@@ -135,6 +135,8 @@ describe('Legendary tasks', () => {
     expect(g.rng).toBe(control.rng)
     expect(g.boostTurns).toEqual(durations)
     g.levelSpins = g.stats.spins = 20
+    g.levelScore = 300
+    g.levelTasks = g.stats.completed = 4
     g.wheels[1].cooldown = false
     hold(g, 1)
     expect(spinLevel(g, 0)).toBe(true)

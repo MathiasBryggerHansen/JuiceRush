@@ -1,4 +1,5 @@
 // node tests/pressure-study.mjs 512 live fixed juice odds half
+import { historical } from './historical.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
@@ -152,7 +153,7 @@ if (!isMainThread) {
     },
   }
   const { module: { simulate, check, checkRoyalStudy } } = await runnerImport('./tests/pressure-study.ts', {
-    plugins: tickets || capacity || targets || kiwi[schedule] || royalStudyEnabled ? [plugin] : [],
+    plugins: [historical, plugin],
   })
   if (!i && !tickets) check()
   if (!i && royalStudyEnabled) checkRoyalStudy()

@@ -1,5 +1,5 @@
 import { taskEnabled } from '../engine/tasks'
-import { rulesFor, levelLength, pending, targetMissed } from '../engine/levels'
+import { rulesFor, levelLength, pending, targetMissed, wonRun } from '../engine/levels'
 import { renderLevel } from './levels'
 import { renderRisk } from './overflow'
 import { renderSpinOdds } from './spinOdds'
@@ -17,7 +17,7 @@ import {
   FRUITS,
   NAMES,
   sum,
-  recovery,
+  juicePercent,
   spinBalances,
   livesLeft,
   stranded,
@@ -88,6 +88,8 @@ export function showResult(r: Result) {
   if (r.refill) summary.push(`Juice Press refilled ${sum(r.refill)} juice`)
   if (r.gamble) {
     const b = r.gamble
+    if (b.coinStake !== undefined)
+      summary.push(`Gamble ${b.coinReturn! - b.coinStake} coins · +${b.scoreBonus} score · ${b.tierChange} tiers`)
     summary.push(`Challenge ${b.won ? 'won, +' + b.payout : 'missed, lost ' + b.stake} ${FRUITS[b.fruit]}`)
   }
   if (r.offer?.overflow) summary.push('Overflow · mandatory recovery spin')
@@ -173,8 +175,7 @@ export function render(
     many('#lives .berry').forEach((berry, i) => berry.classList.toggle('spent', i >= lives))
   }
   const need = !busy && stranded(g)
-  const rescue = need && !lives && !g.last?.offer && g.levelSpins < levelLength ? recovery(g) : undefined
-  const over = need && !lives && !rescue && !g.last?.offer && g.levelSpins < levelLength
+  const over = need && !lives && !g.last?.offer && g.levelSpins < levelLength
   el('#game').classList.toggle('game-over', ready && !choosing && (over || targetMissed(g)))
   const pick = !busy && !need && g.lines.length < 3
   const swap = !busy && !need && !pick && !affordable(g)
@@ -186,8 +187,6 @@ export function render(
     : need
       ? lives
         ? 'Spend one life for ' + pressValue(g) + ' coins'
-        : rescue
-          ? 'Preview a sale to fund another spin'
           : 'No Juice Press lives left. Review restart options.'
       : pick
         ? 'Pick three paylines'
@@ -197,8 +196,6 @@ export function render(
     : need
       ? lives
         ? `<span>${icon('drop')} Juice Press</span><small>+${pressValue(g)} coins · 1 life</small>`
-        : rescue
-          ? `<span>${rescue.mode === 'invest' ? 'Pump' : 'Drain'} reel ${rescue.i + 1}</span><small>${rescue.mode === 'invest' ? 'Then Drain to continue' : 'Sell to continue'}</small>`
           : `<span>${icon('restart')} New run</span><small>No lives left</small>`
       : pick
         ? `<span>Pick 3 lines</span>`
@@ -223,7 +220,7 @@ export function render(
     if (projected !== g) previewCollection(projected, g.last.offer)
     // A stake only affects the primary tank, which never gets a bonus.
     const o = g.last.offer
-    const stake = o.overflow ?? stakeAmount(g.wager?.bank ?? projected.juice[o.fruit])
+    const stake = o.overflow ?? stakeAmount(g.wager?.bank ?? projected.juice[o.fruit], juicePercent(o))
     const bonus = challengeBonus(g, o, stake, bank)
     el('#legend-bonus').innerHTML = `Win bonus ${bonusDrops(bonus)}`
   }
@@ -268,9 +265,13 @@ export function render(
   if (g.freeSpins && !busy && !choosing && !pick) spinButton.innerHTML = '<span>Free spin</span>'
   spinButton.classList.toggle('free-spin', !!g.freeSpins && !choosing)
   if (choosing) spinButton.disabled = true
-  if (targetMissed(g) && !busy) {
+  if (wonRun(g) && !busy) {
     spinButton.disabled = !ready
-    spinButton.title = 'Score target missed. Start a new run.'
+    spinButton.title = 'Victory! Review your run'
+    spinButton.innerHTML = '<span>Victory!</span><small>10 levels cleared</small>'
+  } else if (targetMissed(g) && !busy) {
+    spinButton.disabled = !ready
+    spinButton.title = 'Level target missed. Start a new run.'
     spinButton.innerHTML = '<span>New run</span><small>Target missed</small>'
   } else if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
     spinButton.disabled = !ready || !!choosing
@@ -285,7 +286,7 @@ export function render(
     spinButton.innerHTML = '<span>Get ready…</span>'
     spinButton.title = 'Spin unlocks after the opening animation'
     // Both transfers would take over the reels and interrupt the opening.
-    for (const button of many('#juice, #withdraw')) button.disabled = true
+    for (const button of many('#juice, #level-progress')) button.disabled = true
   }
   renderCoach(g, ready, busy, choosing)
   skipButton.hidden = !busy

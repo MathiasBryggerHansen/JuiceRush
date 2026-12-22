@@ -17,13 +17,13 @@ import {
   slot,
   sum,
   tierAt,
-  withdrawPreview,
-  withdrawWheel,
+  tierCost,
+  juicePercent,
   type Game,
 } from '../src/engine/game'
 import { taskEnabled } from '../src/engine/tasks'
 import { bestCollectionPlan, type Offer } from '../src/engine/legendary'
-import { levelLength } from '../src/engine/levels'
+import { levelLength, taskTarget, levelTarget, rulesFor } from '../src/engine/levels'
 import { fruitTier } from '../src/engine/modules'
 
 // Only public frequencies for an unlocked wheel. Never look up its next
@@ -211,33 +211,20 @@ export function choosePump(g: Game, canBuy?: (i: number, plan: ReturnType<typeof
 }
 
 export function prepareTicket(g: Game, seekMatches = true) {
-  let plan = planTicket(g, seekMatches)
+  const score = levelTarget(g)
+  const goals = score ? { score, tasksLeft: Math.max(0, taskTarget(g) - g.levelTasks), setup: true } : undefined
+  let plan = planTicket(g, seekMatches, goals)
   if (!plan) {
-    // Try each Drain preview before giving up a life. Only sacrifice a
-    // wheel if the returned juice and free crossings actually rescue us.
-    let drain = -1
-    for (const i of g.wheels.keys()) {
-      const { ready, wheel, coins } = withdrawPreview(g, i)
-      if (!ready) continue
-      const wheels = [...g.wheels]
-      wheels[i] = wheel
-      const rescued = planTicket({ ...g, wheels, coins }, seekMatches)
-      if (rescued && (!plan || rescued.score > plan.score)) {
-        plan = rescued
-        drain = i
-      }
-    }
-    if (drain >= 0) withdrawWheel(g, drain)
-    else if (press(g)) plan = planTicket(g, seekMatches)
+    if (press(g)) plan = planTicket(g, seekMatches, goals)
     if (!plan) return false
   }
   g.lines = [...plan.lines]
   g.locks = plan.locks
-  const pump = choosePump(g)
+  const pump = choosePump(g, (_, p) => p.canPay && g.coins - p.coinFee >= coinCost(g), goals, (_, p) => p.coinFee)
   if (pump >= 0) {
     juiceWheel(g, pump)
     // New baskets, wilds or Kiwi income may change the best ticket.
-    const revised = planTicket(g, seekMatches)!
+    const revised = planTicket(g, seekMatches, goals)!
     g.lines = [...revised.lines]
     g.locks = revised.locks
   }
@@ -247,7 +234,7 @@ export function prepareTicket(g: Game, seekMatches = true) {
 
 // Compare the offered stake with keeping the balance.
 export function juiceGain(g: Game, offer: Offer, chance: number) {
-  const quote = betQuote(g, RULES.stakePercent)
+  const quote = betQuote(g, juicePercent(offer))
   if (!quote) return -Infinity
   const bank = g.juice[offer.fruit]
   const left = bank - quote.stake
@@ -258,11 +245,27 @@ export function juiceGain(g: Game, offer: Offer, chance: number) {
 }
 
 export function chooseStake(g: Game, offer: Offer, chance: number) {
-  return juiceGain(g, offer, chance) > 0 ? RULES.stakePercent : 0
+  const percent = juicePercent(offer)
+  const q = betQuote(g, percent)
+  if (!q || offer.overflow) return 0
+  const left = g.coins - q.coinStake
+  const coins = chance * Math.log1p(left + q.coinReturn) +
+    (1 - chance) * Math.log1p(left) - Math.log1p(g.coins)
+  // Compare the cost of replacing a lost tier with the cost saved on a win.
+  const value = (tier: number) => !tier ? 0 :
+    Math.log1p(tierCost(tier - 1, rulesFor(g)) / (1 + g.juice[offer.fruit])) +
+    Math.log1p(tierCost(tier - 1) / (1 + g.coins))
+  const loss = q.atRisk ? value(q.atRisk.tier) - value(q.atRisk.tier - 1) : 0
+  const gain = sum(q.awards.map(a => value(a.tier + a.gained) - value(a.tier)))
+  const gap = Math.max(0, levelTarget(g) - g.levelScore)
+  const points = Math.min(gap, q.coinReturn - q.coinStake)
+  const urgency = points / Math.max(1, gap) * levelLength / Math.max(1, levelLength - g.levelSpins)
+  const expected = coins + juiceGain(g, offer, chance) + chance * (gain + urgency) - (1 - chance) * loss
+  return expected > 0 ? percent : 0
 }
 
 export function planChallenge(g: Game, offer: Offer) {
-  const fresh = betQuote(g, offer.overflow ? 0 : RULES.stakePercent)!.chance
+  const fresh = betQuote(g, offer.overflow ? 0 : juicePercent(offer))!.chance
   const plan = bestCollectionPlan(g, offer)
   const percent = offer.overflow ? 0 : chooseStake({ ...g, ...plan }, offer, plan.chance)
   return { ...plan, fresh, percent }

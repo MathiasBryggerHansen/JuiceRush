@@ -6,7 +6,6 @@ import {
   spin,
   decline,
   createGame,
-  tierCost,
   type Game,
   type Task,
 } from '../src/engine/game'
@@ -36,18 +35,11 @@ export function configure(ids: string[]) {
 
 function play(g: Game, smart: boolean, ids: string[], limit: number, previous: string[] = []) {
   const old = configure(previous)
-  // A later price change must not revalue earlier purchases when drained.
-  if (ids.some((id) => id === 'pumpUp' || id === 'pumpDown')) {
-    for (const w of g.wheels)
-      w.prices = w.tiers.map((tier, i) => (tier ? w.prices?.[i] || tierCost(tier - 1) : 0))
-  }
-
   const { reward, time, payout } = configure(ids)
   const existing = new Set(g.tasks)
   const adjusted = new Set<Task>()
   const start = { ...g.stats }
   let spins = 0,
-    drains = 0,
     overflows = 0,
     danger = 0
   function adjustTasks() {
@@ -63,9 +55,8 @@ function play(g: Game, smart: boolean, ids: string[], limit: number, previous: s
     g.levelSpins = 0 // The study supplies its own level boundaries.
     const before = g.stats.presses
     if (!prepareTicket(g, smart)) break
-    if (g.withdrawn) drains++
     const { offer } = spin(g)!
-    if (g.stats.presses > before || g.last?.withdrawn) danger++
+    if (g.stats.presses > before) danger++
     adjustTasks()
     if (!offer) continue
     offer.multiplier *= payout
@@ -77,11 +68,10 @@ function play(g: Game, smart: boolean, ids: string[], limit: number, previous: s
     }
     g.lines = plan.lines
     g.locks = plan.locks
-    if (!spin(g, offer.overflow ? undefined : RULES.stakePercent)?.gamble) throw Error('Unresolved challenge')
+    if (!spin(g, offer.overflow ? undefined : offer.royal ? 50 : RULES.stakePercent)?.gamble) throw Error('Unresolved challenge')
   }
   return {
     spins,
-    drains,
     overflows,
     danger,
     presses: g.stats.presses - start.presses,

@@ -5,6 +5,8 @@ const {
     createGame,
     spin,
     juiceWheel,
+    lockPreview,
+    coinCost,
     symbol,
     combinations,
     LINES,
@@ -44,7 +46,8 @@ function baselineTicket(g, random, hoard) {
   g.wheels.forEach((w, i) => {
     if (!w.cooldown && random(6) === 0) g.locks.push(i)
   })
-  if (!hoard && g.locks.length === 1) juiceWheel(g, g.locks[0])
+  if (!hoard && g.locks.length === 1 && g.coins >= coinCost(g) + lockPreview(g, g.locks[0]).coinFee)
+    juiceWheel(g, g.locks[0])
   return true
 }
 
@@ -53,7 +56,7 @@ function baselineTicket(g, random, hoard) {
 function baselinePlan(g) {
   const { fruit, other, goal, otherGoal } = g.last.offer
   let best = { chance: 0 }
-  const percent = g.last.offer.overflow ? 0 : RULES.stakePercent
+  const percent = g.last.offer.overflow ? 0 : g.last.offer.royal ? 50 : RULES.stakePercent
   const fresh = betQuote(g, percent).chance
   let same = fresh
   const original = g.lines
@@ -88,7 +91,6 @@ function simulate(strategy) {
   let normal = 0,
     tasks = 0,
     pumps = 0,
-    drains = 0,
     presses = 0,
     declined = 0
   let bets = 0,
@@ -114,7 +116,6 @@ function simulate(strategy) {
       g.levelSpins = 0 // Control runs stay at the opening difficulty.
       if (!(planner ? prepareTicket(g, strategy === 'smart') : baselineTicket(g, random, hoard))) break
       if (g.pours.length) pumps++
-      if (g.withdrawn) drains++
       const { offer } = spin(g)
       normal++
       if (!offer) continue
@@ -179,7 +180,6 @@ function simulate(strategy) {
       tasksPer100: +((100 * tasks) / normal).toFixed(1),
       presses,
       pumps,
-      drains,
       legendaryPer100: +((100 * legendary) / normal).toFixed(2),
       overflows: forced,
       declined,

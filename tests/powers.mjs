@@ -35,11 +35,11 @@ try {
   await page.waitForSelector('#spin:enabled')
   // Overclock changes the artwork and powers, while Pump still buys base tiers.
   const boosted = createGame(28)
+  boosted.coins = 4000
   boosted.juice[3] = 225
   const reel = boosted.wheels[0]
   reel.module = 'overclock'
   reel.tiers.splice(0, 4, 2, 0, 4, 5)
-  reel.dry = reel.strip.map((_, k) => k === 4)
   await load(boosted)
   const ranks = page.locator('.gauge[data-wheel-index="0"] .rank')
   assert.deepEqual(await ranks.allTextContents(), ['3', '1', '5'])
@@ -56,10 +56,10 @@ try {
   const strip = page.locator('.wheel:first-child .slot')
   assert.deepEqual(await strip.locator('.badge').allTextContents(), reel.strip.flatMap((_, r) => {
     const k = slot(reel, r - 6)
-    return reel.dry[k] ? [] : [String(Math.min(5, reel.tiers[k] + 1))]
+    return [String(Math.min(5, reel.tiers[k] + 1))]
   }))
-  assert.equal(await strip.locator('.slash').count(), 1)
-  assert.equal(await strip.locator('.badge.boosted').count(), 13)
+  assert.equal(await strip.locator('.slash').count(), 0)
+  assert.equal(await strip.locator('.badge.boosted').count(), 14)
   await shot('overclock-map')
   await page.tap('#close')
   assert.deepEqual(await read(), boosted)
@@ -108,7 +108,6 @@ try {
     [6, 9],
   ]) {
     const w = g.wheels[i]
-    w.dry = w.strip.map((_, k) => k === slot(w, r - 6))
   }
   await load(g)
   await page.tap('#reels')
@@ -127,10 +126,7 @@ try {
   await page.tap('.wheel:nth-child(4) .slot:nth-child(4)')
   assert.match(await page.innerText('.readout'), /Blueberry · Wheel 4.*Tier 5 · 3 above/s)
   await shot('reel-map-upgrades')
-  await page.tap('[data-filter=dry]')
-  assert.equal(await page.locator('.slot:not(.fade)').count(), 7)
-  // The selected fruit's artwork must fit as well as the empty readout.
-  await page.tap('.slot.dry')
+  assert.equal(await page.locator('[data-filter=dry]').count(), 0)
   for (const [width, height, boardWidth, boardHeight] of [
     [320, 480],
     [320, 568],
@@ -179,7 +175,7 @@ try {
   await load(a)
   await page.click('#spin')
   await effect(1, '+30% Concentrate')
-  await effect(4, '+234 Flavor', 'orange-kiwi')
+  await effect(4, '+31 Flavor', 'orange-kiwi')
   await page.click('#skip')
   spin(a)
   assert.deepEqual(await read(), a)

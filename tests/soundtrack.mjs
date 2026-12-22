@@ -82,7 +82,8 @@ try {
   // Keep the two-spin audio checks funded even at late-level ticket prices.
   g.coins = 10000
   g.juice.fill(200)
-  for (let level = 1; level <= 10; level++) {
+  for (let level = 1; level < 10; level++) {
+    g.levelTasks = g.stats.completed = 6
     g.levelScore = 1_000_000
     g.levelSpins = 20
     g.stats.spins += 20
@@ -131,7 +132,7 @@ try {
       const challenge = structuredClone(g)
       challenge.juice[5] = 50000
       assert(spin(challenge).offer.overflow)
-      challenge.rng = [23, 23, 30, 30][challenges.length]
+      challenge.rng = [5, 2, 4, 4][challenges.length]
       assert(spin(structuredClone(challenge)).gamble.won)
       challenges.push(challenge)
     }

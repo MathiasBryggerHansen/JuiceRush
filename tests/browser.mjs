@@ -252,7 +252,7 @@ try {
   assert.equal(await page.locator('.gauge.forecast[data-wheel-index="1"] .meter').count(), 2)
   assert.match(await text('.gauge.shortfall[data-wheel-index="1"]'), /1 short/i)
   assert.equal(await page.locator('.hold.can-juice').count(), 7)
-  assert.match(await text('.hold[data-i="1"]'), /Pump/i)
+  assert.match(await text('.hold[data-i="1"]'), /\d+/)
   assert.deepEqual(await read(), g)
   await click('.cell[data-i="1"][data-r="1"]')
   assert.match(await text('.inspector'), /Insufficient juice/)
@@ -305,7 +305,7 @@ try {
   await noPreview()
   await upgrade.click()
   assert.equal(await page.locator('.gauge.forecast[data-wheel-index="0"]').count(), 3)
-  assert.equal(await text('#spin small'), '−75 juice')
+  assert.equal(await text('#spin small'), '75 coins · 75 juice')
   await page.waitForTimeout(1250)
   await shot('locks')
   await checkBalances()
@@ -387,7 +387,7 @@ try {
   assert.match(await text('.demo-result'), /\+16 juice/)
   await shot('desktop-powers')
   await click('[data-level-choice="4"]')
-  assert.match(await text('.demo-result'), /\+1600 juice/)
+  assert.match(await text('.demo-result'), /\+128 juice/)
   await click('[data-scenario="1"]')
   await click('[data-level-choice="2"]')
   assert.match(await text('.demo-result'), /\+12 juice/)
@@ -408,7 +408,7 @@ try {
   await click('[data-power="1"]')
   assert.match(await text('.demo-result'), /×3 → ×3.4/)
   await click('[data-scenario="1"]')
-  assert.match(await text('.demo-result'), /\+60 → \+72/)
+  assert.match(await text('.demo-result'), /\+8 → \+9\.6/)
   await click('[data-scenario="2"]')
   assert.match(await text('.demo-result'), /×2 → ×2.2/)
   await shot('orange-guide')
@@ -503,6 +503,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.coinCues), [])
   // A three-tier jump should remove the risk without touching the stake for a spin.
   const jump = createGame(112)
+  jump.coins = 3000
   jump.juice[5] = 725
   jump.wheels[1].tiers[1] = 1
   await load(jump)
@@ -514,7 +515,7 @@ try {
   await upgrade.click()
   assert.match(await text('#risk'), /12% Overflow/i)
   assert.match(await text('#risk'), /0% risk/i)
-  assert.match(await text('#spin'), /Save 300 juice/i)
+  assert.match(await text('#spin'), /coins · .*juice/i)
   const jumping = page.locator('.gauge[data-wheel-index="1"][data-fruit="5"]')
   assert.deepEqual(await jumping.locator('.tier-source, .destination').allTextContents(), ['1', '4'])
   await shot('jump-preview')
@@ -729,6 +730,7 @@ try {
   ]) {
     await page.setViewportSize(viewport)
     const partial = createGame(42)
+    partial.coins = 3000
     partial.juice = [70, 31, 2100, 32, 16, 1]
     partial.wheels[6].strip.splice(0, 3, 2, 0, 2)
     hold(partial, 6)
@@ -736,7 +738,7 @@ try {
     const boxes = await cabinetBoxes()
     assert(await page.locator('#risk').isVisible())
     assert.match(await text('#juice'), /Pump/i)
-    assert.match(await text('#withdraw'), /Drain/i)
+    assert.equal(await page.locator('#withdraw').count(), 0)
     await upgrade.click()
     assert.match(await text('#spin'), /Pump wheel 7/i)
     const changes = page.locator('.gauge.forecast[data-wheel-index="6"] .tier-path')
@@ -762,15 +764,16 @@ try {
     oranges.wheels[4].strip.splice(0, 3, 1, 4, 3)
     oranges.wheels[4].tiers.splice(0, 3, 1, 1, 0)
     oranges.wheels[5].strip.splice(0, 3, 0, 2, 4)
+    oranges.coins = 4000
     oranges.juice[4] = 300
     await load(oranges)
     await upgrade.click()
     await page.locator('.hold').nth(4).hover()
-    assert.match(await text('#spin'), /Save 75 juice/)
+    assert.match(await text('#spin'), /coins · .*juice/)
     assert(await page.locator('.tier-change').evaluateAll(nodes => nodes.every(node =>
       node.scrollWidth <= node.clientWidth && node.offsetHeight <= node.closest('#gauges').clientHeight / 3)))
     await page.locator('.hold').nth(5).hover()
-    assert.match(await text('#spin'), /Save 100 juice/)
+    assert.match(await text('#spin'), /coins · .*juice/)
     await page.keyboard.press('Escape')
     await page.locator('.cell[data-i="4"][data-r="1"]').click()
     assert.match(await text('.inspector'), /Includes \+10% from Orange on wheel 5/)

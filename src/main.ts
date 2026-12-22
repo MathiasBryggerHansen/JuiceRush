@@ -1,7 +1,7 @@
 import './ui/treasures.css'
 import { install, levelFruit, type Module } from './engine/modules'
 import { levelPanel, upgradePanel } from './ui/levels'
-import { chooseCard, pending, levelLength, levelOf, levelTarget, targetMissed } from './engine/levels'
+import { chooseCard, pending, levelLength, levelOf, levelTarget, taskTarget, targetMissed, wonRun } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
 import './ui/panels.css'
@@ -14,18 +14,15 @@ import {
   empty,
   pressValue,
   canPreviewJuice,
-  canWithdraw,
-  withdrawWheel,
   type JuiceMode,
   decline,
   combinations,
   createRun,
-  RULES,
+  juicePercent,
   hold,
   isBigWin,
   juiceWheel,
   livesLeft,
-  recovery,
   press,
   spin,
   stranded,
@@ -34,7 +31,7 @@ import {
 import { restore, serialize } from './engine/save'
 import { previewRisk, renderBalance, riskDetails, tankDetails, celebrateThresholds } from './ui/overflow'
 import { spinDetails } from './ui/spinOdds'
-import { beginPour, beginWithdrawal, renderLocks, previewFlavor } from './ui/locks'
+import { beginPour, renderLocks, previewFlavor } from './ui/locks'
 import { highlightLines, render, renderSound, showResult } from './ui/hud'
 import { changeExample } from './ui/powers'
 import { Stage } from './render/stage'
@@ -100,7 +97,6 @@ function act() {
 function chooseJuice(mode: JuiceMode) {
   if (busy || !ready) return
   if (mode === 'invest' && !canPreviewJuice(game)) return
-  if (mode === 'withdraw' && !canWithdraw(game)) return
   pumpWheel = undefined
   choosing = mode === choosing ? null : mode
   stage.preview(-1)
@@ -108,7 +104,6 @@ function chooseJuice(mode: JuiceMode) {
   renderIdle()
 }
 el('#juice').onclick = () => chooseJuice('invest')
-el('#withdraw').onclick = () => chooseJuice('withdraw')
 
 // A tap outside the wheel controls dismisses the quote without activating what is behind it.
 document.addEventListener('click', (event) => {
@@ -135,10 +130,10 @@ function panel(name: string) {
       'Coin balance',
       `
     <div class="notice">${coin} <b>${game.coins.toLocaleString('en-US')} coins</b> · ${game.stats.spins} spins</div>
-    <p>Matches pay coins. Your selected lines collect juice for Pump and challenges. Drain sells fruit for coins.</p>
+    <p>Matches pay coins. Your selected lines collect juice for Pump and challenges. Pump also costs coins for each upgraded fruit.</p>
     <h3>Level score · ${game.levelScore.toLocaleString('en-US')}</h3>
-    <p>Each coin from a direct match on a paid spin adds one point. Spending coins keeps your score intact. Score resets each level.</p>
-    <p>Save coins for an upgrade spin every 20 regular spins. A free stake is always available.</p>`,
+    <p>Each coin from a direct match on a paid spin adds one point. Winning a voluntary challenge adds your net coin profit. Spending coins keeps your score intact. Score resets each level.</p>
+    <p>Meet both targets by spin 20. Surplus score improves your free reel upgrade odds.</p>`,
       'details',
     )
   if (name === 'level') levelPanel(game)
@@ -159,12 +154,13 @@ function panel(name: string) {
   if (name === 'reels') showReels(game)
   if (name === 'help' || name === 'tasks') void showGuide(name)
   if (name === 'last') openDialog('Spin breakdown', breakdown(game), 'details')
-  if (name === 'restart' || name === 'empty' || name === 'miss')
+  if (name === 'win' || name === 'restart' || name === 'empty' || name === 'miss')
     openDialog(
-      name === 'miss' ? 'Level ' + levelOf(game) + ' · Target missed' : name === 'empty' ? 'No lives left' : 'Restart run?',
+      name === 'win' ? 'Victory · All 10 levels cleared!' : name === 'miss' ? 'Level ' + levelOf(game) + ' · Target missed' : name === 'empty' ? 'No lives left' : 'Restart run?',
       `${name === 'empty' ? '<p>You can’t afford a spin. Restart with three fresh strawberries or cancel to review your options.</p>' : ''}
-      ${name === 'miss' ? '<p>You scored <b>' + game.levelScore.toLocaleString('en-US') + '</b> of ' + levelTarget(game).toLocaleString('en-US') + ' points in 20 spins. Your run has ended.</p>' : ''}
-      <p>Start a new run. From Level 3, score 1,000 on Normal or 1,500 on Hard. Targets double each level.</p>
+      ${name === 'win' ? '<p>You finished with <b>' + game.coins.toLocaleString('en-US') + ' coins</b> and completed <b>' + game.stats.completed + ' tasks</b> this run.</p>' : ''}
+      ${name === 'miss' ? '<p>You scored <b>' + game.levelScore.toLocaleString('en-US') + '</b> of ' + levelTarget(game).toLocaleString('en-US') + ' points and completed ' + game.levelTasks + ' of ' + taskTarget(game) + ' tasks in 20 spins. Your run has ended.</p>' : ''}
+      <p>Start a new run. Reach both targets in 20 spins per level. Hard raises each score target by 50%.</p>
       <p>This erases your current run, including all juice, upgrades, tasks and stats. Sound preferences are kept.</p>
     <div class="decide"><button id="cancel" class="secondary">Cancel</button><button id="confirm" class="primary">Normal</button><button id="confirm-hard" class="secondary">Hard</button></div>`,
       'confirm',
@@ -181,8 +177,7 @@ async function pour(i: number) {
   }
   pumpWheel = undefined
   const before = structuredClone(game)
-  const draining = choosing === 'withdraw'
-  const transfers = draining ? withdrawWheel(game, i, percent) : juiceWheel(game, i, percent)
+  const transfers = juiceWheel(game, i, percent)
   if (!transfers.length) return
   if (audio.music.fadeIntro() || (before.last?.offer && !game.last?.offer)) audio.music.play('waiting')
   const mode = choosing
@@ -200,11 +195,8 @@ async function pour(i: number) {
   try {
     // Keep only the committed wheel's gauges during the animation, including on touch.
     renderLocks(before, false, percent, mode, i, 'commit')
-    if (!percent) previewRisk(before, game, draining, true)
-    if (draining) {
-      beginWithdrawal(transfers)
-      await stage.withdraw(before, game, transfers)
-    } else await stage.pour(before, game, transfers, beginPour(transfers))
+    if (!percent) previewRisk(before, game, true)
+    await stage.pour(before, game, transfers, beginPour(transfers))
   } finally {
     controls.inert = gauges.inert = false
     controls.classList.remove('juicing')
@@ -274,6 +266,7 @@ async function playUpgrade(stake: number) {
 
 async function commit() {
   if (!ready || busy || choosing) return
+  if (wonRun(game)) return panel('win')
   if (targetMissed(game)) return panel('miss')
   stage.preview(-1)
   const forced = !!game.last?.offer?.overflow
@@ -282,6 +275,7 @@ async function commit() {
       audio.music.play('waiting')
       act()
     }
+    if (wonRun(game)) return panel('win')
     levelPanel(game)
     return
   }
@@ -301,11 +295,7 @@ async function commit() {
       act()
       return
     }
-    const plan = recovery(game)
-    if (!plan) return panel('empty')
-    chooseJuice(plan.mode)
-    renderIdle(plan.i)
-    return
+    return panel('empty')
   }
   if (game.lines.length !== 3) return
   if (!forced && !percent && !affordable(game)) {
@@ -367,6 +357,7 @@ async function commit() {
       el('#spin').animate([{ filter: 'brightness(1.7) drop-shadow(0 0 1em gold)' }, { filter: 'none' }], 620)
   }
   celebrateThresholds(before, game)
+  if (wonRun(game)) return panel('win')
   if (targetMissed(game)) return panel('miss')
   if (pending(game)) {
     audio.chord(4)
@@ -381,7 +372,7 @@ async function commit() {
 
 el('#accept').onclick = () => {
   if (busy || !game.last?.offer || game.last.offer.overflow) return
-  percent = RULES.stakePercent
+  percent = juicePercent(game.last.offer)
   audio.click()
   act()
 }
@@ -393,6 +384,7 @@ el('#decline').onclick = () => {
   audio.click(false)
   act()
   if (ready && pending(game)) panel('level')
+  if (ready && wonRun(game)) panel('win')
 }
 function resumeMusic(event: Event) {
   // The speaker handles its own click. Resuming on pointerdown there would
@@ -429,7 +421,7 @@ document.addEventListener('keydown', (e) => {
       e.target === el('#task-help')
     )
       return
-    if (!busy && (choosing || e.target === el('#juice') || e.target === el('#withdraw'))) return
+    if (!busy && (choosing || e.target === el('#juice'))) return
     if ((percent || game.last?.offer?.overflow) && !busy) return
     e.preventDefault()
     if (e.repeat) return
@@ -535,7 +527,6 @@ document.addEventListener('click', (e) => {
   }
   if (!busy && ready) {
     if (pending(game)) {
-      if (node.dataset.stake) return upgradePanel(game, Number(node.dataset.stake))
       if (node.dataset.roll) return void playUpgrade(Number(node.dataset.roll))
       if (node.id === 'back-upgrades') return upgradePanel(game)
       if (node.dataset.module)
@@ -634,6 +625,7 @@ function startIntro(mode: 'opening' | 'reload') {
     ready = true
     renderIdle()
     if (pending(game) && !modal().open) panel('level')
+    if (wonRun(game) && !modal().open) panel('win')
     if (targetMissed(game) && !modal().open) panel('miss')
   })
 }

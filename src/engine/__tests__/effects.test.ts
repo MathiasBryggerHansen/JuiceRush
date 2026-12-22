@@ -10,14 +10,13 @@ import {
   decline,
   juiceWheel,
   lockPreview,
-  withdrawWheel,
   scoreBoard,
   kiwiFlavor,
   collectionCounts,
   landedBoard,
 } from '../game'
 import { serialize, restore } from '../save'
-import { moduleIds, install, levelOdds, stakesFor, needsFruit, modules } from '../modules'
+import { activeModules as moduleIds, install, levelOdds, needsFruit, modules } from '../modules'
 import { spinLevel } from '../game'
 import { chooseCard } from '../levels'
 
@@ -42,12 +41,11 @@ describe('on the house', () => {
     expect(g.tasks).not.toEqual(tasks)
     expect(restore(serialize(createGame(11)))?.freeSpins).toBeUndefined()
   })
-  it('keeps the free spin until three paths are chosen, even when reviving', () => {
+  it('keeps the free spin until three paths are chosen, even when pumping', () => {
     const g = createRun(1)
     g.lines = []
     expect(spin(g)).toBeNull()
     g.lines = [0, 1, 2]
-    withdrawWheel(g, 0)
     g.juice.fill(25)
     expect(juiceWheel(g, 0)).toHaveLength(3)
     expect(spin(g)!.free).toBe(true)
@@ -58,6 +56,8 @@ describe('wheel progression', () => {
   it.each(moduleIds)('installs, persists and plays with %s', (id) => {
     const g = createGame(52)
     g.levelSpins = g.stats.spins = 20
+    g.levelTasks = g.stats.completed = 4
+    g.levelScore = 300
     expect(spinLevel(g, 0)).toBe(true)
     const roll = g.levelRoll!
     roll.options = [id, ...moduleIds.filter((k) => k !== id).slice(0, 2)]
@@ -71,10 +71,14 @@ describe('wheel progression', () => {
     expect(spin(g)).toEqual(spin(twin))
     expect(restore(serialize(g))).toEqual(g)
   })
-  it.each(stakesFor(createGame(12)))('quotes and settles %i coins exactly once on a locked board', (stake) => {
+  it.each([1, 2, 4, 8, 16])('quotes the free upgrade at %i× target on a locked board', (factor) => {
+    const stake = 0
     const g = createGame(12)
     g.coins = 810
     g.levelSpins = g.stats.spins = 20
+    g.levelTasks = g.stats.completed = 4
+    g.levelScore = 300
+    g.levelScore *= factor
     g.locks = [0, 1, 2, 3, 4, 5, 6]
     const before = serialize(g)
     const odds = levelOdds(g, stake)
@@ -102,7 +106,7 @@ describe('wheel progression', () => {
     expect(concentrate(g, 1, 2)).toBeUndefined()
     expect(concentrate(g, 5, 2)).toBeUndefined()
   })
-  it('keeps the task discount and bases Drain on the actual price paid', () => {
+  it('keeps the task discount without discounting the coin price', () => {
     const g = createGame(1)
     g.wheels[1].module = 'citrus'
     g.wheels[1].strip[0] = 1
@@ -112,7 +116,7 @@ describe('wheel progression', () => {
     expect(lockPreview(g, 0).discount).toBe(50)
     g.juice.fill(14)
     expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([13, 13, 13])
-    expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([6, 4, 7])
+    expect(g.coins).toBe(260 - 75)
   })
   it('keeps Fresh Squeeze income separate from the Kiwi cooldown boost', () => {
     const g = createGame(12)
