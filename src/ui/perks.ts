@@ -12,11 +12,6 @@ export function perkLabel(w: Wheel) {
   const [rank, name, description] = modules[w.module]
   return `${rarities[rank]} · ${name}${w.focus === undefined ? '' : ' · ' + FRUITS[w.focus]} · ${description}`
 }
-export function perkBadge(w: Wheel, index: number) {
-  if (!w.module) return '<span>R' + (index + 1) + ' · ＋</span>'
-  const [, name] = modules[w.module]
-  return upgradeArt(w.module) + '<b>' + name.split(' ')[0] + '</b>'
-}
 export function wheelDetails(g: Game, index: number) {
   const w = g.wheels[index]
   const next = withdrawPreview(g, index)

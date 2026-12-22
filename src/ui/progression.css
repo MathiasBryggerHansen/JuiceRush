@@ -172,31 +172,32 @@
   flex: none;
 }
 #perks button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.12em;
   height: 1.85cqw;
-  color: #a89cce;
-  background: #130b30;
-  border-radius: 1em;
-  margin: 0 0.24cqw;
-  font-size: 1.05cqw;
+  border-radius: 0.5cqw;
 }
-#perks button:has(b) {
-  box-shadow: inset 0 0 0 1px #906acc;
+/* Keep the whole reel width tappable around the small socket. */
+#perks button::before {
+  content: '';
+  position: absolute;
+  height: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #180e33;
+  box-shadow: inset 0 0 0 1px #9a81c5, inset 0 0.22cqw 0.34cqw #080319;
 }
-#perks button.proposed {
-  box-shadow: inset 0 0 0 1px #ffb152;
-  background: #471935;
+#perks button:has(.prize)::before {
+  height: 100%;
+  background: #412258;
+  box-shadow: inset 0 0 0 1px #ffcf65, 0 0 0.38cqw #ffb12b66;
 }
-#perks button b {
-  color: #ffe06a;
-  font-style: italic;
-  margin-right: 0.12em;
-}
-#perks button .fruit {
-  width: 1.32em;
+#perks .prize {
+  position: relative;
+  height: 100%;
+  width: auto;
 }
 #machine #holds {
   margin-top: 0.45cqw;
@@ -329,7 +330,7 @@ body:has(#modal[open]) :is(.title-art, #boost-notice) {
 /* Share the original control strip so previewing never moves a symbol. */
 @media (orientation: landscape) {
   #perks { margin-top: .33cqw; }
-  #perks button { height: 1.53cqw; font-size: .99cqw; }
+  #perks button { height: 1.53cqw; }
   #machine #holds { margin-top: .21cqw; height: 2.28cqw; }
 }
 @media (orientation: portrait) {
@@ -369,8 +370,11 @@ body:has(#modal[open]) :is(.title-art, #boost-notice) {
   }
   #perks button {
     height: 4.7cqw;
-    font-size: 2.12cqw;
-    gap: 0;
+  }
+  #perks button::after {
+    content: '';
+    position: absolute;
+    inset: -1cqw 0 -0.8cqw;
   }
   #machine #holds {
     margin-top: 0.8cqw;

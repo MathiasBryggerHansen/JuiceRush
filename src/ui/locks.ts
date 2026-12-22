@@ -1,5 +1,5 @@
 import './locks.css'
-import { perkBadge, perkLabel } from './perks'
+import { perkLabel, upgradeArt } from './perks'
 import {
   canPreviewJuice,
   canWithdraw,
@@ -72,7 +72,7 @@ export function renderLocks(
   many('#perks button').forEach((button, i) => {
     const w = g.wheels[i]
     button.disabled = busy
-    button.innerHTML = perkBadge(w, i)
+    button.innerHTML = w.module ? upgradeArt(w.module) : ''
     button.title = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w)
     button.setAttribute('aria-label', button.title)
   })

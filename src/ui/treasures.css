@@ -37,15 +37,6 @@
 #cost > div span {
   gap: 0.1em;
 }
-#perks button:has(.treasure) {
-  background: linear-gradient(#543170, #1b0c38);
-  overflow: hidden;
-}
-#perks button b {
-  font-size: 0.84em;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
 .reel[data-upgrade]:not([data-upgrade='']) {
   box-shadow: inset 0 0 0.58em #ffd36199;
   outline: 1px solid #ffc550;
