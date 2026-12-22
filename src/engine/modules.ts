@@ -19,7 +19,7 @@ export const modules = {
   juicer: [0, 'Juicer', 'Drain converts the full paid price of upgrades here into coins.'],
   harvest: [0, 'Double Harvest', 'Double regular juice and Collect progress here, baskets included.'],
   watch: [0, 'Pocket Watch', 'Lock here to pause the countdown on all tasks.'],
-  citrus: [0, 'Cross Pollination', 'Oranges here also discount Pump on adjacent reels.'],
+  citrus: [0, 'Cross Pollination', 'Oranges here reach every row on this reel and both adjacent reels.'],
   lemonade: [0, 'Lemonade', 'Zest here works on straight lines too.'],
   rain: [0, 'Rain Check', 'If no win passes here recover half the base ticket on paid spins.'],
   kiwi: [0, 'Fresh Squeeze', 'Lock here to add 4 juice to the tank of each live fruit here.'],

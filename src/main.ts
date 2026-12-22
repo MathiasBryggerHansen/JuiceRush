@@ -183,7 +183,7 @@ async function pour(i: number) {
   const draining = choosing === 'withdraw'
   const transfers = draining ? withdrawWheel(game, i, percent) : juiceWheel(game, i, percent)
   if (!transfers.length) return
-  if (before.last?.offer && !game.last?.offer) audio.music.play('waiting')
+  if (audio.music.fadeIntro() || (before.last?.offer && !game.last?.offer)) audio.music.play('waiting')
   const mode = choosing
   choosing = null
   const id = ++epoch

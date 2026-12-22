@@ -35,7 +35,7 @@ export function boostDetails(g: Game, reward?: number) {
     (active ? '<div class="notice"><b>Active for one regular turn</b>' + active + '</div>' : '') +
     '<p>Complete a gold lightning task to earn a boost for the next regular turn. Boosts stack, including during preparation. Challenges pause them.</p>' +
     boosts.map((name, f) => '<p class="perk-row">' + pic(f) + FRUITS[f] + ' · ' + name + '</p>').join('') +
-    '<p>Decline any pending offer to use the Pump boost. All discounts together cap at 75%. Kiwi adds 1 juice for each live fruit on every locked wheel.</p>'
+    '<p>Decline any pending offer to use the Pump boost. Kiwi adds 1 juice for each live fruit on every locked wheel.</p>'
   )
 }
 

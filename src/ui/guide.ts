@@ -147,9 +147,9 @@ function topicBody(g: Game, page: Topic) {
       </div>
       <p>Use Pump and Drain once each per turn, in either order. For Pump, tap the button under a wheel. Stripes on the tank bars show how much juice it will use. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. For Drain, tap a coin amount to sell. Your locks stay in place.</p>
       <h4>Reel upgrades</h4><p>Win a permanent upgrade every level. Tap a reel badge for its effect. Drain leaves these upgrades in place.</p>
-      <p>A blue badge shows the power tier boosted by a reel upgrade. Tap the fruit to see its base tier, which sets Pump prices and Drain values.</p>
+      <p>An orange ring means a nearby Orange boosts this power. A blue badge shows the power tier boosted by a reel upgrade. Tap the fruit to see its base tier, which sets Pump prices and Drain values.</p>
       ${question('How does Pump choose what to buy?', `<p>Pump protects any selected challenge stake. Pump can still work with fewer than three lines selected. For duplicates, it tries the top dry copy first, otherwise the top live one below base Tier 5. Pump skips copies at base Tier 5, the maximum.</p>
-        <p>Read the badge from left to right. 1 → 4 means Tier 1 becomes Tier 4. A blue number includes a boost. “Base” means only the base tier changes. A shortfall tells you how much more juice you need. The strongest existing Orange discounts other fruit on that wheel.</p>`)}
+        <p>Read the badge from left to right. 1 → 4 means Tier 1 becomes Tier 4. A blue number includes a boost. “Base” means only the base tier changes. A shortfall tells you how much more juice you need. An Orange task boost halves Pump prices for one regular turn.</p>`)}
       ${question('Why skip a tier?', `<p>You pay only for the destination tier. Before discounts, going from Tier 1 straight to Tier 4 costs ${amount(tierCost(3, r))} juice. You save ${amount(tierCost(1, r) + tierCost(2, r))} by skipping the two separate purchases.</p>`)}
       ${question('How much does Drain return?', '<p>Fresh fruit sells for 1 coin, or 2 for Blueberry. Upgrades extract 40–60% of the price paid. Each extracted juice sells for 0.5, 0.7, 0.7, 1, 1 or 2 coins in tank order, rounded to the nearest coin. Dry fruit costs nothing and can’t help matches, tasks or challenges. Pump it back to Tier 1 to revive it.</p>')}
       ${question('Where did my upgraded fruit go?', `<p>Each wheel has ${sum(r.strip)} positions in a fixed loop. Unlocked wheels stop at random. Tap a fruit on the board to inspect its tier, or open the reel map. Its gold frame marks the three visible rows.</p>`)}
@@ -157,7 +157,7 @@ function topicBody(g: Game, page: Topic) {
     case 'powers': return `<p class="rule-lead">Pump a fruit to unlock its power. Choose one below to try different tiers on an example board.</p>
       <div class="rule-powers">${[
         'Boost Lemon wins on a zigzag.',
-        'Discount other upgrades on this wheel.',
+        'Boost nearby Lemon, Kiwi and Blueberry powers.',
         'Add fruit to all Collect tasks and challenges.',
         'Fill gaps in a winning streak.',
         'Lock to refill neighboring fruit before payment.',

@@ -74,7 +74,7 @@ export class Music {
   private buffers = new Map<Cue, AudioBuffer>()
   private longDrums?: AudioBuffer
   private themeOrigin = 0
-  private release?: () => void
+  private release?: (when?: number, fade?: number) => void
   private loopPosition?: () => LoopPosition | undefined
   private resume?: LoopPosition
   private rolling?: { name: Build; end: number; extended: boolean; release?: (when?: number, fade?: number) => void }
@@ -235,19 +235,20 @@ export class Music {
     return this.voiceClock
   }
 
-  build(seconds: number, legendary: boolean) {
+  fadeIntro() {
+    if (this.theme !== 'start') return false
+    // Detach the melody and its queued loop so Skip and win cues can't cut the fade short.
+    this.changeTheme(undefined)
+    return true
+  }
+
+  build(seconds: number, legendary: boolean, opening: boolean) {
     if (!this.output) return
     const ctx = this.output.context
     const now = ctx.currentTime
-    // Percussion can span the natural handoff from the opening to the loop.
-    const opening = this.theme === 'start'
     const name = legendary ? 'drums' : opening ? 'rhythm' : this.alternate ? 'rise' : 'spin'
     if (!legendary && !opening) this.alternate = !this.alternate
-    if (name !== 'rhythm') {
-      this.release?.()
-      this.release = undefined
-      this.theme = undefined
-    }
+    this.changeTheme(undefined)
     this.rolling = { name, end: now + seconds, extended: legendary && seconds > challengeDuration }
     this.startBuild()
     return () => ctx.state === 'running' ? ctx.currentTime - now : undefined
@@ -282,16 +283,17 @@ export class Music {
       } else build.release?.()
       this.rolling = undefined
     }
-    // Skip can arrive before the first reel starts, with no build to release.
-    if (this.theme === 'start' && name === 'waiting') return
     this.changeTheme(name, playback)
   }
 
-  private changeTheme(name: Theme, playback?: Playback) {
+  private changeTheme(name: Theme | undefined, playback?: Playback) {
     if (this.theme === name && this.release && name !== 'start') return
-    this.release?.()
+    // Keep restarts short so two copies of the opening don't play together.
+    const fade = this.theme === 'start' && name !== 'start' ? 2 : undefined
+    this.release?.(undefined, fade)
+    this.release = undefined
     this.theme = name
-    this.startTheme(playback)
+    if (name) this.startTheme(playback)
   }
 
   private startTheme(playback: Playback = {}) {
@@ -325,8 +327,8 @@ export class Music {
       offset: name === 'victory' ? loopOffset : 0,
       attack: name === 'start' ? 0.06 : name === 'victory' && joinBeat === 16 ? 0.12 : 0.38,
     })
-    this.release = () => {
-      theme?.()
+    this.release = (when, fade) => {
+      theme?.(when, fade)
       loop?.()
     }
   }
@@ -365,6 +367,12 @@ export class Music {
       if (source.loop) this.loopPosition = undefined
       source.onended = null
       volume.gain.cancelScheduledValues(end)
+      if (name === 'start') {
+        volume.gain.setValueAtTime(volume.gain.value, end)
+        volume.gain.linearRampToValueAtTime(0, end + fade)
+        source.stop(end + fade)
+        return
+      }
       volume.gain.setTargetAtTime(0, end, fade)
       source.stop(end + 6 * fade)
     }

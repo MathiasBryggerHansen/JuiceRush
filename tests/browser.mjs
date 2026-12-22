@@ -406,7 +406,12 @@ try {
   assert.match(await text('.demo-result'), /Grape, Lemon, Orange/)
   assert.equal(await page.locator('.basket-demo > div .fruit').count(), 3)
   await click('[data-power="1"]')
-  assert.match(await text('.demo-result'), /225 → 158/)
+  assert.match(await text('.demo-result'), /×3 → ×3.4/)
+  await click('[data-scenario="1"]')
+  assert.match(await text('.demo-result'), /\+60 → \+72/)
+  await click('[data-scenario="2"]')
+  assert.match(await text('.demo-result'), /×2 → ×2.2/)
+  await shot('orange-guide')
   await click('[data-power="5"]')
   await click('[data-scenario="1"]')
   assert.match(await text('.demo-result'), /12 → 18/)
@@ -752,7 +757,7 @@ try {
     assert(await page.locator('#risk').isHidden())
     assert.deepEqual(await cabinetBoxes(), boxes)
 
-    // Wheel 5 gets a 15% Orange discount. Wheel 6 saves only by skipping tiers.
+    // Both wheels now save only by skipping tiers.
     const oranges = createGame(42)
     oranges.wheels[4].strip.splice(0, 3, 1, 4, 3)
     oranges.wheels[4].tiers.splice(0, 3, 1, 1, 0)
@@ -761,31 +766,15 @@ try {
     await load(oranges)
     await upgrade.click()
     await page.locator('.hold').nth(4).hover()
-    assert.deepEqual(await page.locator('.gauge .orange-saving').allTextContents(), ['(−34)', '(−4)'])
+    assert.match(await text('#spin'), /Save 75 juice/)
     assert(await page.locator('.tier-change').evaluateAll(nodes => nodes.every(node =>
       node.scrollWidth <= node.clientWidth && node.offsetHeight <= node.closest('#gauges').clientHeight / 3)))
-    assert.match(await text('#spin'), /Save 113 juice\s+\(38 from Orange\)/)
-    assert(await page.locator('.gauge .orange-saving').evaluateAll(nodes => nodes.every(node =>
-      getComputedStyle(node).color === 'rgb(255, 150, 39)' &&
-      node.parentElement.scrollWidth <= node.parentElement.clientWidth)))
-    await shot('orange-pump-' + viewport.width)
     await page.locator('.hold').nth(5).hover()
     assert.match(await text('#spin'), /Save 100 juice/)
-    assert.equal(await page.locator('#spin .orange-saving').count(), 0)
     await page.keyboard.press('Escape')
-    assert.equal(await page.locator('.orange-saving').count(), 0)
-
-    // Cross Pollination extends the same Orange badges to both neighbors.
-    oranges.wheels[4].module = 'citrus'
-    await load(oranges)
-    await upgrade.click()
-    const savings = (i) => page.locator(`.gauge[data-wheel-index="${i}"] .orange-saving`).allTextContents()
-    assert.deepEqual(await savings(3), ['(−4)', '(−4)', '(−4)'])
-    assert.deepEqual(await savings(4), ['(−34)', '(−4)'])
-    assert.deepEqual(await savings(5), ['(−4)', '(−4)', '(−34)'])
-    await page.locator('.hold').nth(5).hover()
-    assert.match(await text('#spin'), /Save 142 juice\s+\(42 from Orange\)/)
-    await page.keyboard.press('Escape')
+    await page.locator('.cell[data-i="4"][data-r="1"]').click()
+    assert.match(await text('.inspector'), /Includes \+10% from Orange on wheel 5/)
+    await page.click('#close')
   }
   // One Lemon on wheel four crosses Middle and both zigzags. The next
   // ticket has none. Line edits must never overwrite the recorded three.

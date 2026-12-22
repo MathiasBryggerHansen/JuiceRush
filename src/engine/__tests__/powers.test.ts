@@ -5,7 +5,9 @@ import {
   stranded,
   powerAt,
   tierCost,
-  orangeDiscount,
+  concentratePercent,
+  concentrate,
+  sum,
   affordable,
   LINES,
   empty,
@@ -36,7 +38,7 @@ function board(path: number[]) {
 describe('Fruit powers', () => {
   it('uses the five agreed power levels and caps stronger legacy copies', () => {
     const tiers = [0, 1, 2, 3, 4, 5, 6]
-    expect(tiers.map(orangeDiscount)).toEqual([0, 15, 30, 45, 60, 75, 75])
+    expect(tiers.map(t => concentratePercent(t))).toEqual([0, 10, 20, 30, 40, 50, 50])
     expect(tiers.map((t) => powerAt('zest', t))).toEqual([1, 1.5, 2, 3, 5, 8, 8])
     expect(tiers.map((t) => powerAt('flavor', t))).toEqual([0, 1, 2, 4, 60, 200, 200])
     expect(tiers.map((t) => powerAt('royal', t))).toEqual([1, 1.25, 1.5, 2, 3, 6, 6])
@@ -95,15 +97,55 @@ describe('Fruit powers', () => {
     result.offer.multiplier = 9.1
     expect(restore(serialize(g))).toBeNull()
   })
-  it('keeps the Orange discount independent of the Grape basket', () => {
-    const g = board([0])
-    const w = g.wheels[0]
-    w.strip.splice(0, 3, 2, 1, 5)
-    w.tiers.splice(0, 3, 2, 1, 0)
-    hold(g, 0)
-    expect(lockPreview(g, 0)).toMatchObject({ discount: 15, transfers: [{ fruit: 5, amount: 21 }] })
-    w.stop = 1
-    expect(lockPreview(g, 0).discount).toBe(15)
+  it('concentrates only nearby Lemon, Kiwi and Blueberry powers, never baskets or wilds', () => {
+    const g = createGame(87)
+    g.wheels[3].strip[1] = 1
+    g.wheels[3].tiers[1] = 5
+    for (const i of [2, 3, 4]) for (const row of [0, 1, 2]) {
+      if (i === 3 && row === 1) continue
+      for (const f of [0, 4, 5, 1, 2, 3]) {
+        g.wheels[i].strip[row] = f
+        g.wheels[i].tiers[row] = 0
+        expect(concentrate(g, i, row)).toBeUndefined()
+        g.wheels[i].tiers[row] = 1
+        expect(concentrate(g, i, row)?.percent).toBe(f === 0 || f >= 4 ? 50 : undefined)
+      }
+    }
+  })
+  it('applies the strongest live Orange to both bonus portions, including off-line sources', () => {
+    const g = createGame(87)
+    g.lines = [3]
+    for (const [i, w] of g.wheels.entries()) w.strip[LINES[3][i]] = i < 3 ? 0 : i % 2 + 1
+    g.wheels[1].tiers[1] = 3
+    g.wheels[1].tiers[0] = 3
+    g.wheels[1].strip[0] = 5
+    g.wheels[0].tiers[1] = 2
+    g.wheels[2].strip[0] = 1
+    g.wheels[2].tiers[0] = 5
+    const hit = () => scoreBoard(g).hits[0]
+    expect(hit()).toMatchObject({ zest: 4, royal: 2.5, paid: 120 })
+    g.wheels[2].dry = g.wheels[2].strip.map((_, k) => k === 0)
+    expect(hit()).toMatchObject({ zest: 3.4, royal: 2.2, paid: 90 })
+    g.wheels[1].module = 'boost'
+    expect(hit()).toMatchObject({ zest: 5.8, royal: 3.4 })
+    g.wheels[2].tiers[0] = 0
+    g.recent = [hit()]
+    g.lines = [1, 3, 4]
+    expect(restore(serialize(g))).toEqual(g)
+    g.cards = [['orangeUp', 'Cherry']]
+    g.lines = [3]
+    expect(hit()).toMatchObject({ zest: 6.2, royal: 3.6 })
+  })
+  it('rounds once per locked Kiwi and pays exactly the projected whole juice', () => {
+    const g = createGame(87)
+    g.wheels[2].tiers[1] = 1
+    g.wheels[3].tiers[0] = 1
+    hold(g, 2)
+    const preview = kiwiFlavor(g)
+    expect(sum(preview.income)).toBe(9)
+    expect(preview.sources[0].cells.every(c => Number.isInteger(c.gain))).toBe(true)
+    expect(spin(g)!.flavor).toEqual(preview.income)
+    expect(restore(serialize(g))).toEqual(g)
   })
   it('assigns a Cherry at the boundary once and keeps the remaining natural streak', () => {
     const g = board([5, 5, 5, 3, 3, 3, 3])
@@ -163,7 +205,7 @@ describe('Fruit powers', () => {
     g.wheels[1].tiers[2] = 4
     expect(scoreBoard(g).hits).toMatchObject([{ zest: 8, royal: 6, paid: 576 }])
   })
-  it('discounts other fruit with the strongest existing Orange and respects the ticket, animation and drain', () => {
+  it('charges full Pump price beside an Orange and preserves the animation and Drain value', () => {
     const g = board([0])
     g.lines = [0, 1, 2]
     const w = g.wheels[0]
@@ -172,19 +214,27 @@ describe('Fruit powers', () => {
     hold(g, 0)
     g.juice.fill(0)
     g.juice[1] += 224
-    g.juice[5] += 19
+    g.juice[5] += 75
     const before = serialize(g)
     const p = lockPreview(g, 0)
-    expect(p.discount).toBe(75)
+    expect(p.discount).toBe(0)
     expect(p.shortfalls[0]).toBe(1)
-    expect(p.transfers).toMatchObject([{ fruit: 5, amount: 19, gained: 2, saved: 81 }])
-    // Of the 81 saved, 25 comes from skipping Tier 1 and 56 from the Orange.
-    expect(p.orangeSavings).toEqual([0, 56, 0])
+    expect(p.transfers).toMatchObject([{ fruit: 5, amount: 75, gained: 2, saved: 25 }])
     expect(serialize(g)).toBe(before)
     expect(juiceWheel(g, 0)).toEqual(p.transfers)
     expect(g.juice[5]).toBe(0)
-    expect(pourSequence(w, p.transfers[0]).steps.map((s) => s.used)).toEqual([0, 6, 19])
-    expect(withdrawWheel(restore(serialize(g))!, 0).find((t) => t.fruit === 5)?.amount).toBe(22)
+    expect(pourSequence(w, p.transfers[0]).steps.map((s) => s.used)).toEqual([0, 25, 75])
+    expect(withdrawWheel(restore(serialize(g))!, 0).find((t) => t.fruit === 5)?.amount).toBe(90)
+  })
+  it('preserves receipts from discounted purchases made before Concentrate', () => {
+    const g = createGame(1)
+    const w = g.wheels[1]
+    w.tiers[1] = 2
+    w.prices = w.strip.map((_, i) => i === 1 ? 19 : 0)
+    g.pours = [{ wheel: 1, row: 1, fruit: 5, amount: 19, gained: 2, saved: 81, discount: 75 }]
+    const loaded = restore(serialize(g))!
+    expect(loaded).toEqual(g)
+    expect(withdrawWheel(loaded, 1).find(t => t.fruit === 5)?.amount).toBe(22)
   })
   it('never refunds a ticket for Orange matches', () => {
     const g = board([1, 1, 1, 2])

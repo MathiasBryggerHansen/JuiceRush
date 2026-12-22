@@ -45,7 +45,7 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 - Start with **260 coins**. Select three of five lines. A fourth replaces the oldest. Level 1 costs 21 coins. The base rises by 6 each level, with extra charges on live crossings from level cards. Select the wallet to bet ×1, ×2, ×5 or ×10. The bet multiplies the ticket and match wins. Juice collection and task rewards stay fixed.
 - **Spin** or **Space** collects juice from the board before it moves. Each live crossing adds one juice of its fruit, including repeats where lines overlap. Baskets add their contents. Matches on the landed reels pay coins. **Last Win** opens the receipt. Skip or Space finishes the animation.
 - **Reel map** shows all 105 positions. **Lock** keeps a wheel in place for one spin. Normally it must move on the next spin. Tap a fruit to inspect its price and powers. Each physical symbol remembers its own tier offscreen.
-- **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Dry copies take priority from the top. An accepted juice stake stays reserved. Pay just the destination price, so Tier 1 to 4 costs 675 instead of 975. Orange discounts apply.
+- **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Dry copies take priority from the top. An accepted juice stake stays reserved. Pay just the destination price, so Tier 1 to 4 costs 675 instead of 975. The one-turn Orange task boost halves Pump prices.
 - **Drain** sells the visible fruit on one reel for coins. Dry fruit stops contributing until pumped. Fresh fruit sells for at least 1 coin. Upgraded fruit returns 40–60% of the actual purchase price, converted at 0.5, 0.7, 0.7, 1, 1 or 2 coins per juice in tank order. The preview shows the final sale. Pump and Drain can each be used once per turn, in either order. Escape cancels a preview.
 - When a ticket costs too much, reset the bet or try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, the game checks for a sale or a Pump followed by a sale before showing **Game Over**. Restart requires confirmation.
 
@@ -102,13 +102,15 @@ Select **Paytable → Powers** to try five tiers and different examples, or open
 | Power | What it does |
 | --- | --- |
 | Lemon · Zest Rush | On either active zigzag, the strongest real Lemon in a winning streak multiplies that streak by 1.5×, 2×, 3×, 5× or 8×. Straight lines pay their ordinary value. |
-| Orange · Vitamin Boost | The strongest Orange visible before Pump discounts other fruit on that wheel by 15%, 30%, 45%, 60% or 75%. Round the final price to the nearest juice. |
+| Orange · Orange Concentrate | The strongest live Orange in the eight surrounding spots increases Kiwi income and the bonus part of Zest and Royal Fortune by 10%, 20%, 30%, 40% or 50%. Oranges never stack. Cross Pollination extends their reach to all three rows on the same and adjacent reels. |
 | Grape · Fruit Basket | Each selected line through a basket collects one Grape plus one of each extra fruit. Tiers 1–5 add Lemon, Orange, Cherry, Kiwi and Blueberry in order. All contents count toward both types of Collect task. Legendary, Royal and Overflow challenges count them on locked or landed wheels. Only the Grape counts for cost and matches. |
 | Cherry · Wild Cherry | Tiers 1 through 5 unlock Lemon, Orange, Grape, Kiwi and Blueberry in order. At least one real fruit must anchor a win. The highest combined direct payout wins on each line with no overlapping streaks. A substitute contributes no tiers. Costs and collections count the real symbol. |
 | Kiwi · Kiwi Flavor | On Spin, each upgraded Kiwi on a locked wheel generates 1, 2, 4, 60 or 200 juice per live neighbor in that neighbor’s own tank. Preview with Lock. No match or selected line is needed. |
 | Blueberry · Royal Fortune | Each non-Blueberry streak uses the strongest neighboring Blueberry multiplier of 1.25×, 1.5×, 2×, 3× or 6×. A Blueberry can be off the selected lines and boost several streaks. |
 
 Neighbors include horizontal, vertical and diagonal positions within the visible board. Each Kiwi pays independently, even when two Kiwis share a neighbor. Locking, unlocking and previewing spend nothing. Pump and stake quotes use the juice already banked. Flavor enters the totals once and stays safe from the current spin’s Overflow.
+
+A Tier 5 Orange turns ×3 Zest into ×4 because it boosts the +2 bonus by half. A locked Tier 4 Kiwi beside it pays 90 juice per neighbor. Kiwi checks the board before the spin, rounds its total once and spreads whole juice across live neighbors in board order. The lock preview shows each share. Lemon and Blueberry check the landed board. Supercharger doubles the bonus, including Concentrate. The Orange level card raises the rate to 15% per tier.
 
 Each streak uses the highest Royal Fortune multiplier after reel and card effects. Two ×6 Blueberries still give ×6. Multiply this by Zest and the line combo, round, then apply any all-held fee. For example, three Lemons on a zigzag with Tier 5 Zest and an adjacent Tier 5 Blueberry yield 12 × 8 × 6 = 576 coins before any combo or fee.
 
@@ -188,7 +190,7 @@ Legendary, Royal and Overflow spins normally take 4.6 seconds. All wheels launch
 
 If the last moving wheel can still decide the challenge and you need just one fruit or one of each target, the drum roll adds one bar, bringing the spin to 6.35–6.42 seconds depending on the recording. The motor winds down, the blur clears and three clicks mark the final fruit crossings. Only locked and already revealed fruit count toward this decision. A close miss and a close win get the same treatment. Reduced motion keeps the regular spin timing and steady lights.
 
-During the opening, an extra percussion track plays under the melody. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build.
+Starting a spin, pumping or draining juice fades the opening melody out over two seconds. A spin started during the opening uses a percussion track. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build and lets the opening fade finish.
 
 On a Legendary win, the drum roll and victory music overlap on the same recorded downbeat. For the first two bars the lights accent every other beat, with alternating bulbs answering on the offbeats. Track 1 blends into the waiting loop during the final bar. Tracks 2–5 play four full bars and overlap the next chord with the matching A minor chord in the waiting loop.
 
@@ -222,6 +224,8 @@ The engine accepts a numeric seed and never reads the clock, DOM or renderer. A 
 
 ## Balance
 
+Run `node tests/orange-study.mjs 100` to compare fixed boards with no Concentrate and three bonus rates. Add rates after the seed count, for example `node tests/orange-study.mjs 180 0 10 15 20`, to also compare ten-level runs with random and planned decisions.
+
 Edit `RULES` at the top of `src/engine/levels.ts`. Arrays follow Lemon, Orange, Grape, Cherry, Kiwi, Blueberry order.
 
 | Setting | Default and meaning |
@@ -235,7 +239,7 @@ Edit `RULES` at the top of `src/engine/levels.ts`. Arrays follow Lemon, Orange, 
 | `pressLives` | 3 refills per run, activated manually. |
 | `taskPercent` / `matchPercent` / `taskGrowth` | Both types of Collect task get 20% of the median, Match gets 60%. Minimum prizes and bonus drops gain 0.125 of their starting value each level. |
 | `bonusTypes` / `taskBonus` | 1, 1, 1, 2, 2, 3 other tanks by primary fruit. Task bonuses start at 20, 15, 15, 10, 10, 5 by receiving fruit. |
-| `zest`, `discount`, `discountLimit`, `flavor`, `royal` | Upgrade coefficients used by the engine and the in-game effect descriptions. |
+| `zest`, `concentrate`, `flavor`, `royal` | Upgrade coefficients used by the engine and the in-game effect descriptions. |
 
 Consecutive runs can start anywhere. A fully locked streak already visible on the previous board pays nothing, even on a newly selected line or a shorter section of the streak. A streak containing a Cherry needs a freshly rolled fruit to pay again, even if the Cherry gains a new Wild ability. Other streaks can also pay again after upgrading a matched fruit. Currency amounts saturate at JavaScript's maximum safe integer. The opening tasks award 28 Cherry, 24 Lemon and 70 Grape. Tune level growth with `RULES.taskGrowth` in `src/engine/levels.ts`.
 
@@ -300,4 +304,4 @@ npm run test:browser
 
 The Vitest suite in `src/engine/__tests__/` includes 500 deterministic spins. The browser command rebuilds and serves the production bundle on a temporary local port. It uses isolated Chromium storage, checks rendered pixels and interactions on desktop and phone layouts, and writes screenshots to the ignored `.artifacts/` folder. Runtime exceptions, failed requests and shader errors fail the check. No local browser profile or player save is needed.
 
-The browser suite checks level changes, card persistence, prices and animated Overflow lighting in `tests/progression.mjs`. It checks the reel map, forecasts and six signature effects in `tests/powers.mjs`. It includes `tests/render.mjs`, which uses a simulated clock to check the idle frame cap, payline preview rate, return to idle and draw count with all 21 fruit upgraded. Run it separately after a build with `node tests/render.mjs`.
+The browser suite checks level changes, card persistence, prices and animated Overflow lighting in `tests/progression.mjs`. It checks the reel map, forecasts and six signature effects in `tests/powers.mjs`. It includes `tests/render.mjs`, which uses a simulated clock to check the idle frame cap, payline preview rate, return to idle and draw count with all 21 fruit upgraded. Run it separately after a build with `node tests/render.mjs`. Run `node tests/power-showcase.mjs` to record all six powers in one locked spin and check the payout. Set `MOBILE=1` for the portrait layout.

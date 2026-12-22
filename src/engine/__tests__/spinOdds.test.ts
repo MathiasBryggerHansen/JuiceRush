@@ -54,6 +54,22 @@ describe('next spin Legendary trigger', () => {
     expect(g).toEqual(before)
   })
 
+  it('keeps an off-line Orange two reels from a streak when it changes the winning Wild', () => {
+    const g = createGame(1)
+    g.locks = [1, 2, 3, 4, 5, 6]
+    for (const [i, f] of [4, 0, 1, 1, 3, 2, 2].entries())
+      g.wheels[i].strip.splice(0, 3, i % 2 ? 5 : 4, f, i % 2 ? 4 : 5)
+    g.wheels[1].tiers[0] = 2
+    g.wheels[4].tiers[1] = 3
+    const w = g.wheels[0]
+    w.strip = [1, 4, 0, 2, 4, 0]
+    w.tiers = [5, 0, 0, 0, 0, 0]
+    expect(scoreBoard(g).hits).toMatchObject([{ fruit: 1, royal: 1.75 }])
+    w.stop = 3
+    expect(scoreBoard(g).hits).toMatchObject([{ fruit: 2 }])
+    expect(spinOdds(g)).toBeCloseTo(exhaustive(g), 12)
+  })
+
   it('checks one longest paid match per fruit, with Overflow first and no replay for locked wins', () => {
     const g = createGame(6)
     spin(g)

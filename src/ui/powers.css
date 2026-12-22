@@ -165,6 +165,9 @@
   flex-shrink: 1;
   min-width: 0;
 }
+.power-guide[data-selected='1'] .demo-tile {
+  width: 36cqw;
+}
 .demo-tile .fruit {
   width: 100%;
 }

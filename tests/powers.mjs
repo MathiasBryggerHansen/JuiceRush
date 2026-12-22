@@ -35,7 +35,7 @@ try {
   await page.waitForSelector('#spin:enabled')
   // Overclock changes the artwork and powers, while Pump still buys base tiers.
   const boosted = createGame(28)
-  boosted.juice[3] = 220
+  boosted.juice[3] = 225
   const reel = boosted.wheels[0]
   reel.module = 'overclock'
   reel.tiers.splice(0, 4, 2, 0, 4, 5)
@@ -68,7 +68,7 @@ try {
   assert.deepEqual(await cherry.locator('.tier-source, .destination.boosted').allTextContents(), ['3', '4'])
   await page.tap('.hold[data-i="0"]')
   await page.tap('.hold[data-i="0"]')
-  await effect(1, '−15% Boost', 'overclock-discount')
+  assert.equal(await page.locator('[data-power-fx="1"]').count(), 0)
   await page.waitForSelector('#console:not([inert])')
   juiceWheel(boosted, 0)
   assert.deepEqual(await read(), boosted)
@@ -164,15 +164,24 @@ try {
   }
   await page.click('#close')
   assert.deepEqual(await read(), g)
+  const tiers = createGame(17)
+  for (let i = 1; i <= 5; i++) {
+    tiers.wheels[i].strip.splice(0, 3, 1, 5, 4)
+    tiers.wheels[i].tiers.splice(0, 3, i, i, 0)
+  }
+  await load(tiers)
+  assert.equal(await page.locator('.rank.concentrated').count(), 5)
+  await page.locator('#board').screenshot({ path: '.artifacts/concentrate-tiers.png' })
   const a = createGame(28)
   a.wheels[0].tiers[1] = 3
+  a.wheels[0].tiers[2] = 4
+  hold(a, 0)
   await load(a)
-  await page.click('#juice')
-  await page.click('.hold[data-i="0"]')
-  await page.click('.hold[data-i="0"]')
-  await effect(1, '−45% Boost')
+  await page.click('#spin')
+  await effect(1, '+30% Concentrate')
+  await effect(4, '+234 Flavor', 'orange-kiwi')
   await page.click('#skip')
-  juiceWheel(a, 0)
+  spin(a)
   assert.deepEqual(await read(), a)
   await page.setViewportSize({ width: 390, height: 844 })
   const b = createGame(12)
@@ -191,6 +200,7 @@ try {
     if (i !== 4) hold(b, i)
   })
   b.wheels[0].tiers[0] = 3
+  b.wheels[0].tiers[1] = 5
   b.wheels[1].tiers[1] = 1
   b.wheels[1].tiers[2] = 3
   b.wheels[4].tiers[1] = 3
@@ -206,13 +216,14 @@ try {
   await page.tap('#spin')
   const result = spin(b)
   assert.deepEqual(await read(), b)
-  assert.equal(result.hits[0].paid, 54)
+  assert.equal(result.hits[0].paid, 90)
   for (const [f, label] of [
     [4, '+32 Flavor'],
-    [2, '+2 Basket'],
+    [2, '+3 Basket'],
     [3, 'Wild'],
-    [0, '×3 Zest'],
-    [5, '×2 Royal'],
+    [1, '+50% Concentrate'],
+    [0, '×4 Zest'],
+    [5, '×2.5 Royal'],
   ])
     await effect(f, label)
   await page.waitForSelector('#spin:not(.busy)')
@@ -220,7 +231,7 @@ try {
   assert.equal(await page.locator('.signature').count(), 0)
   await page.tap('#last')
   const text = await page.innerText('.details')
-  for (const part of ['Zest ×3', 'Royal Fortune ×2', 'Kiwi Flavor', 'Wild Cherry'])
+  for (const part of ['Zest ×4', 'Royal Fortune ×2.5', 'Kiwi Flavor', 'Wild Cherry'])
     assert(text.includes(part))
   await shot('powers-receipt')
   // Two locked Kiwis share neighbors. Four locked baskets and one landing

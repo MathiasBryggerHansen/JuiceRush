@@ -158,7 +158,7 @@
   letter-spacing: 0;
   text-transform: none;
 }
-/* Fit the prompt, cost and Orange savings in the space below the odds. */
+/* Fit the prompt and cost in the space below the odds. */
 #console #spin.pump-preview > span {
   font-size: min(6.6cqw, 26cqh);
   letter-spacing: 0;
@@ -309,20 +309,10 @@
   color: #72f6ff;
   stroke-width: 3.4;
 }
-#gauges .tier-change:has(small, .orange-saving) {
+#gauges .tier-change:has(small) {
   border-radius: 0.76em;
   padding: 0.19em 0.34em;
   gap: 0.08em;
-}
-.orange-saving {
-  font-style: normal;
-  white-space: nowrap;
-}
-.gauge .orange-saving {
-  font-size: 0.9em;
-}
-#spin .orange-saving {
-  display: block;
 }
 .gauge.shortfall strong {
   font-size: 0.86em;
@@ -339,9 +329,6 @@
 }
 .gauge.pouring {
   position: relative;
-}
-.pouring .orange-saving {
-  display: none;
 }
 .pouring .meter {
   width: 100%;
@@ -390,6 +377,10 @@
   color: #4a143c;
   -webkit-text-stroke: 0.04em;
   box-shadow: inset 0 0 0 1px #ffef90;
+}
+.gauge .rank.concentrated {
+  background: #ff7b12;
+  box-shadow: 0 0 0 0.08em #fff5b9, 0 0 0.52em #ff8c17;
 }
 .gauge .rank i {
   width: 100%;
@@ -483,7 +474,7 @@
     font-size: 1em;
     padding-inline: 0.4em 0.16em;
   }
-  #gauges .tier-change:has(small, .orange-saving) {
+  #gauges .tier-change:has(small) {
     font-size: 0.93em;
     padding: 0.14em 0.25em;
   }

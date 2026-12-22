@@ -6,7 +6,7 @@ const { module: { createGame, collectionCounts, spin: roll } } = await runnerImp
 const { module: { introDuration } } = await runnerImport('./src/fx/marquee.ts')
 const game = { ...createGame(273), sound: false }
 game.wheels.forEach((wheel, i) => wheel.tiers.fill(i % 5 + 1))
-// Both the Cherry total and the one-spin Lemon goal get three fruit from two baskets.
+// Two baskets supply three Cherries and Lemons to tasks plus three Oranges to the tank.
 game.lines = [0, 1, 3]
 game.wheels[5].tiers[1] = 3
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -88,8 +88,8 @@ try {
     labels: Array.from(document.querySelectorAll('[data-power-fx="2"]'), (el) => el.ariaLabel),
     origins: Array.from(document.querySelectorAll('.power-fruit'), (el) => el.style.left + ',' + el.style.top),
   }))
-  assert.deepEqual(baskets.labels, ['+6 Basket'])
-  assert.equal(baskets.origins.length, 6)
+  assert.deepEqual(baskets.labels, ['+9 Basket'])
+  assert.equal(baskets.origins.length, 9)
   assert.equal(new Set(baskets.origins).size, 2)
   await page.clock.runFor(230)
   assert.equal(await page.locator('.cell.wanted, .cell.secured').count(), 0)

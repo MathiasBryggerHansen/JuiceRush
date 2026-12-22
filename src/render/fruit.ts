@@ -3,6 +3,8 @@ import type { Wheel } from '../engine/game'
 import { fruitTier } from '../engine/modules'
 import atlas from '../assets/fruit-cutouts.webp'
 import drained from '../assets/fruit-drained.webp'
+import oranges from '../assets/fruit-oranges.webp'
+import blueberries from '../assets/fruit-blueberries.webp'
 import baskets from '../assets/fruit-baskets.webp'
 import cherries from '../assets/fruit-cherries.webp'
 import upgradedAtlas from '../assets/fruit-upgrades.webp'
@@ -16,6 +18,13 @@ import tier5 from '../assets/fruit-tier5.webp'
 export const colors = ['#ffed3c', '#ff9627', '#c374ff', '#ff3f69', '#70f64c', '#609eff']
 
 const sheets = [atlas, upgradedAtlas, tier2, tier3, tier4, tier5]
+// The last frame on each 3×2 sheet is a separate animation sprite.
+const grids = new Map([[1, oranges], [5, blueberries]])
+function gridStyle(url: string, index: number) {
+  return `background-image:url('${url}');background-size:300% 200%;background-position:${(index % 3) * 50}% ${index < 3 ? 0 : 100}%`
+}
+export const royalCrown = gridStyle(blueberries, 5)
+
 // Grape and Cherry each have a horizontal strip with one frame per power tier.
 const strips = new Map([[2, baskets], [3, cherries]])
 export const artTier = (tier: number) => Math.min(tier, sheets.length - 1)
@@ -31,10 +40,12 @@ function frame(tier: number, f: number) {
 
 export function fruitStyle(f: number, tier: number, dry = false) {
   const t = dry ? 0 : artTier(tier)
+  const grid = grids.get(f)
+  if (grid && t) return gridStyle(grid, t - 1)
   const strip = strips.get(f)
   if (strip && t)
     return `background-image:url('${strip}');background-size:500% 100%;background-position:${(t - 1) * 25}% 0`
-  return `background-image:url('${dry ? drained : sheets[t]}');background-size:300% 200%;background-position:${(f % 3) * 50}% ${f < 3 ? 0 : 100}%`
+  return gridStyle(dry ? drained : sheets[t], f)
 }
 
 async function loadSource(url: string) {
@@ -92,12 +103,15 @@ function bakeShadows(rows: Texture[][]) {
 export async function loadFruitTextures() {
   // Fresh and drained fruit share the same 512px grid, but only fresh fruit pays.
   const [sources, dry, ...tiers] = await Promise.all([
-    Promise.all(Array.from(strips, async ([fruit, url]) => ({ fruit, source: await loadSource(url) }))),
+    Promise.all(Array.from([...strips, ...grids], async ([fruit, url]) => ({ fruit, source: await loadSource(url) }))),
     loadSheet(drained, 0), ...sheets.map(loadSheet),
   ])
   for (const { fruit, source } of sources) {
     for (let t = 1; t < tiers.length; t++)
-      tiers[t][fruit] = new Texture({ source, frame: new Rectangle((t - 1) * 384, 0, 384, 384) })
+      tiers[t][fruit] = new Texture({
+        source,
+        frame: grids.has(fruit) ? frame(t, t - 1) : new Rectangle((t - 1) * 384, 0, 384, 384),
+      })
   }
   return { dry, tiers, shadows: bakeShadows([...tiers, dry]) }
 }

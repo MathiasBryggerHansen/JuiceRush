@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { preview } from 'vite'
+import { preview, runnerImport } from 'vite'
 
+const { module: { createGame, spin } } = await runnerImport('./src/engine/game.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 try {
   for (const autoplay of [false, true]) {
@@ -15,9 +16,20 @@ try {
       for (const firstInput of autoplay ? ['none'] : ['tap', 'speaker', 'keyboard', 'mouse']) {
         const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
         if (firstInput === 'keyboard') await page.emulateMedia({ reducedMotion: 'reduce' })
+        if (firstInput === 'mouse') {
+          const saved = createGame(129)
+          spin(saved)
+          await page.addInitScript(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), saved)
+        }
         page.setDefaultTimeout(12000)
         await page.addInitScript(() => {
           // Meter the melody and waiting loop separately from the voice and clicks.
+          const connect = AudioBufferSourceNode.prototype.connect
+          AudioBufferSourceNode.prototype.connect = function (target, ...args) {
+            if (target instanceof GainNode && Math.abs(this.buffer?.duration - 16.205) < 0.06)
+              window.melodyGain = target.gain
+            return connect.call(this, target, ...args)
+          }
           const start = AudioBufferSourceNode.prototype.start
           window.openings = 0
           window.voices = 0
@@ -78,12 +90,27 @@ try {
           assert(await page.evaluate(() => window.spoken >= 2.246))
           assert.deepEqual(await page.evaluate(() => [window.openings, window.voices]), [1, 1])
         }
-        if (autoplay) {
-          // A spin crossing the end of the melody must leave its handoff intact.
-          await page.waitForFunction(() => window.melody.context.currentTime - window.began > 13, null, { timeout: 16000 })
+        if (firstInput === 'mouse') {
+          // Skip must leave the opening fade running independently of the reels.
+          await page.waitForSelector('#spin:enabled')
+          await page.evaluate(() => {
+            document.querySelector('#spin').addEventListener('click', () => {
+              window.spinAt = window.melody.context.currentTime
+              window.beforeSpin = window.melodyGain.value
+            }, { capture: true, once: true })
+          })
           await page.click('#spin')
           await page.click('#skip')
-          await page.waitForFunction(() => window.elapsed && window.loopPeak > 0.01)
+          await page.waitForFunction(() => window.melody.context.currentTime >= window.spinAt + 0.9)
+          const ratio = await page.evaluate(() => window.melodyGain.value / window.beforeSpin)
+          assert(ratio > 0.3 && ratio < 0.6, 'Expected a gradual opening fade, got ' + ratio)
+          await page.waitForFunction(() => window.elapsed && window.loopPeak > 0.01, null, { timeout: 3000 })
+          const duration = await page.evaluate(() => window.began + window.elapsed - window.spinAt)
+          assert(Math.abs(duration - 2) < 0.15, 'Opening fade lasted ' + duration + ' seconds')
+        }
+        if (autoplay) {
+          // Without a spin, the full melody hands off to the waiting loop.
+          await page.waitForFunction(() => window.elapsed && window.loopPeak > 0.01, null, { timeout: 20000 })
           assert(await page.evaluate(() => window.elapsed >= window.melody.buffer.duration - 0.01))
         }
         if (firstInput === 'speaker' || firstInput === 'tap' || autoplay) {

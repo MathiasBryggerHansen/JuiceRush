@@ -138,7 +138,12 @@ function validStake(g: Game, r: Result) {
   )
 }
 // Receipts keep historical Zest payouts, including the previous Tier 4 and 5 values.
-const recordedZest = new Set([...RULES.zest, 18, 65].flatMap((n) => [n, 2 * n - 1, 4 * n - 3, 1 + (n - 1) / 2]))
+const recordedZest = new Set([18, 65].flatMap((n) => [n, 2 * n - 1, 4 * n - 3, 1 + (n - 1) / 2]))
+for (const n of RULES.zest)
+  for (const scale of [0.5, 1, 2, 4])
+    for (const rate of [RULES.concentrate / 2, RULES.concentrate, RULES.concentrate * 1.5])
+      for (let tier = 0; tier <= MAX_TIER; tier++)
+        recordedZest.add(1 + ((n - 1) * scale * (100 + tier * rate)) / 100)
 const hit = (h: Hit) =>
   fruit(h.fruit) &&
   (h.multiplier === undefined || (Number.isFinite(h.multiplier) && h.multiplier >= 1)) &&
@@ -299,7 +304,7 @@ export function restore(raw: string | null): Game | null {
           uint(t.row) &&
           t.row < 3 &&
           uint(t.amount) &&
-          (t.discount === undefined || (uint(t.discount) && t.discount <= RULES.discountLimit)) &&
+          (t.discount === undefined || (uint(t.discount) && t.discount <= 75 /* legacy Pump limit */)) &&
           t.amount > 0 &&
           uint(t.saved) &&
           uint(t.gained) &&

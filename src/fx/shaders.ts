@@ -151,20 +151,14 @@ const materials = [
    float surge=exp(-19.*abs(p.y-age))+.48*exp(-16.*abs(p.y-age+.23));
    light+=vec3(1.,.89,.38)*(.84*spark+surge*arc*.48+charge*.61*spot(p-head,.112));
    halo+=.11*charge;`,
-  // Embers lift from the sides of the rind. Only the fire picks up heat.
-  `float fire=smoothstep(.58,.93,fruit.r)*(1.-smoothstep(.22,.6,fruit.b));
-   float flicker=.5+.5*sin(p.y*18.+t*6.+sin(p.x*27.-t*3.)*2.);
-   float edge=smoothstep(.18,.37,length(p-.5));
-   light+=vec3(.39,.21,.046)*fire*flicker*edge;
-   for(int i=0;i<6;i++) {
-     float k=float(i);
-     float age=fract(t*(.42+.034*k)+k*.38);
-     float side=mod(k,2.)*2.-1.;
-     vec2 ember=vec2(.5+side*(.33+.068*sin(k*2.+t*3.)),.78-.74*age);
-     vec2 q=(p-ember)*vec2(1.6,.8);
-     light+=vec3(1.,.63,.085)*sin(age*3.14159)*(spot(q,.023)*1.6+spot(q,.059)*.37);
-   }
-   halo+=.06*flicker;`,
+  // A ripple converges on the drop in the center of the cut orange.
+  `float age=fract(t*.59);
+   vec2 center=vec2(.477,.52);
+   float radius=length(p-center);
+   float ring=exp(-pow(abs(radius-.4*(1.-age))*29.,2.))*sin(age*3.14159);
+   float glint=star(p-center-vec2(-.023,-.037),.089)*flash(t,.78);
+   light+=fruit.a*vec3(1.,.72,.24)*(.38*ring+glint+.42*spot(p-center,.105)*flash(t,.8));
+   halo+=.07*ring;`,
   // Follow the golden basket rim and shimmer across the grapes.
   `float age=fract(t*.53);
    vec2 head=cubic(vec2(.06,.53),vec2(.15,.80),vec2(.85,.80),vec2(.94,.53),age);

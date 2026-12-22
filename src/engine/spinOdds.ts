@@ -16,7 +16,7 @@ function lineTable(g: Game, line: number, stops: number[][]) {
     w.strip.some((f, k) => f === 3 && fruitTier(w, k) > 0))
   const blank: Wheel = { strip: [-1], stop: 0, tiers: [0], cooldown: false }
   const columns = g.wheels.map((wheel, i) => {
-    const symbols = [{ wheel: blank, mask: 0, berries: false }]
+    const symbols = [{ wheel: blank, mask: 0, berries: false, oranges: false, zest: false }]
     const bySymbol = new Map<string, number>()
     const ids = stops[i].map((stop) => {
       const w = { ...wheel, stop }
@@ -29,10 +29,12 @@ function lineTable(g: Game, line: number, stops: number[][]) {
       if (fruit === 3) for (const f of WILD_ORDER.slice(0, wild)) mask |= 1 << f
       // Adjacent upgraded Blueberries can affect which competing Wild pays.
       const berries = hasWild ? [0, 1, 2].map(r => activeSymbol(w, r) === 5 ? fruitTier(w, slot(w, r)) : 0) : []
-      const key = [mask, hasWild && fruit === 0 ? tier : 0, ...berries].join()
+      const oranges = hasWild ? [0, 1, 2].map(r => activeSymbol(w, r) === 1 ? fruitTier(w, slot(w, r)) : 0) : []
+      const zest = hasWild && fruit === 0 && (line >= 3 || w.module === 'lemonade') ? tier : 0
+      const key = [mask, zest, ...berries, ...oranges].join()
       if (!bySymbol.has(key)) {
         bySymbol.set(key, symbols.length)
-        symbols.push({ wheel: w, mask, berries: berries.some(Boolean) })
+        symbols.push({ wheel: w, mask, berries: berries.some(Boolean), oranges: oranges.some(Boolean), zest: !!zest })
       }
       return bySymbol.get(key)!
     })
@@ -43,27 +45,47 @@ function lineTable(g: Game, line: number, stops: number[][]) {
   const layers = columns.map(() => [] as number[][])
   const seen = Array.from({ length: 8 }, () => new Map<number, number>())
   const shared = columns.map(() => new Map<string, number>())
+  const near = (bits: number) => bits | (bits << 1) | (bits >> 1)
   function visit(path: number[]): number {
     const i = path.length
-    // Discard cells that can no longer be part of any compatible triple.
-    // Future reels are unknown, so retain every viable trailing run.
-    let keep = 0
-    for (let start = 0; start < Math.min(i, 5); start++) {
+    // Only overlapping triples with different possible fruits can compete for a wild.
+    // Unknown stops allow all fruits. A component can only shrink as stops are filled in.
+    let keep = 0, contested = 0, group = 0, choices = 0
+    for (let start = 0; start < 5; start++) {
       let mask = 63
       for (let j = start; j < Math.min(start + 3, i); j++) mask &= columns[j].symbols[path[j]].mask
-      if (mask) keep |= 7 << start
+      if (!mask) continue
+      const triple = 7 << start
+      keep |= triple
+      if (!(group & triple)) {
+        group = triple
+        choices = mask
+      } else {
+        group |= triple
+        choices |= mask
+        if (choices & (choices - 1)) contested |= group
+      }
     }
+    if (i === 7 && !keep) return 0
+    // An Orange can be two reels away via a Blueberry. Keep actual power sources
+    // and their potential Oranges, merging other stops by their line symbol alone.
+    const royalRange = near(contested) & 127
+    let powers = (127 << i) & royalRange
+    for (let j = 0; j < i; j++) {
+      const s = columns[j].symbols[path[j]]
+      if ((s.berries && (royalRange & (1 << j))) || (s.zest && (contested & (1 << j))))
+        powers |= 1 << j
+    }
+    // Seven bits per reel fit in a safe integer. Bit 6 distinguishes a stop ID from a fruit mask.
     let key = 0
     for (let j = 0; j < i; j++) {
-      const neighbor = ((keep << 1) | (keep >> 1)) & (1 << j)
-      const canBoost = columns[j].symbols[path[j]].berries && (neighbor || (j === i - 1 && i < 7))
-      if (!(keep & (1 << j)) && !canBoost) path[j] = 0
-      key = key * 32 + path[j]
+      const s = columns[j].symbols[path[j]]
+      const source = (powers | (s.oranges ? near(powers) : 0)) & (1 << j)
+      key = key * 128 + (source ? 64 + path[j] : keep & (1 << j) ? s.mask : 0)
     }
     const cached = seen[i].get(key)
     if (cached !== undefined) return cached
     if (i === 7) {
-      if (!keep) return 0
       for (let j = 0; j < i; j++) board.wheels[j] = columns[j].symbols[path[j]].wheel
       let code = 0
       for (const h of lineHits(board, line)) {

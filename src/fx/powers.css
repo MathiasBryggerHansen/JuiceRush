@@ -30,6 +30,13 @@
   transform: rotate(-9deg);
   white-space: nowrap;
 }
+.royal-crown {
+  position: absolute;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 4px #ffae11);
+  pointer-events: none;
+}
 .power-fruit {
   position: absolute;
   translate: -50% -50%;

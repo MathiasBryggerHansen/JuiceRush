@@ -23,7 +23,7 @@ export { LINES, NAMES, combinations } from './lines'
 
 export const UPGRADES = [
   'Zest Rush',
-  'Vitamin Boost',
+  'Orange Concentrate',
   'Fruit Basket',
   'Wild Cherry',
   'Kiwi Flavor',
@@ -364,18 +364,8 @@ export const canWithdraw = (g: Game) =>
   !g.withdrawn &&
   g.wheels.some((w) => visibleRows.some((row) => activeSymbol(w, row) >= 0))
 
-export function orangeDiscount(tier: number) {
-  return tierDiscount(tier, RULES)
-}
-export function tierDiscount(tier: number, r: typeof RULES) {
-  return Math.min(RULES.discountLimit, tier * r.discount)
-}
-
-export function wheelDiscount(w: Wheel, r = RULES) {
-  return tierDiscount(
-    Math.max(...visibleRows.map((row) => (activeSymbol(w, row) === 1 ? fruitTier(w, slot(w, row)) : 0))),
-    r,
-  )
+export function concentratePercent(tier: number, r = RULES) {
+  return Math.min(tier, MAX_TIER) * r.concentrate
 }
 
 export function upgradeCost(tier: number, discount: number, r = RULES) {
@@ -460,20 +450,8 @@ export function lockPreview(g: Game, index: number, percent = 0) {
   const transfers: Transfer[] = []
   const ticket = spinTicket(g, percent)
   const shortfalls = [0, 0, 0]
-  const orangeSavings = [0, 0, 0]
-  // Freeze the discount before pouring so row order never changes a price.
   const r = rulesFor(g)
-  const boostDiscount = !g.last?.offer && boost(g, 1) ? 50 : 0
-  const baseDiscount = Math.min(
-    r.discountLimit,
-    Math.max(
-      0,
-      ...g.wheels.map((v, i) =>
-        v.module === 'citrus' && Math.abs(i - index) === 1 ? wheelDiscount(v, r) : 0,
-      ),
-    ) + boostDiscount,
-  )
-  const discount = Math.min(r.discountLimit, baseDiscount + wheelDiscount(w, r))
+  const discount = !g.last?.offer && boost(g, 1) ? 50 : 0
   // Only an accepted juice stake reduces the budget for Pump.
   const ready = canPreviewJuice(g) && (!percent || !!stakeSize(g, percent))
   if (ready) {
@@ -487,28 +465,26 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       if (w.tiers[k] >= MAX_TIER || seen.has(fruit)) continue
       seen.add(fruit)
       const budget = juice[fruit] - ticket[fruit]
-      const rate = fruit === 1 ? baseDiscount : discount
       let amount = 0,
         saved = 0
       while (
         !(wheel.retained?.[k] && amount) &&
         wheel.tiers[k] < MAX_TIER &&
-        upgradeCost(wheel.tiers[k], rate, r) <= budget
+        upgradeCost(wheel.tiers[k], discount, r) <= budget
       ) {
         saved = cap(saved + tierCost(wheel.tiers[k], r))
-        amount = upgradeCost(wheel.tiers[k], rate, r)
+        amount = upgradeCost(wheel.tiers[k], discount, r)
         wheel.tiers[k]++
       }
       if (!amount) {
-        shortfalls[row] = upgradeCost(w.tiers[k], rate, r) - budget
+        shortfalls[row] = upgradeCost(w.tiers[k], discount, r) - budget
         continue
       }
       if (wheel.dry) wheel.dry[k] = false
       saved -= amount
-      // Include local and neighboring Oranges, excluding the Pump boost and skipped tiers.
-      if (rate > boostDiscount) orangeSavings[row] = upgradeCost(wheel.tiers[k] - 1, boostDiscount, r) - amount
-      if (rate || r.firstTier !== RULES.firstTier) wheel.prices ??= wheel.strip.map(() => 0)
-      if (wheel.prices) wheel.prices[k] = rate || r.firstTier !== RULES.firstTier ? amount : 0
+      const customPrice = discount > 0 || r.firstTier !== RULES.firstTier
+      if (customPrice) wheel.prices ??= wheel.strip.map(() => 0)
+      if (wheel.prices) wheel.prices[k] = customPrice ? amount : 0
       if (wheel.sold) wheel.sold[k] = false
       if (wheel.retained?.[k]) {
         if (wheel.retained[k] > wheel.tiers[k]) {
@@ -531,11 +507,11 @@ export function lockPreview(g: Game, index: number, percent = 0) {
         amount,
         gained: wheel.tiers[k] - w.tiers[k],
         saved,
-        ...(baseDiscount ? { discount: rate } : {}),
+        ...(discount ? { discount } : {}),
       })
     }
   }
-  return { wheel, juice, transfers, ticket, ready, shortfalls, discount, baseDiscount, orangeSavings }
+  return { wheel, juice, transfers, ticket, ready, shortfalls, discount }
 }
 
 export function juiceWheel(g: Game, index: number, percent = 0): Transfer[] {
@@ -609,6 +585,35 @@ export function neighbors(g: Game, wheel: number, row: number) {
   return cells
 }
 
+// Each power checks the Orange's reach, independent of Royal Court and Root Network.
+export function concentrate(g: Game, wheel: number, row: number) {
+  const source = g.wheels[wheel]
+  const target = activeSymbol(source, row)
+  if (target !== 0 && target !== 4 && target !== 5) return
+  const tier = fruitTier(source, slot(source, row))
+  if (!tier || (target === 4 && !powerAt('flavor', tier, rulesFor(g)))) return
+  let best: (Cell & { percent: number }) | undefined
+  for (let i = Math.max(0, wheel - 1); i <= Math.min(g.wheels.length - 1, wheel + 1); i++) {
+    const w = g.wheels[i]
+    for (const r of visibleRows) {
+      if (Math.abs(row - r) > 1 && w.module !== 'citrus') continue
+      if (activeSymbol(w, r) !== 1) continue
+      const percent = concentratePercent(fruitTier(w, slot(w, r)), rulesFor(g))
+      if (percent > (best?.percent ?? 0)) best = { wheel: i, row: r, percent }
+    }
+  }
+  return best
+}
+
+export function effectivePower(g: Game, wheel: number, row: number, power: 'zest' | 'royal' | 'flavor') {
+  const w = g.wheels[wheel]
+  const base = power === 'flavor' ? 0 : 1
+  const bonus = powerAt(power, fruitTier(w, slot(w, row)), rulesFor(g)) - base
+  if (!bonus) return base
+  const percent = concentrate(g, wheel, row)?.percent ?? 0
+  return base + (bonus * (w.module === 'boost' ? 2 : 1) * (100 + percent)) / 100
+}
+
 // Read the previous window. Previewing a lock never credits a tank.
 export function kiwiFlavor(g: Game, locks = g.locks) {
   const income = empty()
@@ -616,12 +621,15 @@ export function kiwiFlavor(g: Game, locks = g.locks) {
     visibleRows.flatMap((row) => {
       const w = g.wheels[wheel]
       if (activeSymbol(w, row) !== 4) return []
-      const amount =
-        powerAt('flavor', fruitTier(w, slot(w, row)), rulesFor(g)) * (w.module === 'boost' ? 2 : 1)
+      const amount = effectivePower(g, wheel, row, 'flavor')
       if (!amount) return []
-      const cells = neighbors(g, wheel, row)
-      for (const { fruit } of cells) income[fruit] += amount
-      return cells.length ? [{ wheel, row, cells, amount }] : []
+      // Round the Kiwi total once. Spread whole units across neighbors in board order.
+      const cells = neighbors(g, wheel, row).map((cell, i) => {
+        const gain = Math.round((i + 1) * amount) - Math.round(i * amount)
+        income[cell.fruit] += gain
+        return { ...cell, gain }
+      })
+      return cells.length ? [{ wheel, row, cells, amount, fromKiwi: true }] : []
     }),
   )
   // A Kiwi wheel pays each live position once, independently of paylines.
@@ -632,8 +640,9 @@ export function kiwiFlavor(g: Game, locks = g.locks) {
     const cells = visibleRows
       .map((row) => ({ wheel, row, fruit: activeSymbol(w, row) }))
       .filter((c) => c.fruit >= 0)
+      .map((cell) => ({ ...cell, gain: amount }))
     for (const cell of cells) income[cell.fruit] += amount
-    if (cells.length) sources.push({ wheel, row: 1, amount, cells })
+    if (cells.length) sources.push({ wheel, row: 1, amount, cells, fromKiwi: false })
   }
   return { sources, income }
 }
@@ -653,8 +662,7 @@ export function matchPowers(g: Game, h: Hit) {
     const row = LINES[h.line][wheel]
     const w = g.wheels[wheel]
     if (h.fruit === 0 && (h.line >= 3 || w.module === 'lemonade') && activeSymbol(w, row) === 0) {
-      const rate =
-        1 + (powerAt('zest', fruitTier(w, slot(w, row)), rulesFor(g)) - 1) * (w.module === 'boost' ? 2 : 1)
+      const rate = effectivePower(g, wheel, row, 'zest')
       if (rate > zest) {
         zest = rate
         lemon = { wheel, row }
@@ -663,10 +671,7 @@ export function matchPowers(g: Game, h: Hit) {
     if (h.fruit === 5) continue
     for (const cell of neighbors(g, wheel, row)) {
       if (cell.fruit !== 5) continue
-      const source = g.wheels[cell.wheel]
-      const tier = fruitTier(source, slot(source, cell.row))
-      if (!tier) continue
-      const rate = 1 + (powerAt('royal', tier, rulesFor(g)) - 1) * (source.module === 'boost' ? 2 : 1)
+      const rate = effectivePower(g, cell.wheel, cell.row, 'royal')
       if (rate > royal) {
         royal = rate
         berry = cell

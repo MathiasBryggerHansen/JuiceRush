@@ -3,6 +3,8 @@ import { boosts } from '../engine/effects'
 import { boostDuration, perkLabel } from './perks'
 import { triggerRates, type Gamble } from '../engine/legendary'
 import {
+  concentrate,
+  effectivePower,
   FRUITS,
   MAX_TIER,
   NAMES,
@@ -158,10 +160,13 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     f = w.strip[k]
   const base = w.tiers[k],
     tier = displayTier(w, k),
-    discount = f === 1 ? plan.baseDiscount : plan.discount,
+    discount = plan.discount,
     next = base >= MAX_TIER ? null : upgradeCost(base, discount, r)
   const destination = plan.transfers.find((t) => t.fruit === f)
   const dry = w.dry?.[k]
+  const orange = tier && concentrate(g, i, row)
+  const power = f === 0 ? 'zest' : f === 4 ? 'flavor' : 'royal'
+  const value = orange ? effectivePower(g, i, row, power) : undefined
   const spent = g.pours.find((t) => t.wheel === i && t.row === row)
   const names = ['Top', 'Middle', 'Bottom']
   function hint() {
@@ -188,12 +193,12 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     <div class="growth" style="--juice:${colors[f]}">
       <div><b>${dry ? 'Shrivelled · Tier 0' : tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>${next === null ? 'Max tier' : `Next · ${amount(next)} ${drop(f)}`}</span></div>
       ${tier > base ? `<small>Base tier ${base} · Pump and Drain use this tier. The blue badge shows the boosted power.</small>` : ''}
-      ${discount && next !== null ? `<small class="saving">${plan.baseDiscount ? 'Total' : 'Orange'} · ${discount}% off Pump</small>` : ''}
+      ${discount && next !== null ? `<small class="saving">Task boost · ${discount}% off Pump</small>` : ''}
       ${dry ? '' : `<small>Drain <b>+${exact(saleValue(w,k,r))} coins</b> from this fruit.</small>`}
       <small>${hint()}</small>
       ${w.module ? `<small>Wheel · ${perkLabel(w)}</small>` : ''}
     </div>
-    ${dry ? '' : `<p><b>${UPGRADES[f]}</b> · ${powers[f]}</p><p>${tier ? '' : 'At Tier 1 · '}${effect(f, tier || 1, r)}</p>`}
+    ${dry ? '' : `<p><b>${UPGRADES[f]}</b> · ${powers[f]}</p><p>${tier ? '' : 'At Tier 1 · '}${effect(f, tier || 1, r, value)}</p>${orange ? `<p style="color:${colors[1]}">Includes +${orange.percent}% from Orange on wheel ${orange.wheel + 1} · ${names[orange.row]}</p>` : ''}`}
     <button class="guide-link" data-guide="${f}" data-tier="${tier || 1}">See ${FRUITS[f]} examples →</button>
     <p>${w.strip.filter((n) => n === f).length} of ${w.strip.length} symbols on this wheel. This copy keeps its own tier.</p>
     <button class="primary" data-wheel="${i}" ${choosing ? 'hidden' : ''} ${w.cooldown ? 'disabled' : ''}>${w.cooldown ? 'Cooling down' : locked ? 'Unlock' : 'Lock'} wheel ${i + 1}</button>`

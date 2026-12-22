@@ -1,6 +1,7 @@
 import './locks.css'
 import { perkLabel, upgradeArt } from './perks'
 import {
+  concentrate,
   canPreviewJuice,
   canWithdraw,
   FRUITS,
@@ -18,9 +19,6 @@ import { loadLevel } from '../fx/pour'
 import { previewRisk, renderBalance } from './overflow'
 import { colors, displayTier } from '../render/fruit'
 import { amount, coin, el, icon, many } from './layout'
-
-const orangeSaving = (label: string, compact = false) =>
-  `<em class="orange-saving" style="color:${colors[1]}">${compact ? label : '(' + label + ')'}</em>`
 
 function modeButton(
   button: HTMLButtonElement,
@@ -98,8 +96,6 @@ export function renderLocks(
       hint = `${draining ? '+' : '−'}${amount(total)} ${draining?'coins':'juice'}`
       if (draining) hint += ' · '+(plan.wheel.module==='immortality'?'Keep fruit':'Sell fruit')
       if (saved) hint += ` · Save ${amount(saved)} juice`
-      const orange = 'orangeSavings' in plan ? sum(plan.orangeSavings) : 0
-      if (orange) hint += ' ' + orangeSaving(`${amount(orange)} from Orange`)
     }
     spin.innerHTML = `<span>${heading}</span><small>${hint}</small>`
     spin.title = spin.querySelector('small')!.textContent!
@@ -118,7 +114,6 @@ export function renderLocks(
     const pump = candidate && 'shortfalls' in candidate ? candidate : undefined
     const t = candidate?.transfers.find((t) => t.row === row)
     const short = pump?.shortfalls[row]
-    const orange = pump?.orangeSavings[row]
     const text = `${FRUITS[f]} on wheel ${i + 1}, ${['top', 'middle', 'bottom'][row]}`
     const status = dry ? 'shrivelled, inactive until Tier 1' : tier ? 'tier ' + tier : 'fresh'
     let details = tier > base ? `power tier ${tier}, base tier ${base}` : status
@@ -128,7 +123,9 @@ export function renderLocks(
         collectionFruits(f, tier)
           .map((id) => FRUITS[id])
           .join(', ')
-    const rate = f === 1 ? pump?.baseDiscount : pump?.discount
+    const orange = tier && concentrate(g, i, row)
+    if (orange) details += `, +${orange.percent}% from Orange on wheel ${orange.wheel + 1}`
+    const rate = pump?.discount
     if (rate) details += `, ${rate}% Pump discount`
     if (short) details += `, need ${short} more juice for ${tier > base ? 'base ' : ''}tier ${base + 1}`
     let forecast = ''
@@ -140,11 +137,9 @@ export function renderLocks(
       const from = dry ? 'Dry' : baseOnly ? base : tier
       const to = baseOnly ? purchased : target
       const boosted = !baseOnly && target > purchased
-      const saving = orange ? orangeSaving('−' + amount(orange), baseOnly) : ''
       forecast = `<strong class="tier-change">
-        ${baseOnly ? `<small>Base ${saving}</small>` : ''}
+        ${baseOnly ? `<small>Base</small>` : ''}
         <span class="tier-path"><span class="tier-source${dry ? ' revival' : ''}">${from}</span>${icon('advance')}<i class="destination${boosted ? ' boosted' : ''}">${to}</i></span>
-        ${baseOnly ? '' : saving}
         <span class="meter"></span>
       </strong>`
       details += `, spend ${t.amount} to upgrade ${baseOnly ? 'base ' : ''}tier from ${from} to ${to}`
@@ -152,7 +147,6 @@ export function renderLocks(
       else if (target > purchased || tier > base) details += ` (base tier ${purchased})`
       if (t.saved) details += `, saving ${t.saved}`
     } else if (t) details += `, sell for ${t.amount} coins`
-    if (orange) details += ` (${orange} from Orange)`
     cell.disabled = busy
     cell.setAttribute('aria-label', `Inspect ${text}, ${details}`)
     cell.title = tier || t || dry || short ? `${FRUITS[f]} · ${details}` : ''
@@ -171,7 +165,7 @@ export function renderLocks(
     }
     gauges.push(`<div aria-hidden="true" class="gauge ${state}" data-wheel-index="${i}" data-fruit="${f}" style="grid-area:${row + 1}/${i + 1};--juice:${colors[f]};--fill:0%">
       ${badge}
-      <b class="${tier ? 'rank' : ''}${tier > base ? ' boosted' : ''}" ${!tier ? 'hidden' : ''}><i>${tier || ''}</i></b></div>`)
+      <b class="${tier ? 'rank' : ''}${tier > base ? ' boosted' : ''}${orange && !busy ? ' concentrated' : ''}" ${!tier ? 'hidden' : ''}><i>${tier || ''}</i></b></div>`)
   })
   const reels = many('.reel')
   const cancel = el('#cancel-pump')
@@ -288,10 +282,10 @@ export function previewFlavor(g: Game, hover = -1) {
   const gauges = el('#gauges')
   gauges.querySelectorAll('.flavor-cell').forEach((node) => node.remove())
   const cells = new Map<string, number>()
-  for (const { cells: neighbors, amount } of sources) {
-    for (const { wheel, row } of neighbors) {
+  for (const { cells: neighbors } of sources) {
+    for (const { wheel, row, gain } of neighbors) {
       const area = row + 1 + '/' + (wheel + 1)
-      cells.set(area, (cells.get(area) ?? 0) + amount)
+      cells.set(area, (cells.get(area) ?? 0) + gain)
     }
   }
   cells.forEach((value, area) => {

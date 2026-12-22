@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  concentrate,
   createGame,
   createRun,
   spin,
@@ -87,34 +88,31 @@ describe('wheel progression', () => {
     expect(restore(serialize(g))).toEqual(g)
     expect(spinLevel(g, stake)).toBe(false)
   })
-  it('shows and charges Cross Pollination savings on both neighboring reels only', () => {
+  it('extends Orange to every row on the same and adjacent reels with Cross Pollination', () => {
     const g = createGame(1)
-    g.wheels[3].module = 'citrus'
     g.wheels[3].tiers[0] = 2
-    g.juice.fill(25)
-    for (const index of [2, 4]) {
-      const plan = lockPreview(g, index)
-      expect(plan.transfers.map((t) => t.amount)).toEqual([18, 18, 18])
-      expect(plan.orangeSavings).toEqual([7, 7, 7])
+    for (const w of g.wheels) {
+      w.strip[2] = 4
+      w.tiers[2] = 1
     }
-    expect(lockPreview(g, 1).orangeSavings).toEqual([0, 0, 0])
-    expect(lockPreview(g, 3).orangeSavings).toEqual([0, 7, 7])
-    expect(juiceWheel(g, 4).map((t) => t.amount)).toEqual([18, 18, 18])
-    expect(g.juice).toEqual([7, 25, 25, 25, 7, 7])
+    expect(concentrate(g, 2, 2)).toBeUndefined()
+    g.wheels[3].module = 'citrus'
+    for (const i of [2, 3, 4])
+      expect(concentrate(g, i, 2)).toEqual({ wheel: 3, row: 0, percent: 20 })
+    expect(concentrate(g, 1, 2)).toBeUndefined()
+    expect(concentrate(g, 5, 2)).toBeUndefined()
   })
-  it('caps combined Pump discounts and refunds against the actual purchase', () => {
+  it('keeps the task discount and bases Drain on the actual price paid', () => {
     const g = createGame(1)
     g.wheels[1].module = 'citrus'
     g.wheels[1].strip[0] = 1
     g.wheels[1].tiers[0] = 3
-    expect(lockPreview(g, 0).baseDiscount).toBe(45)
+    expect(lockPreview(g, 0).discount).toBe(0)
     g.boosts = [1]
-    expect(lockPreview(g, 0).baseDiscount).toBe(75)
+    expect(lockPreview(g, 0).discount).toBe(50)
     g.juice.fill(14)
-    // The boost alone costs 13. Cross Pollination brings that down to 6, even for an Orange.
-    expect(lockPreview(g, 0).orangeSavings).toEqual([7, 7, 7])
-    expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([6, 6, 6])
-    expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([3, 1, 3])
+    expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([13, 13, 13])
+    expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([6, 4, 7])
   })
   it('credits only live fruit for wheel and task lock income', () => {
     const g = createGame(12)
@@ -174,7 +172,7 @@ describe('special tasks', () => {
     const g = createGame(52)
     expect(spin(g)!.offer).toBeDefined()
     g.boosts = [1, 4, 5]
-    expect(lockPreview(g, 0, 80).baseDiscount).toBe(0)
+    expect(lockPreview(g, 0, 80).discount).toBe(0)
     hold(g, 0)
     const r = spin(g, 80)!
     expect(r.gamble).toBeDefined()

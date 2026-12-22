@@ -11,10 +11,8 @@ import {
   kiwiFlavor,
   powerAt,
   scoreBoard,
-  upgradeCost,
-  wheelDiscount,
-  tierDiscount,
-  tierCost,
+  concentratePercent,
+  effectivePower,
 } from '../engine/game'
 import { collectionFruits } from '../engine/collection'
 import { colors } from '../render/fruit'
@@ -26,28 +24,30 @@ const targets = (tier: number) =>
     .join(', ')
 export const powers = [
   'Multiply a winning Lemon streak on either zigzag. Only the strongest Lemon in that streak counts.',
-  'Save juice when pumping other fruit on the same wheel.',
+  'Boost nearby Lemon, Kiwi and Blueberry powers, including diagonals.',
   'Each line through this basket collects one of every fruit inside. Each tier adds a new fruit up to Tier 5.',
   'Fill gaps in a match. Each tier unlocks another fruit, up to Blueberry at Tier 5.',
   'Lock this wheel to give each live neighbor juice in its own tank before the spin.',
   'Boost other fruit wins that touch this Blueberry, including diagonals.',
 ]
 
-export function effect(f: number, t: number, r = RULES) {
+export function effect(f: number, t: number, r = RULES, value?: number) {
   return [
-    `×${powerAt('zest', t, r)} on either zigzag. Straight lines pay the ordinary amount.`,
-    `${tierDiscount(t, r)}% off other fruit upgrades. The strongest Orange sets the discount.`,
+    `×${value ?? powerAt('zest', t, r)} on either zigzag. Straight lines pay the ordinary amount.`,
+    `+${concentratePercent(t, r)}% to Zest and Royal bonuses and Kiwi income. Only the strongest Orange counts.`,
     `Collect 1 each · ${collectionFruits(2, t)
       .map((id) => FRUITS[id])
       .join(', ')}. Collect one set per line.`,
     `Can stand in for ${targets(t)}.`,
-    `+${powerAt('flavor', t, r)} per neighbor, up to +${8 * powerAt('flavor', t, r)} from eight neighbors.`,
-    `×${powerAt('royal', t, r)} on nearby wins by other fruit. Only the strongest Blueberry counts per streak.`,
+    value !== undefined
+      ? `+${value} per live neighbor. Round the total once per Kiwi. Lock to preview.`
+      : `+${powerAt('flavor', t, r)} per neighbor, up to +${8 * powerAt('flavor', t, r)} from eight neighbors.`,
+    `×${value ?? powerAt('royal', t, r)} on nearby wins by other fruit. Only the strongest Blueberry counts per streak.`,
   ][f]
 }
 const rules = [
   'Zest applies to a real Lemon in a winning zigzag. Cherry substitutes bring no Lemon tiers. Multiply by Royal and the line combo before rounding.',
-  'Only the strongest live Orange already visible before pumping counts. Discounts rise by 15% per tier up to 75%. Round the discounted price to the nearest juice.',
+  'Each upgraded fruit uses the strongest live Orange in the eight surrounding spots. Only the bonus above ×1 grows. Kiwi checks before the spin and rounds its total once. Lemon and Blueberry check after landing. Grape, Cherry and Orange stay unchanged.',
   'Every fruit in the basket counts toward Collect tasks, including one-spin goals. A locked or landed basket can help both challenge targets at once. Only the Grape counts for matches.',
   'One real fruit must anchor the match. Each wild fills one spot per line without lending its tiers. The game chooses the highest combined match payout. Costs and both types of Collect task still count Cherries.',
   'Flavor counts the eight surrounding positions, including diagonals, regardless of lines. Each locked Kiwi pays independently. Dry fruit earns nothing. Preview with Lock. The juice arrives on Spin.',
@@ -55,7 +55,7 @@ const rules = [
 ]
 const modes = [
   ['3 in a row', '4 in a row', 'Straight'],
-  ['Tier 3 price', 'Tier 4 price'],
+  ['Lemon', 'Kiwi', 'Blueberry'],
   ['1 line', '3 lines'],
   ['Newest match', 'Try Blueberry'],
   ['Center', 'Corner'],
@@ -80,7 +80,6 @@ function example(game: Game, f: number, t: number, m: number) {
   const score = () => scoreBoard(g).hits[0]
   const result = (visual: string, label: string, value: string, note: string) => `
     <div class="scene">${visual}</div><div class="demo-result"><span>${label}</span><strong>${value}</strong><div>${note}</div></div>`
-  const wheel = (a: string, b: string, c: string) => `<div class="demo-wheel">${a + b + c}</div>`
   const line = (s: string) => `<div class="demo-line">${s}</div>`
   const repeat = (fruit: number, n: number) => tile(fruit).repeat(n)
   const center = tile(f, t)
@@ -107,13 +106,21 @@ function example(game: Game, f: number, t: number, m: number) {
     )
   }
   if (f === 1) {
-    run(1)
-    const discount = wheelDiscount(w, r)
+    const fruit = [0, 4, 5][m]
+    const power = (['zest', 'flavor', 'royal'] as const)[m]
+    const tier = m === 1 ? 4 : 3
+    w.strip[1] = 1
+    const target = g.wheels[2]
+    target.strip[1] = fruit
+    target.tiers[1] = tier
+    const before = powerAt(power, tier, r)
+    const after = effectivePower(g, 2, 1, power)
+    const unit = m === 1 ? '+' : '×'
     return result(
-      wheel(tile(5, 2 + m), center, tile(4, 2 + m)),
-      'Cost per Tier ' + (3 + m) + ' upgrade',
-      `${tierCost(2 + m, r)} → ${upgradeCost(2 + m, discount, r)}`,
-      `Blueberry and Kiwi each cost <b>${discount}% less</b>. The Orange pays full price.`,
+      line(center + tile(fruit, tier)),
+      ['Zigzag · Zest', 'Locked · per neighbor', 'Royal Fortune'][m],
+      `${unit}${before} → ${unit}${after}`,
+      `Tier ${t} Orange adds <b>${concentratePercent(t, r)}%</b> to the ${FRUITS[fruit]} ${m === 1 ? 'income' : 'bonus'}.`,
     )
   }
   if (f === 2) {
@@ -193,7 +200,7 @@ export function powerGuide(g: Game, f = 4, t = 2, m = 0) {
     <div class="example-controls"><div role="group" aria-label="Upgrade tier"><span>Tier</span>${choices('level-choice', ['1', '2', '3', '4', '5'], t - 1)}</div>
     <div role="group" aria-label="Example">${choices('scenario', modes[f], m)}</div></div>
     <div class="example-board" aria-live="polite">${example(g, f, t, m)}</div>
-    <details><summary>${icon('info')} How it works</summary><p>${rules[f].replace('15%', rulesFor(g).discount + '%')}</p></details>
+    <details><summary>${icon('info')} How it works</summary><p>${rules[f]}</p></details>
   </section>`
 }
 

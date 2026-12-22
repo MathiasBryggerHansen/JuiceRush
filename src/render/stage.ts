@@ -7,8 +7,7 @@ import {
   isBigWin,
   kiwiFlavor,
   matchPowers,
-  wheelDiscount,
-  tierDiscount,
+  concentrate,
   activeSymbol,
   type Cell,
   type Hit,
@@ -24,6 +23,7 @@ import {
   type Wheel,
 } from '../engine/game'
 import { type Synth } from '../audio/synth'
+import { glint, juiceArc, lightning } from '../fx/powerPaths'
 import { Effects, type Point } from '../fx/effects'
 import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/marquee'
 import { Lights } from './lights'
@@ -468,17 +468,6 @@ export class Stage {
     const reel = this.reels[index]
     const cabinet = document.querySelector<HTMLElement>('#console')!
     const rules = rulesFor(before)
-    const discount = wheelDiscount(wheel, rules)
-    if (discount && moves.some((t) => t.fruit !== 1)) {
-      const row = [0, 1, 2].find(
-        (r) => activeSymbol(wheel, r) === 1 && tierDiscount(displayTier(wheel, slot(wheel, r)), rules) === discount,
-      )!
-      const origin = this.pos(index, row)
-      this.fx.signature(origin, 1, '−' + discount + '%', displayTier(wheel, slot(wheel, row)), this.size)
-      for (const t of moves) {
-        if (t.fruit !== 1) this.fx.pour(origin, this.pos(index, t.row), 1, this.size * 0.72, 4)
-      }
-    }
     const flows = moves.map((t) => ({ ...t, ...pourSequence(wheel, t, rules) }))
     const peak = Math.max(...flows.map((f) => f.strength))
     const saved = moves.reduce((n, t) => n + t.saved, 0)
@@ -684,61 +673,111 @@ export class Stage {
     )
     return { duration, end }
   }
-  private activate(g: Game, cell: Cell, f: number, figure: string) {
-    const { wheel, row } = cell
+  private tier(g: Game, { wheel, row }: Cell) {
     const w = g.wheels[wheel]
-    const tier = displayTier(w, slot(w, row))
+    return displayTier(w, slot(w, row))
+  }
+
+  private activate(g: Game, cell: Cell, f: number, figure: string, pulse = true) {
+    const { wheel, row } = cell
+    const tier = this.tier(g, cell)
     const sprite = this.reels[wheel].sprites[row + 1]
     sprite.alpha = 1
     sprite.tint = 0xffffff
-    this.pulse(sprite, 1.24)
+    if (pulse) this.pulse(sprite, 1.24)
     this.fx.signature(this.pos(wheel, row), f, figure, tier, this.size)
     this.audio.note(Math.min(6, tier + 1), 1.5)
   }
 
   private activateGroup(g: Game, cells: Cell[], f: 2 | 4, total: number) {
-    // One label and sound per power, one pulse per physical source.
     const unique = new Map(cells.map((cell) => [cell.wheel * 3 + cell.row, cell]))
-    const [first, ...others] = unique.values()
-    this.activate(g, first, f, '+' + total)
-    for (const { wheel, row } of others) {
-      this.pulse(this.reels[wheel].sprites[row + 1], 1.24)
-      this.fx.burst(this.pos(wheel, row), f, this.size * 0.6, 8)
+    const first = cells[0]
+    this.activate(g, first, f, '+' + total, f === 2)
+    for (const cell of unique.values()) {
+      const { wheel, row } = cell
+      if (f === 2 && (wheel !== first.wheel || row !== first.row))
+        this.pulse(this.reels[wheel].sprites[row + 1], 1.24)
+      this.fx.power(this.pos(wheel, row), f, this.size, this.tier(g, cell))
     }
+  }
+
+  private drawPower(tl: gsap.core.Timeline, at: number, duration: number, draw: (time: number) => void) {
+    const clock = { time: 0 }
+    tl.to(clock, {
+      time: duration, duration, ease: 'none',
+      onUpdate: () => {
+        this.streams.clear()
+        draw(clock.time)
+      },
+      onComplete: () => this.streams.clear(),
+    }, at)
+  }
+
+  private concentrate(g: Game, targets: (Cell & { cells?: Cell[] })[], tl: gsap.core.Timeline, at: number) {
+    const point = (c: Cell) => this.pos(c.wheel, c.row)
+    const routes = targets.map(target => {
+      const orange = concentrate(g, target.wheel, target.row)
+      const fruit = activeSymbol(g.wheels[target.wheel], target.row)
+      return { orange, target, fruit, end: point(target), start: (target.cells ?? [target]).map(point) }
+    })
+    const boosted = routes.some(route => route.orange)
+    if (!boosted && !routes.some(route => route.fruit === 4)) return at
+    const duration = boosted ? 0.72 : 0.4
+    this.drawPower(tl, at, duration, time => {
+      for (const { orange, start, end, fruit } of routes) {
+        if (orange) {
+          const via = point(orange)
+          for (const from of start) juiceArc(this.streams, from, via, fruit, this.size, time / 0.31, 0.82)
+          juiceArc(this.streams, via, end, fruit, this.size, (time - 0.35) / 0.37, 1.5)
+        } else if (fruit === 4) {
+          for (const from of start) juiceArc(this.streams, from, end, fruit, this.size, (time - duration + 0.4) / 0.4)
+        }
+      }
+    })
+    if (boosted) {
+      tl.call(() => {
+        const seen = new Set<number>()
+        for (const { orange } of routes) {
+          if (!orange) continue
+          const key = orange.wheel * 3 + orange.row
+          if (!seen.has(key)) this.activate(g, orange, 1, '+' + orange.percent + '%')
+          seen.add(key)
+        }
+      }, [], at + 0.24)
+      tl.call(() => {
+        for (const { orange, fruit, end, target } of routes) {
+          if (!orange) continue
+          const sprite = this.reels[target.wheel].sprites[target.row + 1]
+          sprite.alpha = 1
+          sprite.tint = 0xffffff
+          this.fx.jet(point(orange), end, fruit, this.size)
+        }
+      }, [], at + 0.35)
+    }
+    return at + duration
   }
 
   private flavor(g: Game, tl: gsap.core.Timeline) {
     const { sources, income } = kiwiFlavor(g)
     if (!sources.length || this.reduceMotion.matches) return 0
-    tl.call(
-      () => {
-        const pulsed = new Set<Sprite>()
-        for (const source of sources) {
-          const origin = this.pos(source.wheel, source.row)
-          for (const cell of source.cells) {
-            const sprite = this.reels[cell.wheel].sprites[cell.row + 1]
-            if (!pulsed.has(sprite)) this.pulse(sprite, 1.12)
-            pulsed.add(sprite)
-            this.fx.pour(this.pos(cell.wheel, cell.row), origin, cell.fruit, this.size * 0.63, 2)
-          }
-        }
-      },
-      [],
-      0,
-    )
-    tl.call(
-      () => {
-        this.activateGroup(g, sources, 4, sum(income))
-        for (const source of sources) {
-          const origin = this.pos(source.wheel, source.row)
-          for (const { fruit } of source.cells)
-            this.fx.pour(origin, center(this.tanks[fruit].box), fruit, this.size, 2)
-        }
-      },
-      [],
-      0.43,
-    )
-    return 1.02
+    const kiwis = sources.filter(s => s.fromKiwi)
+    const release = kiwis.length ? this.concentrate(g, kiwis, tl, 0) : 0.4
+    for (const { wheel, row } of kiwis) {
+      const sprite = this.reels[wheel].sprites[row + 1]
+      const base = this.size / Math.max(sprite.texture.width, sprite.texture.height)
+      tl.call(() => this.fx.burst(this.pos(wheel, row), 4, this.size, 6), [], release - 0.23)
+      tl.to(sprite.scale, { x: base * 1.3, y: base * 1.3, ease: 'sine.inOut', duration: 0.28 }, release - 0.28)
+      tl.to(sprite.scale, { x: base, y: base, ease: 'back.out(2)', duration: 0.3 }, release + 0.04)
+    }
+    tl.call(() => {
+      this.activateGroup(g, kiwis.length ? kiwis : sources, 4, sum(income))
+      for (const source of sources) {
+        const origin = this.pos(source.wheel, source.row)
+        for (const { fruit } of source.cells)
+          this.fx.pour(origin, center(this.tanks[fruit].box), fruit, this.size, 2)
+      }
+    }, [], release)
+    return release + 0.59
   }
 
   private matchEffects(g: Game, hit: Hit, tl: gsap.core.Timeline, cursor: number) {
@@ -748,56 +787,65 @@ export class Stage {
     const path = indices(hit.length).map((j) => this.pos(hit.start + j, row(hit.start + j)))
     const wilds = hit.wilds ?? []
     if (wilds.length) {
-      tl.call(
-        () => {
-          this.activate(g, { wheel: wilds[0], row: row(wilds[0]) }, 3, '')
-          for (const i of wilds) {
-            const sprite = this.reels[i].sprites[row(i) + 1]
-            this.upgrades.set(sprite, hit.fruit, 0)
-            sprite.texture = this.textures.tiers[0][hit.fruit]
-            this.pulse(sprite, 1.33)
-            this.fx.burst(this.pos(i, row(i)), 3, this.size * 0.72, 12)
-          }
-        },
-        [],
-        cursor,
-      )
-      cursor += 0.7
+      tl.call(() => {
+        this.activate(g, { wheel: wilds[0], row: row(wilds[0]) }, 3, '', false)
+        for (const i of wilds)
+          this.fx.power(this.pos(i, row(i)), 3, this.size, this.tier(g, { wheel: i, row: row(i) }))
+      }, [], cursor)
+      tl.call(() => {
+        for (const i of wilds) {
+          const sprite = this.reels[i].sprites[row(i) + 1]
+          this.upgrades.set(sprite, hit.fruit, 0)
+          sprite.texture = this.textures.tiers[0][hit.fruit]
+          this.pulse(sprite, 1.33)
+        }
+      }, [], cursor + 0.16)
+      cursor += 0.65
     }
+    cursor = this.concentrate(g, [lemon, berry].filter((c): c is Cell => !!c), tl, cursor)
+    const royalDelay = lemon ? 0.45 : 0
+    const links: [Point, Point][] = []
     if (lemon) {
-      tl.call(
-        () => {
-          this.beamTint = 0xffec23
-          this.activate(g, lemon, 0, '×' + zest)
-        },
-        [],
-        cursor,
-      )
+      tl.call(() => {
+        this.beamTint = 0xffec23
+        this.activate(g, lemon, 0, '×' + zest)
+        this.fx.power(this.pos(lemon.wheel, lemon.row), 0, this.size, this.tier(g, lemon), 0.78)
+      }, [], cursor)
       path.forEach((p, i) => {
-        tl.call(() => this.fx.burst(p, 0, this.size * 0.7, 9), [], cursor + 0.08 + 0.055 * i)
+        const delay = Math.abs(i + hit.start - lemon.wheel) * 0.055
+        tl.call(() => this.fx.burst(p, 0, this.size * 0.7, 7), [], cursor + 0.08 + delay)
       })
-      cursor += 0.71
     }
     if (berry) {
-      tl.call(
-        () => {
-          this.beamTint = 0x228dff
-          this.activate(g, berry, 5, '×' + royal)
-          this.fx.pour(
-            this.pos(berry.wheel, berry.row),
-            path[Math.max(0, Math.min(path.length - 1, berry.wheel - hit.start))],
-            5,
-            this.size * 0.8,
-            4,
-          )
-        },
-        [],
-        cursor,
-      )
-      path.forEach((p, i) => {
-        tl.call(() => this.fx.burst(p, 5, this.size * 0.72, 10), [], cursor + 0.32 + 0.04 * i)
+      const start = cursor + royalDelay
+      const origin = this.pos(berry.wheel, berry.row)
+      const tier = this.tier(g, berry)
+      const near = Math.max(0, Math.min(path.length - 1, berry.wheel - hit.start))
+      links.push([origin, path[near]])
+      for (let i = 1; i < path.length; i++)
+        links.push(i <= near ? [path[i], path[i - 1]] : [path[i - 1], path[i]])
+      tl.call(() => {
+        this.beamTint = 0x228dff
+        this.activate(g, berry, 5, '×' + royal)
+        this.fx.power(origin, 5, this.size * 1.14, tier, 0.88)
+      }, [], start)
+      links.forEach(([a, b], i) => {
+        const delay = i * 0.035
+        tl.call(() => this.fx.mesh(a, b, this.size, tier), [], start + delay)
+        tl.call(() => this.fx.power(b, 5, this.size * 0.87, tier, 0.52, 0.49), [], start + delay + 0.13)
       })
-      cursor += 0.73
+    }
+    if (lemon || berry) {
+      const duration = berry ? royalDelay + 0.72 + (links.length - 1) * 0.035 : 0.75
+      const tier = lemon ? this.tier(g, lemon) : 0
+      this.drawPower(tl, cursor, duration, time => {
+        if (lemon && time < 0.92) lightning(this.streams, path, lemon.wheel - hit.start, this.size, time, tier)
+        links.forEach(([a, b], i) => {
+          const t = (time - royalDelay - i * 0.035) / 0.49
+          if (t > 0 && t < 1) glint(this.streams, a, b, this.size, t)
+        })
+      })
+      cursor += duration
     }
     // Restore the physical Cherries before resolving another line.
     if (wilds.length)
@@ -813,8 +861,18 @@ export class Stage {
 
   private showBaskets(g: Game, flights: BasketFlight[]) {
     this.activateGroup(g, flights, 2, flights.length)
-    for (const { wheel, row, f, to } of flights)
-      this.fx.fruit(this.pos(wheel, row), f, this.size * 0.5, to)
+    const groups = new Map<number, BasketFlight[]>()
+    for (const flight of flights) {
+      const key = flight.wheel * 3 + flight.row
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key)!.push(flight)
+    }
+    for (const group of groups.values()) {
+      group.forEach(({ wheel, row, f, to }, i) => {
+        const spread = group.length === 1 ? 0 : 2 * i / (group.length - 1) - 1
+        this.fx.fruit(this.pos(wheel, row), f, this.size * 0.5, to, spread)
+      })
+    }
   }
 
   private challengeBaskets(g: Game, locks: number[]) {
@@ -886,7 +944,15 @@ export class Stage {
         flights.push({ from: this.pos(wheel, row), to, color: colors[t.fruit], delay })
       })
     })
-    if (!flights.length) return offset
+    // Each basket also supplies juice for fruits that have no active collection task.
+    if (!reduced) sources.forEach((cells, f) => {
+      if (f === 2 || g.tasks.some(t => t.kind !== 'match' && t.fruit === f)) return
+      for (const { wheel, row } of cells) {
+        if (symbol(g.wheels[wheel], row) === 2)
+          baskets.push({ wheel, row, f, to: center(this.tanks[f].box) })
+      }
+    })
+    if (!flights.length && !baskets.length) return offset
     if (baskets.length) tl.call(() => this.showBaskets(g, baskets), [], offset)
     const clock = { time: 0 }
     tl.to(
@@ -913,6 +979,7 @@ export class Stage {
     return offset + (baskets.length ? 0.68 : duration)
   }
   async play(before: Game, after: Game, onLand: (wheel: number) => void, onReveal: () => void) {
+    const opening = this.audio.music.fadeIntro()
     this.preview(-1)
     const result = after.last!
     this.sync(before)
@@ -1094,7 +1161,7 @@ export class Stage {
       if (moving) {
         tl.call(
           () => {
-            const clock = this.audio.music.build(stop, !!bet)
+            const clock = this.audio.music.build(stop, !!bet, opening)
             if (stops) this.lights.tension = stops[0].tension
             this.lights.play(stops ? 'challenge' : 'spin', stop, stops ? clock : undefined, beat)
           },
@@ -1143,6 +1210,8 @@ export class Stage {
           this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
         }, [], cursor)
       }
+      // Reconstruct the scoring window before post-spin upgrades change the sources.
+      const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
       // Resolve a combo with one fanfare on the last paying match.
       const finale = isBigWin(result) ? result.hits.filter((hit) => hit.paid > 0).at(-1) : undefined
       for (const hit of result.hits) {
@@ -1180,7 +1249,7 @@ export class Stage {
           )
           cursor += 0.103
         }
-        cursor = this.matchEffects(after, hit, tl, cursor)
+        cursor = this.matchEffects(landed, hit, tl, cursor)
         tl.call(
           () => {
             this.fx.impact(strength, tl)

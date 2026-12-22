@@ -30,7 +30,7 @@ import { showReels } from './reels'
 
 const themes: Record<string, [string, number]> = {
   zestUp: ['Zest Rush', 0],
-  orangeUp: ['Vitamin Boost', 1],
+  orangeUp: ['Orange Concentrate', 1],
   royalUp: ['Royal Fortune', 5],
   pumpUp: ['Bargain Harvest', 2],
   life: ['Second Wind', 3],

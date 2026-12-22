@@ -1,4 +1,4 @@
-import { RULES, slot, upgradeCost, wheelDiscount, type Transfer, type Wheel } from '../engine/game'
+import { RULES, slot, upgradeCost, type Transfer, type Wheel } from '../engine/game'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 export const loadLevel = (n: number) => (n < 45 ? n / 50 : 0.995 - 0.095 * Math.exp((45 - n) / 57.5))
@@ -9,7 +9,7 @@ export function pourSequence(w: Wheel, transfer: Transfer,r=RULES) {
   const { row, amount, gained } = transfer
   const k = slot(w, row)
   const initial = w.tiers[k]
-  const discount = transfer.discount ?? (transfer.fruit === 1 ? 0 : wheelDiscount(w,r))
+  const discount = transfer.discount ?? 0
   const strength = clamp(Math.log10(1 + (2 * amount) / r.firstTier) * 0.26 + gained * 0.085)
   const delay = row * 0.084
   const arrival = delay + 0.36

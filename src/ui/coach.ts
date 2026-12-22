@@ -115,7 +115,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       const t = g.pours[0]
       const power = [
         'boosts zigzag matches',
-        'discounts future upgrades',
+        'boosts nearby Lemon, Kiwi and Blueberry powers',
         'collects extra fruit',
         'can act as a Wild',
         'pays neighbors when locked',
