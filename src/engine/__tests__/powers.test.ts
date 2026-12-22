@@ -9,6 +9,7 @@ import {
   concentrate,
   sum,
   affordable,
+  FRUITS,
   LINES,
   empty,
   scoreBoard,
@@ -24,6 +25,7 @@ import {
   cost,
 } from '../game'
 import { restore, serialize } from '../save'
+import { fruitTier, syncOrchard } from '../modules'
 import { challenge } from '../legendary'
 import { pourSequence } from '../../fx/pour'
 
@@ -44,6 +46,43 @@ describe('Fruit powers', () => {
     expect(tiers.map((t) => powerAt('royal', t))).toEqual([1, 1.25, 1.5, 2, 3, 6, 6])
     expect([0, 1, 2, 3, 4].map((t) => tierCost(t))).toEqual([25, 75, 225, 675, 2025])
   })
+  it.each(FRUITS)('applies Overclock to %s after the Orchard minimum, capped at Tier 5', (name) => {
+    const g = createGame(87)
+    const [tree, reel] = g.wheels
+    const fruit = FRUITS.indexOf(name)
+    const k = reel.strip.indexOf(fruit)
+    tree.module = 'orchard'
+    tree.focus = fruit
+    tree.tiers[tree.strip.indexOf(fruit)] = 3
+    reel.module = 'overclock'
+    syncOrchard(g)
+    expect(fruitTier(reel, k)).toBe(4)
+    reel.tiers[k] = 4
+    expect(fruitTier(reel, k)).toBe(5)
+    reel.tiers[k] = 5
+    expect(fruitTier(reel, k)).toBe(5)
+  })
+  it.each([true, false])(
+    'previews and pays Overclocked Kiwi Flavor at Tier 4 (Orchard active: %s)',
+    (orchard) => {
+      const g = createGame(87)
+      const reel = g.wheels[2]
+      reel.module = 'overclock'
+      if (orchard) {
+        const tree = g.wheels[0]
+        tree.module = 'orchard'
+        tree.focus = 4
+        tree.tiers[2] = 3
+        syncOrchard(g)
+      } else reel.tiers[1] = 3
+      hold(g, 2)
+      const preview = kiwiFlavor(g)
+      expect(preview.sources[0].amount).toBe(60)
+      expect(sum(preview.income)).toBe(480)
+      expect(spin(g)!.flavor).toEqual(preview.income)
+      expect(reel.tiers[1]).toBe(orchard ? 0 : 3)
+    },
+  )
   it('pays 1,600 Flavor for a locked Tier 5 Kiwi with eight live neighbors', () => {
     const g = createGame(87)
     g.wheels[2].tiers[1] = 5

@@ -24,7 +24,7 @@ export const modules = {
   rain: [0, 'Rain Check', 'If no win passes here recover half the base ticket on paid spins.'],
   kiwi: [0, 'Fresh Squeeze', 'Lock here to add 4 juice to the tank of each live fruit here.'],
   preserve: [1, 'Preservation', 'Dry fruit keeps its tier. Pump restores it for a Tier 1 price.'],
-  overclock: [1, 'Overclock', 'Each power here operates one tier higher, up to 5.'],
+  overclock: [1, 'Overclock', 'Each power here gains one tier, up to Tier 5. Stacks with The Orchard.'],
   symbiosis: [1, 'Symbiosis', 'Each Pump here grows a matching fruit elsewhere by one tier.'],
   piggy: [1, 'Piggy Bank', 'Bank 10% of wins here as credit toward your next level stake.'],
   roots: [1, 'Root Network', 'Kiwi Flavor here reaches all three rows on adjacent reels.'],
@@ -74,7 +74,8 @@ export interface LevelRoll {
 export function fruitTier(w: Wheel, k: number) {
   const f = w.strip[k]
   if ((w.module === 'cherry' && f === 3) || (w.module === 'royal' && f === 5)) return 5
-  return Math.min(5, Math.max(w.tiers[k] + Number(w.module === 'overclock'), w.aura?.[f] ?? 0))
+  const tier = Math.max(w.tiers[k], w.aura?.[f] ?? 0)
+  return Math.min(5, tier + Number(w.module === 'overclock'))
 }
 
 export function syncOrchard(g: Game) {
