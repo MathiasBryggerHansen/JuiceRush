@@ -13,7 +13,7 @@ import {
   type LevelRoll,
   type Module,
 } from './modules'
-import { newTask } from './tasks'
+import { newTask, taskEnabled } from './tasks'
 import { advanceBoosts, boost, specialTask } from './effects'
 import { FRUITS, RULES, levelLength, modifier, pending, rulesFor, taskReward, taskWindow } from './levels'
 export { FRUITS, RULES } from './levels'
@@ -51,6 +51,7 @@ export interface Wheel {
 }
 export interface Task {
   special?: true
+  line?: number
   objective?: 'cherries' | 'blueberries'
   kind: 'collect' | 'include' | 'match'
   fruit: number
@@ -202,6 +203,7 @@ export function createRun(seed: number) {
   g.freeSpins = 3
   g.tasks[0].special = true
   g.tasks[0].goal = 13
+  g.tasks[0].line = (seed >>> 0) % LINES.length
   return g
 }
 
@@ -861,9 +863,11 @@ export function cellCount(bits: number) {
 function advance(g: Game, res: Result, ticket: ReturnType<typeof regularTicket>, special: number[]) {
   g.tasks.forEach((t, index) => {
     const f = t.fruit
-    if (t.kind === 'collect') t.progress += ticket.collected[f]
-    if (t.kind === 'include') t.progress = ticket.sources[f].length
-    if (t.objective)
+    if (!taskEnabled(g, t)) {
+      if (t.kind === 'include') t.progress = 0
+    } else if (t.kind === 'collect') t.progress += ticket.collected[f]
+    else if (t.kind === 'include') t.progress = ticket.sources[f].length
+    else if (t.objective)
       t.progress += cellCount(res.hits.reduce((bits, h) => bits | taskCells(g, h, t.objective), 0))
     else if (t.kind === 'match')
       t.progress = Math.max(

@@ -55,7 +55,7 @@ Both types of Collect task count fruit in Grape baskets before the reels move. A
 
 New task targets reflect the reel strips at level entry, including upgrades and basket contents. Cherry Match counts distinct Cherries in paid streaks each spin, including wilds. Blueberry Match counts winning spins with a Blueberry streak or a paid streak next to a live Blueberry.
 
-The opening Cherry task and around one in five replacements are **Legendary**. Look for the gold bolt. They have a higher target or a shorter deadline and grant a power starting on the next regular spin. The banner shows each effect and its remaining spins. Different powers combine. Repeating one extends it. Challenge and upgrade spins pause the countdown.
+The opening Cherry task and around one in five replacements are **Legendary**. Look for the gold bolt. Select the numbered payline to make progress. All three lines contribute while it is selected. Tap **Use Line** on the task to add it. Skipping it still uses a spin. Legendary tasks have a higher target or a shorter deadline and grant a power starting on the next regular spin. The banner shows each effect and its remaining spins. Different powers combine. Repeating one extends it. Challenge and upgrade spins pause the countdown.
 
 | Fruit | Legendary power | Regular spins |
 | --- | --- | ---: |
@@ -253,7 +253,7 @@ Run `node tests/upgrade-study.mjs 12` to play twelve openings, then replay each 
 
 ### Task completion study
 
-Run `node tests/task-balance.mjs 128 4000` to compare seeds 4001 through 4128 over up to ten levels. The control player ignores tasks when planning tickets and still receives prizes. The study counts completed and expired tasks. Unfinished tasks at the end of a run are excluded.
+Run `node tests/task-balance.mjs 128 4000` to compare seeds 4001 through 4128 over up to ten levels. The control player ignores tasks when planning tickets and still receives prizes. The study counts completed and expired tasks. Unfinished tasks at the end of a run are excluded. The study uses the label shown before the spin, so a standard task that earns a Taskmaster power still counts as standard.
 
 ### Task balance study (pre-coin economy)
 

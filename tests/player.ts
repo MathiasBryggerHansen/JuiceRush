@@ -20,6 +20,7 @@ import {
   withdrawWheel,
   type Game,
 } from '../src/engine/game'
+import { taskEnabled } from '../src/engine/tasks'
 import { bestCollectionPlan, type Offer } from '../src/engine/legendary'
 
 // Only public frequencies for an unlocked wheel. Never look up its next
@@ -66,7 +67,11 @@ function taskScore(g: Game) {
   const { sources, collected } = regularTicket(g)
   let score = 0
   for (const t of g.tasks) {
-    if (t.kind === 'match') continue
+    if (!taskEnabled(g, t)) continue
+    if (t.kind === 'match') {
+      if (t.line !== undefined) score += t.reward / t.left
+      continue
+    }
     const f = t.fruit
     const amount = t.kind === 'include' ? sources[f].length : collected[f] + t.progress
     const reward = t.reward * (g.juice[f] < reserve(f) ? 1.5 : 1)

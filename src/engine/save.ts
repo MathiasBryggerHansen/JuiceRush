@@ -1,5 +1,6 @@
 import {
   cooling,
+  LINES,
   empty,
   landedBoard,
   MAX_TIER,
@@ -66,6 +67,7 @@ const task = (t: Task) =>
   (t.objective === undefined || (t.kind === 'match' &&
     ((t.objective === 'cherries' && t.fruit === 3) || (t.objective === 'blueberries' && t.fruit === 5)))) &&
   (t.special === undefined || t.special === true) &&
+  (t.line === undefined || (t.special && uint(t.line) && t.line < LINES.length)) &&
   ['collect', 'include', 'match'].includes(t.kind) &&
   fruit(t.fruit) &&
   [t.goal, t.left, t.reward].every(uint) &&

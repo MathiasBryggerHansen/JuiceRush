@@ -1,3 +1,4 @@
+import { taskEnabled } from '../engine/tasks'
 import { rulesFor, levelLength, pending } from '../engine/levels'
 import { renderLevel } from './levels'
 import { renderRisk } from './overflow'
@@ -102,14 +103,21 @@ export function renderSound(playing: boolean) {
   soundButton.setAttribute('aria-pressed', String(playing))
 }
 
-export function taskCard(t: Task, bonus: number[], ticket?: { count: number; extra: number; busy: boolean }) {
+export function taskCard(t: Task, bonus: number[], ticket?: { count: number; extra: number; busy: boolean; enabled: boolean }) {
   const { count = 0, extra = 0, busy = false } = ticket ?? {}
   const banked = t.kind === 'include' ? 0 : t.progress
   const planned = t.kind === 'match' ? 0 : count + banked
   const label = t.objective ? 'Total' : { collect: 'Total', include: 'Last', match: 'Best' }[t.kind]
   const next = t.kind === 'include' ? `${count}/${t.goal}` : `+${count}`
-  const preview =
-    !ticket || t.kind === 'match' ? '' : `<span class="next">${busy ? 'Now' : 'Next'} ${next}</span>`
+  const required = t.line
+  const blocked = ticket && !ticket.enabled
+  const line = required === undefined ? '' : 'Line ' + (required + 1)
+  const rule = required === undefined ? '' : 'Select ' + line + ' (' + NAMES[required] + ') to progress. All three lines count. The clock runs even if you skip it. '
+  const preview = blocked && required !== undefined
+    ? `<button class="task-line" data-use-line="${required}" aria-label="Select ${line} · ${NAMES[required]}" ${busy ? 'disabled' : ''}>Use ${line}</button>`
+    : required !== undefined && ticket
+    ? `<span class="next"><b>✓ ${line}</b> ${t.kind === 'match' ? '' : next}</span>`
+    : !ticket || t.kind === 'match' ? '' : `<span class="next">${busy ? 'Now' : 'Next'} ${next}</span>`
   const hint = t.objective === 'cherries'
     ? 'Use Cherries in paid wins. Wilds count. Each real Cherry counts once per spin.'
     : t.objective === 'blueberries'
@@ -120,9 +128,9 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
         ? `Each crossing counts once, including fruit in Grape baskets. No carryover or multipliers.${extra ? ' Includes +' + extra + ' from baskets.' : ''}`
         : `Collect juice before the reels move. Each crossing earns one plus the fruit’s own tier. Progress carries over.${extra ? ' Includes +' + extra + ' from tiers, baskets or boosts.' : ''}`
   return `
-    <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
+    <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" title="${rule}${hint}" style="--juice:${colors[t.fruit]}">
     <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
-    <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
+    <div class="counter"><span>${line && ticket ? '' : label + ' '}${t.progress}/${t.goal}</span>${preview}</div>
     <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
     <div class="task-rewards${t.reward >= 1000 ? ' large-prize' : ''}">
       <small aria-label="${t.left} spins left">${icon('clock')}${t.left}<span>spin${t.left === 1 ? '' : 's'}</span></small>
@@ -209,7 +217,7 @@ export function render(
   )
   const remaining = bank
   if (el('#legendary').hidden) {
-    const targets = g.tasks.filter((t) => t.kind !== 'match').map((t) => t.fruit)
+    const targets = g.tasks.filter((t) => t.kind !== 'match' && taskEnabled(g, t)).map((t) => t.fruit)
     showCrossings(projected, g.freeSpins ? [] : targets, undefined, busy)
   } else if (g.last?.offer) {
     if (projected !== g) previewCollection(projected, g.last.offer)
@@ -229,11 +237,13 @@ export function render(
     ? house(g.freeSpins)
     : g.tasks
         .map((t) => {
-          const count = t.kind === 'include' ? sources[t.fruit].length : collected[t.fruit]
+          const enabled = taskEnabled(g, t)
+          const count = !enabled ? 0 : t.kind === 'include' ? sources[t.fruit].length : collected[t.fruit]
           const extra = count - visible[t.fruit]
           return taskCard(t, completionBonus(remaining, t.fruit, rulesFor(g).taskBonus), {
             count,
-            extra,
+            extra: enabled ? extra : 0,
+            enabled,
             busy,
           })
         })
@@ -241,6 +251,10 @@ export function render(
   el('#selection').textContent = g.lines.length + '/3'
   many('.line').forEach((b, i) => {
     b.disabled = busy
+    const needed = !g.freeSpins && !g.last?.offer && g.levelSpins < levelLength && g.tasks.some(t => t.line === i)
+    if (needed) b.dataset.required = String(i + 1)
+    else delete b.dataset.required
+    b.title = NAMES[i] + (needed ? ' · Line ' + (i + 1) + ' for Legendary task' : '')
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
   el('#cost h3').innerHTML =

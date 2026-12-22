@@ -26,11 +26,14 @@ for (const strategic of [true, false]) {
         const ready = prepareTicket(g)
         g.tasks = tasks
         if (!ready) break
+        // Taskmaster can add a power at settlement to a standard task.
+        // Compare the tasks as shown to the player before the spin.
+        const legendary = new Set(g.tasks.filter(t => t.special).map(t => t.fruit))
         const r = spin(g)
         assert(r)
         for (const t of [...r.completed, ...r.expired]) {
           const win = r.completed.includes(t)
-          for (const key of ['All', t.kind, 'Level ' + level, t.special ? 'Legendary' : 'Standard',
+          for (const key of ['All', t.kind, 'Level ' + level, legendary.has(t.fruit) ? 'Legendary' : 'Standard',
             t.kind + ' ' + t.fruit]) record(key, win)
         }
         if (!r.offer) continue

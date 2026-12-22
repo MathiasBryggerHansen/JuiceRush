@@ -50,8 +50,44 @@ describe('Legendary tasks', () => {
     expect(goal()).toBe(base)
     g.supply = taskSupply(g)
     expect(goal()).toBeGreaterThan(base * 4)
-    expect(newTask(g, 'collect', 0, true).goal).toBe(Math.round(goal() * 1.25))
+    expect(newTask(g, 'collect', 0, true).goal).toBe(Math.round(goal() * 1.1))
     expect(newTask(g, 'include', 1, true).left).toBeLessThan(newTask(g, 'include', 1, false).left)
+  })
+
+  it('requires the marked line to progress, still spends a spin and preserves old saves', () => {
+    const g = createGame(12)
+    g.lines = [0, 1, 2]
+    const t = newTask(g, 'collect', 0, true)
+    t.line = 4
+    t.progress = 1
+    t.goal = 99
+    g.tasks[0] = t
+    g.wheels.forEach(w => w.strip.fill(0))
+    const loaded = restore(serialize(g))!
+    expect(loaded.tasks[0].line).toBe(4)
+    spin(loaded)
+    expect(loaded.tasks[0]).toMatchObject({ progress: 1, left: 3 })
+    g.lines = [0, 1, 4]
+    spin(g)
+    expect(t.progress).toBe(22)
+    const old = createGame(12)
+    old.tasks[0].special = true
+    expect(restore(serialize(old))).toEqual(old)
+    old.tasks[0].line = 5
+    expect(restore(serialize(old))).toBeNull()
+  })
+
+  it('clears the previous one-spin count when the required line is missing', () => {
+    const g = createGame(12)
+    g.lines = [0, 1, 2]
+    const t = newTask(g, 'include', 0, true)
+    Object.assign(t, { line: 4, progress: 2, goal: 3 })
+    g.tasks = [t]
+    g.wheels.forEach(w => w.strip.fill(0))
+    const result = spin(g)!
+    expect(result.collected![0]).toBe(21)
+    expect(result.completed).toHaveLength(0)
+    expect(t).toMatchObject({ progress: 0, left: 2 })
   })
 
   it('stacks distinct powers, extends repeats and resumes after reload', () => {
@@ -148,6 +184,11 @@ describe('Legendary tasks', () => {
     t.goal = f === 3 ? 3 : 2
     expect(spinOdds(g)).toBe(0)
     t.goal--
+    t.special = true
+    t.line = 3
+    expect(spinOdds(g)).toBe(0)
+    expect(spin(structuredClone(g))!.completed).toHaveLength(0)
+    t.line = 0
     expect(spinOdds(g)).toBeCloseTo(.04, 12)
     expect(spin(g)!.completed[0].bonus?.[1]).toBeGreaterThan(0)
   })

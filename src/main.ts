@@ -571,6 +571,11 @@ document.addEventListener('click', (e) => {
       }
     }
   }
+  if (node.dataset.useLine !== undefined && ready && !busy) {
+    const i = Number(node.dataset.useLine)
+    if (!game.lines.includes(i)) lines[i].click()
+    return
+  }
   if (node.dataset.reward !== undefined)
     openDialog('Task reward', boostDetails(game, Number(node.dataset.reward)), 'details')
   if (node.dataset.perk !== undefined && !busy) {

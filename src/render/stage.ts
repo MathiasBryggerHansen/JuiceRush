@@ -36,6 +36,7 @@ import { juiceBall, stream } from '../fx/stream'
 import { infusion, liquid, motionBlur, plasma, shader, shrivel } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
+import { taskEnabled } from '../engine/tasks'
 import { taskCard } from '../ui/hud'
 import { heldMessage } from '../ui/panels'
 
@@ -906,7 +907,7 @@ export class Stage {
     const baskets: BasketFlight[] = []
     const flights: { from: Point; to: Point; color: string; delay: number }[] = []
     g.tasks.forEach((t, i) => {
-      if (t.kind === 'match') return
+      if (t.kind === 'match' || !taskEnabled(g, t)) return
       const oneSpin = t.kind === 'include'
       const cells = sources[t.fruit]
       const start = oneSpin ? 0 : t.progress
@@ -946,7 +947,7 @@ export class Stage {
     })
     // Each basket also supplies juice for fruits that have no active collection task.
     if (!reduced) sources.forEach((cells, f) => {
-      if (f === 2 || g.tasks.some(t => t.kind !== 'match' && t.fruit === f)) return
+      if (f === 2 || g.tasks.some(t => t.kind !== 'match' && t.fruit === f && taskEnabled(g, t))) return
       for (const { wheel, row } of cells) {
         if (symbol(g.wheels[wheel], row) === 2)
           baskets.push({ wheel, row, f, to: center(this.tanks[f].box) })

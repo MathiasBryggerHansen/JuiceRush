@@ -170,3 +170,32 @@
   #tasks .legendary-task {padding-inline:.38cqw}
   #tasks .legendary-task h4 {font-size:1.13cqw}
 }
+
+/* Match the task shortcut to its payline without changing the selected state. */
+.line[data-required] {position:relative}
+.line[data-required]::before {
+  content:attr(data-required);
+  position:absolute;
+  top:-.45em;
+  right:-.25em;
+  color:#381838;
+  background:#ffd552;
+  font:bold 1cqw/1.26 Arial,sans-serif;
+  text-shadow:none;
+  width:1.26em;
+  border-radius:50%;
+  box-shadow:0 0 0 1px #602742;
+}
+.line[data-required][aria-pressed=true]::before {background:#62f9ed}
+#tasks .task-line {
+  color:#371339;
+  background:linear-gradient(#ffeb88,#ffad31);
+  padding:.18em .5em;
+  border-radius:.4em;
+  text-shadow:none;
+}
+#tasks .legendary-task .next b {color:#62f9ed}
+@media (orientation:portrait) {
+  .line[data-required]::before {font-size:2.5cqw}
+  #tasks .legendary-task .counter {font-size:2.43cqw;gap:.12em}
+}

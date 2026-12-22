@@ -1,6 +1,11 @@
 import type { Game, Task } from './game'
 import { taskSupply } from './collection'
+import { LINES } from './lines'
 import { modifier, RULES, taskReward } from './levels'
+
+export function taskEnabled(g: Game, t: Task) {
+  return t.line === undefined || g.lines.includes(t.line)
+}
 
 export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean): Task {
   const supply = g.supply ??= taskSupply(g)
@@ -26,14 +31,18 @@ export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean
   }
   // Tighten the deadline instead of asking for a longer rare streak.
   if (special) {
-    if (kind === 'collect' || objective) goal = Math.round(goal * 1.25)
-    else left = Math.round(left * .8)
+    if (kind === 'collect') goal = Math.round(goal * 1.1)
+    else if (objective) goal = Math.round(goal * 1.25)
+    else left = Math.round(left * (kind === 'match' ? .7 : .8))
   }
   left = Math.max(1, left + modifier(g, 'time'))
   goal = Math.max(1, goal)
   const t: Task = { kind, fruit: f, goal, left, progress: 0, reward: 0 }
   if (objective) t.objective = objective
-  if (special) t.special = true
+  if (special) {
+    t.special = true
+    t.line = g.rng % LINES.length
+  }
   t.reward = taskReward(t, g)
   return t
 }

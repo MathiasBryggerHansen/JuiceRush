@@ -172,7 +172,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       tips.push([
         'special',
         '#tasks',
-        'Tap Legendary to see the power you can earn and how long it lasts.',
+        'Tap Use Line to select the required payline. Tap the gold bolt to see the reward.',
       ])
     if (g.wheels.some((w) => w.module))
       tips.push([
