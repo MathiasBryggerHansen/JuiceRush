@@ -124,6 +124,8 @@ The calculator counts the possible physical reel stops, advancing all three line
 
 With starting balances and three straight lines, an ordinary spin offers a Legendary Challenge about once in 30 spins. The game checks each fruit’s longest paid match once, starting with the longest match. Seven in a row guarantees a check at 100%. See **Paytable → Legendary** for the odds at your current balances.
 
+Upgraded Grape baskets can make the usual goals guaranteed with locks. If none of the five partner fruits gives a suitable challenge, the game considers up to 21 crossings per fruit and picks the playable pair with the best chance on your current lines before locks. The starting chance can be below 6%. Try other lines and locks to improve it. The best setup must still have a 20–96% win chance. This also applies to Overflow.
+
 Overflow gets first priority. If no tank overflows, each matching fruit adds its own pre-spin Overflow rate to its base chance, up to 100%. For example, three Oranges have a 4% base chance. At 500 Orange juice under standard rules, the 12% Overflow rate raises that chance to 16% if Overflow misses. Level cards that change the thresholds affect both checks. The ticket and winnings from this spin do not change the rate. Only one challenge can appear per spin.
 
 A paid match can light up the cabinet orange. The match is already paid. Choose **Stake 80%** to wager 80% of that fruit's tank, rounded down to whole juice, or **Decline** to keep playing. The stake replaces the next ticket. **Pump** preserves the quoted stake. **Drain** still pays coins. Press **Gamble** to place the bet.

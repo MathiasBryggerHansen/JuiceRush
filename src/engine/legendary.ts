@@ -50,7 +50,8 @@ export interface Gamble extends Offer {
 // A pair of counts fits in a 22-by-22 table (seven wheels, three paths).
 // Treat each possible stop as a unit, so crossed paths are correlated and
 // a fruit shared by multiple paths contributes once per crossing.
-const width = 22
+export const MAX_COLLECTION = 7 * 3
+const width = MAX_COLLECTION + 1
 const index = (a: number, b: number) => a * width + b
 
 // For planning, visit every useful legal hold combination. For the live
@@ -150,6 +151,8 @@ export function collectionChance(g: Game, offer: Offer) {
   return chance
 }
 
+type Goal = { other: number; goal: number; otherGoal: number; chance: number; start: number }
+
 export function collectionGoals(g: Game, fruit: number, other: number) {
   const best = new Float64Array(width * width)
   const fresh = new Float64Array(width * width)
@@ -159,15 +162,23 @@ export function collectionGoals(g: Game, fruit: number, other: number) {
       for (let j = 0; j < best.length; j++) best[j] = Math.max(best[j], chances[j])
     })
   }
-  const choices = []
-  for (let goal = 2; goal <= 10; goal++) {
-    for (let otherGoal = 1; otherGoal <= 8; otherGoal++) {
+  const choices: Goal[] = []
+  let fallback: Goal | undefined
+  for (let goal = 2; goal <= MAX_COLLECTION; goal++) {
+    for (let otherGoal = 1; otherGoal <= MAX_COLLECTION; otherGoal++) {
       const chance = best[index(goal, otherGoal)]
       const start = fresh[index(goal, otherGoal)]
-      if (start >= 0.06 && chance >= 0.2 && chance <= 0.96) choices.push({ goal, otherGoal, chance, start })
+      if (!start || chance < 0.2 || chance > 0.96) continue
+      // Full baskets can make every ordinary goal a sure win with locks.
+      // Keep the playable alternative with the best odds before any locks.
+      if (goal <= 10 && otherGoal <= 8 && start >= 0.06) {
+        choices.push({ other, goal, otherGoal, chance, start })
+      } else if (!fallback || start > fallback.start) {
+        fallback = { other, goal, otherGoal, chance, start }
+      }
     }
   }
-  return choices
+  return { choices, fallback }
 }
 
 export function makeOffer(
@@ -194,14 +205,17 @@ export function challenge(
   draw: (n: number) => number,
   overflow = false,
 ): Offer | undefined {
-  // Try the other pairs if the first one has no playable target.
+  // Prefer a standard goal with any partner before using a fallback.
   const first = draw(5)
-  let other = 0,
-    choices: ReturnType<typeof collectionGoals> = []
+  let choices: Goal[] = []
+  let fallback: Goal | undefined
   for (let i = 0; i < 5 && !choices.length; i++) {
-    other = (fruit + 1 + ((first + i) % 5)) % 6
-    choices = collectionGoals(g, fruit, other)
+    const other = (fruit + 1 + ((first + i) % 5)) % 6
+    const pair = collectionGoals(g, fruit, other)
+    choices = pair.choices
+    if (pair.fallback && (!fallback || pair.fallback.start > fallback.start)) fallback = pair.fallback
   }
+  if (!choices.length && fallback) choices.push(fallback)
   if (!choices.length) return
   // Only an upgraded Blueberry win can offer the harder optional challenge.
   // Overflow always enters with tier zero and keeps normal collection goals.
@@ -210,7 +224,7 @@ export function challenge(
     if (hardest.chance < 0.45) {
       return {
         fruit,
-        other,
+        other: hardest.other,
         goal: hardest.goal,
         otherGoal: hardest.otherGoal,
         tier,
@@ -223,8 +237,8 @@ export function challenge(
   const target = [0.32, 0.44, 0.53, 0.61, 0.85][draw(5)]
   // Favor reachable starts, so simply keeping the current lines still gives
   // players a chance and useful locks can make a big difference.
-  const distance = (c: (typeof choices)[number]) => Math.abs(c.chance - target) + Math.max(0, 0.2 - c.start)
-  const { goal, otherGoal, chance } = choices.sort((a, b) => distance(a) - distance(b))[0]
+  const distance = (c: Goal) => Math.abs(c.chance - target) + Math.max(0, 0.2 - c.start)
+  const { other, goal, otherGoal, chance } = choices.sort((a, b) => distance(a) - distance(b))[0]
   return {
     fruit,
     other,

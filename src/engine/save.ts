@@ -14,7 +14,7 @@ import {
   type Result,
 } from './game'
 
-import { challengeReturn, bonusAmounts } from './legendary'
+import { challengeReturn, bonusAmounts, MAX_COLLECTION } from './legendary'
 import { bets, moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
 import { draft, effects, levelLength, modifier, rulesFor, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
@@ -80,10 +80,10 @@ function validStake(g: Game, r: Result) {
     o.fruit === o.other ||
     !uint(o.goal) ||
     o.goal < 2 ||
-    o.goal > 10 ||
+    o.goal > MAX_COLLECTION ||
     !uint(o.otherGoal) ||
     o.otherGoal < 1 ||
-    o.otherGoal > 8 ||
+    o.otherGoal > MAX_COLLECTION ||
     !uint(o.tier) ||
     (o.royal !== undefined &&
       (o.royal !== true || o.fruit !== 5 || o.tier === 0 || o.overflow !== undefined)) ||
@@ -118,8 +118,8 @@ function validStake(g: Game, r: Result) {
     new Set(gamble.lines).size !== 3 ||
     // Each crossing supplies at most one of each fruit, and only Grapes
     // can supply additional types on the same crossing.
-    gamble.collected.some((n) => n > 21) ||
-    sum(gamble.collected) > 21 + 5 * gamble.collected[2]
+    gamble.collected.some((n) => n > MAX_COLLECTION) ||
+    sum(gamble.collected) > MAX_COLLECTION + 5 * gamble.collected[2]
   )
     return false
   const won = gamble.collected[o.fruit] >= o.goal && gamble.collected[o.other] >= o.otherGoal

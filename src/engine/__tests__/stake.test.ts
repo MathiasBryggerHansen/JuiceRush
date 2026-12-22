@@ -21,13 +21,31 @@ import {
   toggleLine,
   type Game,
 } from '../game'
-import { collectionChance, collectionGoals, makeOffer, triggerRates } from '../legendary'
+import {
+  bestCollectionPlan,
+  challenge,
+  collectionChance,
+  collectionGoals,
+  makeOffer,
+  triggerRates,
+} from '../legendary'
+import { syncOrchard } from '../modules'
 import { restore, serialize } from '../save'
 
 function offered(seed = 21) {
   const g = createGame(seed)
   const r = spin(g)!
   expect(r.offer).toBeDefined()
+  return g
+}
+
+function fullBaskets(seed: number) {
+  const g = createGame(seed)
+  const tree = g.wheels[0]
+  tree.module = 'orchard'
+  tree.focus = 2
+  tree.tiers[tree.strip.indexOf(2)] = 5
+  syncOrchard(g)
   return g
 }
 
@@ -252,6 +270,33 @@ describe('legendary collection', () => {
     expect(gamble.won).toBe(bonus === 4)
     expect(restore(serialize(g))).toEqual(g)
   })
+  it.each([448, 473])('keeps a seven-Grape trigger playable with full baskets (seed %i)', (seed) => {
+    const g = fullBaskets(seed)
+    g.boosts = [3]
+    const result = spin(g)!
+    expect(result.hits.some((h) => h.fruit === 2 && h.length === 7 && h.paid > 0)).toBe(true)
+    expect(result.offer).toMatchObject({ fruit: 2 })
+    const offer = result.offer!
+    expect(offer.otherGoal).toBeGreaterThan(8)
+    expect(collectionChance(g, offer)).toBeGreaterThan(0)
+    const plan = bestCollectionPlan(g, offer)
+    expect(plan.chance).toBe(offer.difficulty)
+    expect(plan.chance).toBeGreaterThanOrEqual(0.2)
+    expect(plan.chance).toBeLessThanOrEqual(0.96)
+    expect(restore(serialize(g))).toEqual(g)
+    g.lines = plan.lines
+    g.locks = plan.locks
+    expect(spin(g, 80)?.gamble).toBeDefined()
+    expect(restore(serialize(g))).toEqual(g)
+  })
+  it('still skips a challenge if every target is guaranteed', () => {
+    const g = createGame(8)
+    for (const w of g.wheels) {
+      w.strip.fill(2)
+      w.tiers.fill(5)
+    }
+    expect(challenge(g, 2, 5, () => 0)).toBeUndefined()
+  })
   it('filters guaranteed goals over all 10 paths and respects cooldowns', () => {
     const g = createGame(8)
     const guaranteed = (goal: number, otherGoal: number) =>
@@ -264,11 +309,11 @@ describe('legendary collection', () => {
         return c[3] >= goal && c[5] >= otherGoal
       })
     // The opening board can lock in all the easy Cherry/Blueberry pairs.
-    expect(collectionGoals(g, 3, 5)).toEqual([])
+    expect(collectionGoals(g, 3, 5).choices).toEqual([])
     g.wheels.slice(0, 3).forEach((w) => (w.cooldown = true))
     for (const state of [false, true]) {
       g.wheels[3].cooldown = state
-      const goals = collectionGoals(g, 3, 5)
+      const { choices: goals } = collectionGoals(g, 3, 5)
       expect(goals.length).toBeGreaterThan(0)
       for (const { goal, otherGoal, chance } of goals) {
         expect(guaranteed(goal, otherGoal)).toBe(false)
@@ -289,6 +334,15 @@ describe('legendary collection', () => {
   })
 })
 describe('forced overflow', () => {
+  it('keeps guaranteed Overflow playable when full baskets rule out the usual goals', () => {
+    const g = fullBaskets(448)
+    g.juice[2] = 5000
+    const offer = spin(g)!.offer!
+    expect(offer).toMatchObject({ fruit: 2, overflow: 4962 })
+    expect(offer.otherGoal).toBeGreaterThan(8)
+    const resumed = restore(serialize(g))!
+    expect(spin(resumed)?.gamble?.stake).toBe(4962)
+  })
   it('converts an outstanding legacy stake once and keeps the original win receipt', () => {
     const old = createGame(13)
     old.juice[5] = 2400
