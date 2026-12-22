@@ -71,6 +71,7 @@ export class Music {
   private track = 0
   private buffers = new Map<Cue, AudioBuffer>()
   private longDrums?: AudioBuffer
+  private themeOrigin = 0
   private release?: () => void
   private loopPosition?: () => LoopPosition | undefined
   private resume?: LoopPosition
@@ -113,6 +114,21 @@ export class Music {
 
   get beat() {
     return this.timing.beat
+  }
+
+  // Fractional beats from the cue's downbeat. Count backwards to the
+  // landing during a build, then follow the recorded loop at its own tempo.
+  get beatPosition() {
+    const ctx = this.output?.context
+    if (ctx?.state !== 'running') return
+    if (this.rolling) return (ctx.currentTime - this.rolling.end) / this.beat
+    if (!this.release) return
+    const loop = this.loopPosition?.()
+    if (loop) {
+      const beats = loop.name === 'waiting' ? 32 : 64
+      return loop.offset * beats / this.buffers.get(loop.name)!.duration
+    }
+    return (ctx.currentTime - this.themeOrigin) / this.beat
   }
 
   setLevel(level: number) {
@@ -263,6 +279,7 @@ export class Music {
     if (!buffer) return
     const when = playback.when ?? this.output.context.currentTime
     const origin = when - (playback.offset ?? 0)
+    this.themeOrigin = origin
     const waiting = this.buffers.get('waiting')
     if (!waiting || name === 'waiting' || name === 'legendary') {
       this.release = this.sound(name, { ...playback, ended: () => this.changeTheme('waiting') })

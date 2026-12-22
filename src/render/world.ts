@@ -1,4 +1,6 @@
 import palms from '../assets/tropic-dusk.webp'
+import type { Music } from '../audio/music'
+import { glitchFrame } from '../fx/glitch'
 import { beatPeriod, type LightWave } from '../fx/marquee'
 import { drawParticles, loadParticles } from './particles'
 const art = import.meta.glob('../assets/world-*.webp', { eager: true, import: 'default' }) as Record<
@@ -71,6 +73,11 @@ let surge = 0
 let celebrationTime: number | undefined
 let light: LightWave | undefined
 let challengeStart = -Infinity
+let music: Pick<Music, 'beat' | 'beatPosition'>
+
+export function setMusicClock(clock: typeof music) {
+  music = clock
+}
 
 // Only a newly revealed offer gets a burst, even if the player reloads mid-challenge.
 export function onChallengeOffered() {
@@ -120,14 +127,12 @@ function paint(now: number) {
     const left = (image.naturalWidth - sw) / 2
     // Sample displaced horizontal slices of the actual landscape, kept
     // behind the entire machine. More fragments break loose each level.
-    const severity = Math.min(9, level - 4)
-    const phase = Math.floor(time * (3 + severity))
-    const burst = Math.sin(phase * 13.47) > 0.42
-    for (let i = 0; i < severity * (burst ? 3 : 1); i++) {
+    const { phase, slices, shift, opacity } = glitchFrame(level, time / music.beat, music.beatPosition)
+    ctx.globalAlpha = Math.min(0.86, opacity + surge * 0.24)
+    for (let i = 0; i < slices; i++) {
       const y = wrap(Math.sin(i * 37 + phase * 5.4) * 453.8)
-      const band = Math.min(1 - y, (1 + ((i * 17) % 9) * severity * 0.3) / h)
-      const dx = Math.cos(phase + i * 3.1) * severity * w * 0.007
-      ctx.globalAlpha = Math.min(0.86, (burst ? 0.18 : 0.06) + severity * 0.045 + surge * 0.24)
+      const band = Math.min(1 - y, (1 + ((i * 17) % 9) * shift * 40) / h)
+      const dx = Math.cos(phase + i * 3.1) * w * shift
       ctx.drawImage(image, left, y * sh, sw, band * sh, dx, y * h, w, band * h)
       ctx.fillStyle = i % 2 ? '#ff007b' : '#39ffff'
       ctx.fillRect(dx, y * h, w, 1)

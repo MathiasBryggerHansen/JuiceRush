@@ -40,7 +40,7 @@ import { beginPour, beginWithdrawal, renderLocks, previewFlavor } from './ui/loc
 import { highlightLines, render, renderSound, showResult } from './ui/hud'
 import { changeExample } from './ui/powers'
 import { Stage } from './render/stage'
-import { onChallengeOffered } from './render/world'
+import { onChallengeOffered, setMusicClock } from './render/world'
 import { el, layout, many, coin, pic } from './ui/layout'
 import { breakdown, inspect, modal, openDialog, paytable } from './ui/panels'
 import './ui/mobile.css'
@@ -78,6 +78,7 @@ try {
 }
 const audio = new Synth(game.sound, () => renderSound(audio.playing))
 audio.music.setLevel(levelOf(game))
+setMusicClock(audio.music)
 const tanks = many('.tank')
 const stage = new Stage(audio, game, (f, n) => renderBalance(tanks[f], n, game))
 const spinButton = el<HTMLButtonElement>('#spin')
