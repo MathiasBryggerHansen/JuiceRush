@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { checkDialog } from './dialog.mjs'
 const {
-  module: { createGame, spin, regularCollection, RULES },
+  module: { createGame, spin, regularCollection },
 } = await runnerImport('./src/engine/game.ts')
 const {
   module: { offeredCards },
@@ -178,10 +178,14 @@ try {
   high.tasks.forEach(t => { t.left = 1 })
   await load(high)
   await page.click('#spin')
-  await page.waitForSelector('#tasks .large-prize')
-  const expected = [RULES.taskPercent, RULES.taskPercent, RULES.matchPercent].map(n => 100 * n)
+  await page.waitForSelector('#spin:enabled')
+  spin(high)
+  const expected = high.tasks.map(t => t.reward)
+  assert(expected.every(n => n < 1000))
   assert.deepEqual((await save()).tasks.map(t => t.reward), expected)
-  await page.reload()
+  // Older saves can still have outstanding uncapped prizes.
+  high.tasks.forEach((t, i) => { t.reward = expected[i] = 1000 * (i + 1) })
+  await load(high)
   await page.waitForSelector('#tasks .large-prize')
   const shown = await page.locator('#tasks .large-prize small:last-child').allTextContents()
   assert.deepEqual(shown.map(text => parseInt(text.replaceAll(',', ''), 10)), expected)
@@ -235,7 +239,7 @@ try {
       return stroke.apply(this, args)
     }
   })
-  await load(setup(90, 3, 0))
+  await load(setup(134, 3, 0))
   await checkBackdrop('world-phone-3')
   assert(await page.locator('#sunset canvas').isHidden())
   await page.waitForSelector('#weather', { state: 'hidden' })

@@ -216,7 +216,7 @@ try {
   await page.tap('#spin')
   const result = spin(b)
   assert.deepEqual(await read(), b)
-  assert.equal(result.hits[0].paid, 90)
+  assert.equal(result.hits[0].paid, 103)
   for (const [f, label] of [
     [4, '+32 Flavor'],
     [2, '+3 Basket'],

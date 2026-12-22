@@ -92,7 +92,7 @@ try {
     assert.match(await page.locator('#spin').innerText(), /coins/i)
     assert.deepEqual(await read(), g)
     assert.match(await page.locator('#cost h3').innerText(), /collect/i)
-    assert.deepEqual(await page.locator('#cost span').allTextContents(), ['+4', '+4', '+2', '+4', '+6', '+0'])
+    assert.deepEqual(await page.locator('#cost span').allTextContents(), ['+8', '+4', '+4', '+6', '+7', '+0'])
     await shot('preview-' + size)
     await page.keyboard.press('Escape')
     assert.deepEqual(await read(), g)

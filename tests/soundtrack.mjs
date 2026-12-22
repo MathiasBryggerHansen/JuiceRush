@@ -101,7 +101,7 @@ try {
       const challenge = structuredClone(g)
       challenge.juice[5] = 50000
       assert(spin(challenge).offer.overflow)
-      challenge.rng = [23, 23, 30, 2][challenges.length]
+      challenge.rng = [23, 23, 30, 30][challenges.length]
       assert(spin(structuredClone(challenge)).gamble.won)
       challenges.push(challenge)
     }

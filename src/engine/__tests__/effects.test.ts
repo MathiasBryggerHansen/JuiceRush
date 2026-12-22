@@ -114,24 +114,24 @@ describe('wheel progression', () => {
     expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([13, 13, 13])
     expect(withdrawWheel(g, 0).map((t) => t.amount)).toEqual([6, 4, 7])
   })
-  it('credits only live fruit for wheel and task lock income', () => {
+  it('keeps Fresh Squeeze income separate from the Kiwi cooldown boost', () => {
     const g = createGame(12)
     g.wheels[0].module = 'kiwi'
     g.boosts = [4]
     g.wheels[0].dry = g.wheels[0].strip.map((_, k) => k === 2)
     hold(g, 0)
-    expect(kiwiFlavor(g).income).toEqual([0, 5, 0, 5, 0, 0])
-    expect(spin(g)!.flavor).toEqual([0, 5, 0, 5, 0, 0])
+    expect(kiwiFlavor(g).income).toEqual([0, 4, 0, 4, 0, 0])
+    expect(spin(g)!.flavor).toEqual([0, 4, 0, 4, 0, 0])
   })
-  it('rounds Collect after Double Collect without changing Use, price or challenge counts', () => {
+  it('triples Collect without changing Use, price or challenge counts', () => {
     const g = createGame(123)
     g.wheels[0].module = 'harvest'
-    g.tasks[0].goal = 11
+    g.tasks[0].goal = 16
     g.boosts = [2]
     expect(collectionCounts(g)[3]).toBe(4)
     expect(cost(g)[3]).toBe(4)
     spin(g)
-    expect(g.tasks[0].progress).toBe(10)
+    expect(g.tasks[0].progress).toBe(15)
     expect(g.tasks[1].progress).toBe(4)
     expect(restore(serialize(g))).toEqual(g)
   })
@@ -147,8 +147,8 @@ describe('wheel progression', () => {
     g.wheels[1].module = 'cherry'
     g.boosts = [0, 5]
     const hits = scoreBoard(g).hits
-    expect(hits.map((h) => h.multiplier)).toEqual([2, 6])
-    expect(hits.map((h) => h.paid)).toEqual([36, 108])
+    expect(hits.map((h) => h.multiplier)).toEqual([3, 9])
+    expect(hits.map((h) => h.paid)).toEqual([54, 162])
     delete g.wheels[1].module
     expect(scoreBoard(g).hits).toHaveLength(0)
     g.boosts = [3]
@@ -158,12 +158,15 @@ describe('wheel progression', () => {
 })
 
 describe('special tasks', () => {
-  it('rewards concurrent tasks together for the following regular turn only', () => {
+  it('rewards concurrent tasks together for the next two regular turns', () => {
     const g = createGame(15)
     g.tasks[0].goal = g.tasks[1].goal = 1
     g.tasks[0].special = g.tasks[1].special = true
     expect(spin(g)!.boosts).toBeUndefined()
     expect(restore(serialize(g))?.boosts).toEqual([3, 0])
+    decline(g)
+    expect(spin(g)!.boosts).toEqual([3, 0])
+    expect(g.boostTurns).toEqual([1, 0, 0, 1, 0, 0])
     decline(g)
     expect(spin(g)!.boosts).toEqual([3, 0])
     expect(g.boosts ?? []).not.toContain(3)

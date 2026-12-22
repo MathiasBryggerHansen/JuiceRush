@@ -49,7 +49,7 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(powers.map(([f]) => Number(f)), [1, 4, 2, 3, 1, 0, 5])
   assert.equal(powers.at(-1)[1], '×8.5 Royal')
-  assert.equal(result.hits[0].paid, 535)
+  assert.equal(result.hits[0].paid, 642)
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), game)
   assert.equal(await page.evaluate(() => window.activationNodes.some(el => el.isConnected)), false)
 } finally {

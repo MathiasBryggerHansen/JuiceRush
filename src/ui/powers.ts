@@ -23,9 +23,9 @@ const targets = (tier: number) =>
     .map((f) => FRUITS[f])
     .join(', ')
 export const powers = [
-  'Multiply a winning Lemon streak on either zigzag. Only the strongest Lemon in that streak counts.',
+  'Multiply a winning Lemon streak on either zigzag. The strongest Zest applies. All real Lemons add their tier bonus.',
   'Boost nearby Lemon, Kiwi and Blueberry powers, including diagonals.',
-  'Each line through this basket collects one of every fruit inside. Each tier adds a new fruit up to Tier 5.',
+  'Each line collects the Grape’s value plus one of each extra fruit. Each tier adds a new fruit up to Tier 5.',
   'Fill gaps in a match. Each tier unlocks another fruit, up to Blueberry at Tier 5.',
   'Lock this wheel to give each live neighbor juice in its own tank before the spin.',
   'Boost other fruit wins that touch this Blueberry, including diagonals.',
@@ -33,9 +33,9 @@ export const powers = [
 
 export function effect(f: number, t: number, r = RULES, value?: number) {
   return [
-    `×${value ?? powerAt('zest', t, r)} on either zigzag. Straight lines pay the ordinary amount.`,
+    `×${value ?? powerAt('zest', t, r)} on either zigzag. Straight lines keep the intrinsic bonus.`,
     `+${concentratePercent(t, r)}% to Zest and Royal bonuses and Kiwi income. Only the strongest Orange counts.`,
-    `Collect 1 each · ${collectionFruits(2, t)
+    `One extra each · ${collectionFruits(2, t).slice(1)
       .map((id) => FRUITS[id])
       .join(', ')}. Collect one set per line.`,
     `Can stand in for ${targets(t)}.`,
@@ -129,8 +129,8 @@ function example(game: Game, f: number, t: number, m: number) {
     return result(
       `<div class="basket-demo">${center}<div>${fruits.map((id) => pic(id)).join('')}</div></div>`,
       `Collect · ${crossings * fruits.length} fruit`,
-      `+${crossings} of each`,
-      `${fruits.map((id) => FRUITS[id]).join(', ')}<br>Counts for <b>both Collect goals</b>`,
+      `+${crossings * (1 + t)} Grape juice`,
+      `+${crossings} each · ${fruits.slice(1).map((id) => FRUITS[id]).join(', ')}<br>Each fruit counts once per crossing for one-spin goals.`,
     )
   }
   if (f === 3) {

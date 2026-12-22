@@ -1,3 +1,4 @@
+import { taskSupply } from './collection'
 import type { Game, Task } from './game'
 export const FRUITS = ['Lemon', 'Orange', 'Grape', 'Cherry', 'Kiwi', 'Blueberry']
 const strip = [4, 3, 3, 2, 2, 1]
@@ -15,8 +16,8 @@ export const RULES = {
   pressLives: 3,
   bonusTypes: [1, 1, 1, 2, 2, 3],
   taskGrowth: 0.125,
-  taskPercent: 20,
-  matchPercent: 60,
+  taskPercent: 10,
+  matchPercent: 30,
   taskBonus: strip.map((copies) => 5 * copies),
   stakePercent: 80,
   zest: [1, 1.5, 2, 3, 5, 8],
@@ -187,15 +188,16 @@ export function typicalWin(history: number[]) {
 }
 
 // Quote the main prize once. A task keeps this amount until completion or expiry.
-export function taskReward(t: Pick<Task, 'fruit' | 'kind' | 'goal'>, g?: Game) {
+export function taskReward(t: Pick<Task, 'fruit' | 'kind' | 'goal' | 'objective'>, g?: Game) {
   const rank = t.fruit + 1
   let base = 16 + rank * 3
   if (t.kind === 'include') base = 20 + rank * 4
-  if (t.kind === 'match') base = (40 + rank * 10) * (t.goal === 4 ? 3 : 1)
+  if (t.kind === 'match') base = (40 + rank * 10) * (!t.objective && t.goal === 4 ? 1.5 : 1)
   if (!g) return base
   const percent = t.kind === 'match' ? RULES.matchPercent : RULES.taskPercent
+  const floor = base * taskScale(g)
   const dynamic = typicalWin(g.taskHistory) * percent / 100
-  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(Math.max(base * taskScale(g), dynamic) * modifier(g, 'reward')))
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(Math.max(floor, Math.min(floor * 1.5, dynamic)) * modifier(g, 'reward')))
 }
 
 export function chooseCard(g: Game, index: number) {
@@ -206,6 +208,7 @@ export function chooseCard(g: Game, index: number) {
   for (const task of g.tasks) {
     for (const id of pair) task.left = Math.max(1, task.left + (effects[id].time ?? 0))
   }
+  g.supply = taskSupply(g)
   delete g.levelRoll
   g.levelSpins = 0
   return true

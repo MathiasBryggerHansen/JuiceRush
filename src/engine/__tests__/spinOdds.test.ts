@@ -91,6 +91,7 @@ describe('next spin Legendary trigger', () => {
     const g = createGame(52)
     // One Blueberry and two wilds make a match. One juice alone cannot fund a stake.
     g.juice[5] = 0
+    g.tasks[0].goal = 100 // The extra Cherry juice would also complete this task.
     const rows = [
       [5, 3, 3, 4, 0, 1, 2],
       [0, 2, 1, 0, 2, 1, 4],

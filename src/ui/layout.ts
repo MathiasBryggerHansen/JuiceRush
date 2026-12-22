@@ -85,7 +85,7 @@ export function layout() {
         <button id="restart" title="Restart run" aria-label="Restart run">${icon('restart')}</button>
       </nav>
     </header>
-    <div class="risk-slot"><aside id="coach" hidden aria-live="polite"></aside><button id="risk" hidden data-open="risk"></button></div>
+    <div class="risk-slot"><button id="active-powers" data-open="boosts" aria-haspopup="dialog" hidden></button><aside id="coach" hidden aria-live="polite"></aside><button id="risk" hidden data-open="risk"></button></div>
     <div id="console">
       <section class="panel" id="tanks"><h2>${icon('drop')} Juice tanks</h2>
       <div class="stack">${FRUITS.map(

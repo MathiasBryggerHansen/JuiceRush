@@ -123,9 +123,9 @@ describe('Fruit powers', () => {
     g.wheels[2].strip[0] = 1
     g.wheels[2].tiers[0] = 5
     const hit = () => scoreBoard(g).hits[0]
-    expect(hit()).toMatchObject({ zest: 4, royal: 2.5, paid: 120 })
+    expect(hit()).toMatchObject({ zest: 4, royal: 2.5, paid: 138 })
     g.wheels[2].dry = g.wheels[2].strip.map((_, k) => k === 0)
-    expect(hit()).toMatchObject({ zest: 3.4, royal: 2.2, paid: 90 })
+    expect(hit()).toMatchObject({ zest: 3.4, royal: 2.2, paid: 103 })
     g.wheels[1].module = 'boost'
     expect(hit()).toMatchObject({ zest: 5.8, royal: 3.4 })
     g.wheels[2].tiers[0] = 0
@@ -198,12 +198,12 @@ describe('Fruit powers', () => {
     })
     g.wheels[1].strip[0] = 5
     g.wheels[1].tiers[0] = 3
-    expect(scoreBoard(g).hits).toMatchObject([{ zest: 5, royal: 2, paid: 120 }])
+    expect(scoreBoard(g).hits).toMatchObject([{ zest: 5, royal: 2, paid: 150 }])
     g.wheels[1].tiers[LINES[line][1]] = 5
     g.wheels[1].tiers[0] = 5
     g.wheels[1].strip[2] = 5
     g.wheels[1].tiers[2] = 4
-    expect(scoreBoard(g).hits).toMatchObject([{ zest: 8, royal: 6, paid: 576 }])
+    expect(scoreBoard(g).hits).toMatchObject([{ zest: 8, royal: 6, paid: 749 }])
   })
   it('charges full Pump price beside an Orange and preserves the animation and Drain value', () => {
     const g = board([0])
@@ -311,7 +311,7 @@ describe('Fruit powers', () => {
     g.wheels[0].tiers[1] = g.wheels[1].tiers[1] = 5
     g.wheels[3].strip[1] = 1
     g.wheels[4].strip[1] = 2
-    expect(scoreBoard(g, empty()).hits).toMatchObject([{ fruit: 1, length: 4 }])
+    expect(scoreBoard(g, empty()).hits).toMatchObject([{ fruit: 3, length: 3, paid: 88 }])
     g.wheels[3].dry = g.wheels[3].strip.map((_, k) => k === 1)
     expect(scoreBoard(g, empty()).hits).toMatchObject([{ fruit: 3, length: 3 }])
   })
@@ -328,7 +328,7 @@ describe('Fruit powers', () => {
     g.wheels[1].tiers[0] = 3
     expect(scoreBoard(g, empty()).hits).toMatchObject([
       { fruit: 0, royal: 2, paid: 24 },
-      { fruit: 5, paid: 100 },
+      { fruit: 5, paid: 110 },
     ])
     g.wheels[2].strip[2] = 5
     g.wheels[2].tiers[2] = 3

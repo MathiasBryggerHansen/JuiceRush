@@ -29,7 +29,7 @@ import { colors } from '../render/fruit'
 import { coin, amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
 import { house, renderCoach } from './coach'
 import { boosts } from '../engine/effects'
-import { boostDuration, boostTitle } from './perks'
+import { durationText, renderBoosts } from './perks'
 import { heldMessage, taskName } from './panels'
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -52,10 +52,10 @@ function showBoostNotice(completed: Result['completed']) {
   notice.setAttribute('aria-hidden', 'true') // Announced in the spin summary.
   const title = earned.length === 1
     ? FRUITS[earned[0].fruit] + ' task complete!'
-    : earned.length + ' special tasks complete!'
+    : earned.length + ' Legendary tasks complete!'
   notice.innerHTML = `<strong>${title}</strong>
-    ${earned.map((t) => `<div>${icon('bolt')} ${boosts[t.fruit]}</div>`).join('')}
-    <span>${earned.length === 1 ? 'Bonus' : 'Bonuses'} · ${boostDuration}</span>`
+    ${earned.map((t) => `<div>${icon('bolt')} ${boosts[t.fruit]} · <i>${durationText(t.fruit)}</i></div>`).join('')}
+    <span>Legendary power earned</span>`
   notice.onanimationend = () => notice.remove()
   el('.risk-slot').append(notice)
 }
@@ -81,7 +81,7 @@ export function showResult(r: Result) {
   }
   for (const t of r.completed) {
     summary.push(`${FRUITS[t.fruit]} task complete, +${t.reward}`)
-    if (t.special) summary.push('Bonus · ' + boostDuration + ' · ' + boosts[t.fruit])
+    if (t.special) summary.push('Legendary · ' + durationText(t.fruit) + ' · ' + boosts[t.fruit])
   }
   for (const t of r.expired) summary.push(`${FRUITS[t.fruit]} task expired`)
   if (r.refill) summary.push(`Juice Press refilled ${sum(r.refill)} juice`)
@@ -106,19 +106,22 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
   const { count = 0, extra = 0, busy = false } = ticket ?? {}
   const banked = t.kind === 'include' ? 0 : t.progress
   const planned = t.kind === 'match' ? 0 : count + banked
-  const label = { collect: 'Total', include: 'Last', match: 'Best' }[t.kind]
+  const label = t.objective ? 'Total' : { collect: 'Total', include: 'Last', match: 'Best' }[t.kind]
   const next = t.kind === 'include' ? `${count}/${t.goal}` : `+${count}`
   const preview =
     !ticket || t.kind === 'match' ? '' : `<span class="next">${busy ? 'Now' : 'Next'} ${next}</span>`
-  const hint =
-    t.kind === 'match'
+  const hint = t.objective === 'cherries'
+    ? 'Use Cherries in paid wins. Wilds count. Each real Cherry counts once per spin.'
+    : t.objective === 'blueberries'
+    ? 'Win with a Blueberry or next to one on this many separate spins. Fresh Blueberries count.'
+    : t.kind === 'match'
       ? 'Longest winning streak'
       : t.kind === 'include'
         ? `Each crossing counts once, including fruit in Grape baskets. No carryover or multipliers.${extra ? ' Includes +' + extra + ' from baskets.' : ''}`
-        : `Each selected line through this fruit counts once when you press Spin. Progress carries over.${extra ? ' Includes +' + extra + ' from baskets or boosts.' : ''}`
+        : `Collect juice before the reels move. Each crossing earns one plus the fruit’s own tier. Progress carries over.${extra ? ' Includes +' + extra + ' from tiers, baskets or boosts.' : ''}`
   return `
-    <div class="task" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
-    <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Next turn · ${boosts[t.fruit]}" aria-label="Next turn · ${boosts[t.fruit]}">${icon('bolt')}</button>` : ''}${taskName(t)}</h4>
+    <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
+    <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
     <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
     <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
     <div class="task-rewards${t.reward >= 1000 ? ' large-prize' : ''}">
@@ -217,13 +220,10 @@ export function render(
     el('#legend-bonus').innerHTML = `Win bonus ${bonusDrops(bonus)}`
   }
   const heading = el('#task-help')
-  heading.innerHTML = g.boosts?.length
-    ? boostTitle(g.boosts)
-    : icon('tasks') + (g.freeSpins ? ' Free spins ' : ' Active tasks ') + icon('info')
-  heading.dataset.open = g.boosts?.length ? 'boosts' : 'tasks'
-  heading.title = g.boosts?.length
-    ? boostDuration + ' · ' + g.boosts.map((f) => boosts[f]).join(' + ')
-    : 'How Collect and Match tasks work'
+  renderBoosts(g)
+  heading.innerHTML = icon('tasks') + (g.freeSpins ? ' Free spins ' : ' Active tasks ') + icon('info')
+  heading.dataset.open = 'tasks'
+  heading.title = 'How Collect and Match tasks work'
   heading.classList.toggle('boosted', !!g.boosts?.length)
   el('#tasks .stack').innerHTML = g.freeSpins
     ? house(g.freeSpins)
@@ -244,7 +244,7 @@ export function render(
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
   el('#cost h3').innerHTML =
-    `Collect juice <button id="bet-size" data-open="bank" ${busy || g.freeSpins || pending(g) || g.last?.offer ? 'disabled' : ''}>${coin} ×${g.bet} · ${ticket}</button>`
+    `Collect juice${el('#game').dataset.powers?.includes('2') ? ' ×3' : ''} <button id="bet-size" data-open="bank" ${busy || g.freeSpins || pending(g) || g.last?.offer ? 'disabled' : ''}>${coin} ×${g.bet} · ${ticket}</button>`
   el('#cost>div').innerHTML = collected
     .map(
       (n, f) =>

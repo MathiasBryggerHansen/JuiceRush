@@ -8,6 +8,7 @@ import {
   regularTicket,
   combinations,
   coinCost,
+  cooling,
   juiceWheel,
   kiwiFlavor,
   lockPreview,
@@ -31,7 +32,7 @@ const reserve = (f: number) => Math.ceil(4 * typicalCost(f))
 // are a heuristic, not independent payouts. A fully held old match won't pay.
 // Cache by local lock bits so we only calculate each possibility once.
 function matchScores(g: Game, masks: number[]) {
-  const match = g.tasks.find((t) => t.kind === 'match')
+  const match = g.tasks.find((t) => t.kind === 'match' && !t.objective)
   return LINES.map((rows) => {
     const scores = new Float64Array(1 << rows.length)
     const fruit = g.wheels.map((w, i) => activeSymbol(w, rows[i]))
@@ -80,7 +81,7 @@ function taskScore(g: Game) {
 export function planTicket(g: Game, seekMatches = true) {
   const masks = [0]
   g.wheels.forEach((w, i) => {
-    if (w.cooldown) return
+    if (cooling(g, i)) return
     if (seekMatches) masks.push(...masks.map((mask) => mask | (1 << i)))
     // The simpler player only locks for visible, guaranteed income.
     else if (kiwiFlavor(g, [i]).sources.length) masks[0] |= 1 << i

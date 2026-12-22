@@ -45,6 +45,8 @@ import { el, layout, many, coin, pic } from './ui/layout'
 import { breakdown, inspect, modal, openDialog, paytable } from './ui/panels'
 import './ui/mobile.css'
 import './ui/progression.css'
+import './ui/boosts.css'
+import { boosts } from './engine/effects'
 import { changeGuide } from './ui/coach'
 import { boostDetails, wheelDetails } from './ui/perks'
 
@@ -143,7 +145,7 @@ function panel(name: string) {
       'details',
     )
   if (name === 'level') levelPanel(game)
-  if (name === 'boosts') openDialog('Task boosts', boostDetails(game), 'details')
+  if (name === 'boosts') openDialog('Legendary powers', boostDetails(game), 'details')
   if (['paytable', 'lives', 'payouts', 'legendary'].includes(name)) {
     el('#paytable').classList.remove('hot')
     openDialog('Paytable', paytable(game), 'prizes')
@@ -328,6 +330,7 @@ async function commit() {
   const before = structuredClone(game)
   const r = spin(game, percent || undefined)
   if (!r) return
+  if (r.boosts?.length) audio.legendarySpin()
   const id = ++epoch
   save()
   // Commit a full deterministic outcome before any presentation work.
@@ -360,6 +363,14 @@ async function commit() {
   }
   if (big) el('#paytable').classList.add('hot')
   showResult(r)
+  if (r.completed.some(t => t.special)) audio.chord(3)
+  const expired = r.boosts?.filter(f => !game.boosts?.includes(f))
+  if (expired?.length) {
+    if (!r.completed.some(t => t.special)) audio.glug(false)
+    el('#spin-result').textContent += ' Expired: ' + expired.map(f => boosts[f]).join(', ') + '.'
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      el('#spin').animate([{ filter: 'brightness(1.7) drop-shadow(0 0 1em gold)' }, { filter: 'none' }], 620)
+  }
   celebrateThresholds(before, game)
   if (pending(game)) {
     audio.chord(4)
@@ -413,7 +424,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space') {
     if (choosing && (e.target as Element).closest?.('.hold, #cancel-pump')) return
-    if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #run-level, .tank, #spin-odds')) return
+    if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #active-powers, #run-level, .tank, #spin-odds')) return
     if (
       e.target === el('#wallet') ||
       e.target === el('#bet-size') ||

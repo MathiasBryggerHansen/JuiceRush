@@ -1,7 +1,8 @@
 import { FRUITS, withdrawPreview, sum, type Game, type Wheel } from '../engine/game'
-import { boosts } from '../engine/effects'
+import { levelLength, pending } from '../engine/levels'
+import { boosts, durations, turnsLeft } from '../engine/effects'
 import { modules, moduleIds, rarities, type Module } from '../engine/modules'
-import { icon, pic, coin } from './layout'
+import { el, icon, pic, coin } from './layout'
 
 export function upgradeArt(id: Module) {
   const pos = moduleIds.indexOf(id) % 9
@@ -21,29 +22,39 @@ export function wheelDetails(g: Game, index: number) {
   <button class="primary" data-open="level">View level</button>`
 }
 
+export const durationText = (f: number) => durations[f] + ' regular spin' + (durations[f] === 1 ? '' : 's')
+
 export function boostDetails(g: Game, reward?: number) {
-  const active = g.boosts?.map((f) => '<p class="perk-row">' + pic(f) + boosts[f] + '</p>').join('')
-  const next =
-    reward === undefined
-      ? ''
-      : '<div class="notice"><b>Complete this task for</b><p class="perk-row">' +
-        pic(reward) +
-        boosts[reward] +
-        '</p></div>'
-  return (
-    next +
-    (active ? '<div class="notice"><b>Active for one regular turn</b>' + active + '</div>' : '') +
-    '<p>Complete a gold lightning task to earn a boost for the next regular turn. Boosts stack, including during preparation. Challenges pause them.</p>' +
-    boosts.map((name, f) => '<p class="perk-row">' + pic(f) + FRUITS[f] + ' · ' + name + '</p>').join('') +
-    '<p>Decline any pending offer to use the Pump boost. Kiwi adds 1 juice for each live fruit on every locked wheel.</p>'
-  )
+  const active = g.boosts?.map(f => {
+    const n = turnsLeft(g, f)
+    return '<p class="perk-row">' + pic(f) + boosts[f] + ' · ' + (n === 1 ? 'Last spin' : n + ' spins left') + '</p>'
+  }).join('')
+  const row = (f: number) => '<p class="perk-row">' + pic(f) + FRUITS[f] + ' · ' + boosts[f] + ' · ' + durationText(f) + '</p>'
+  return (reward === undefined ? '' : '<div class="notice"><b>Complete this Legendary task to earn</b>' + row(reward) + '</div>') +
+    (active ? '<div class="notice"><b>' + (g.last?.offer || pending(g) ? 'Paused' : 'Active') + '</b>' + active + '</div>' : '') +
+    '<p>About one in five new tasks is Legendary. Finish the tougher goal before time runs out to earn juice and a power. Different powers stack. Earning the same power again adds time.</p>' +
+    boosts.map((_, f) => row(f)).join('') +
+    '<p>Only regular spins use a turn. Challenges and upgrade spins pause powers. Decline an offer to use the Pump or lock power. Triple collection includes baskets and reel collection bonuses. Kiwi Flavor and task prizes stay separate.</p>'
 }
 
-export const boostDuration = 'Next regular turn only'
+const shortNames = ['3× Zigzags', '½ Pump', '3× Collect', 'Wild Cherries', 'No cooldown', '3× Wins']
 
-export const boostTitle = (ids: number[]) =>
-  icon('bolt') +
-  (ids.length > 1
-    ? ids.length + ' boosts'
-    : ['3× Zigzags', '½ Pump', '2× Collect', 'Wild Cherries', 'Lock juice', '2× Wins'][ids[0]]) +
-  icon('info')
+export function renderBoosts(g: Game) {
+  const ids = g.boosts ?? []
+  const paused = !!g.last?.offer || g.levelSpins === levelLength
+  const banner = el('#active-powers')
+  banner.hidden = !ids.length
+  banner.classList.toggle('paused', paused)
+  banner.dataset.count = String(ids.length)
+  el('#game').dataset.powers = paused ? '' : ids.join(' ')
+  if (!ids.length) return
+  const state = paused ? 'Paused' : 'Active'
+  banner.innerHTML = '<strong>' + icon('bolt') + 'Legendary <em>' + state + '</em></strong>' +
+    ids.map(f => {
+      const n = turnsLeft(g, f)
+      return '<span>' + pic(f) + '<b>' + shortNames[f] + '</b><small class="' + (n === 1 ? 'last-turn' : '') + '">' +
+        (n === 1 ? 'Last spin' : n + ' spins') + '</small></span>'
+    }).join('')
+  banner.title = 'Legendary · ' + state + ' · ' + ids.map(f => boosts[f] + ' × ' + turnsLeft(g, f)).join(' · ')
+  banner.setAttribute('aria-label', banner.title)
+}

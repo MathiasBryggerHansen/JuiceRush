@@ -1,8 +1,9 @@
 import { rulesFor, levelOf } from '../engine/levels'
 import { boosts } from '../engine/effects'
-import { boostDuration, perkLabel } from './perks'
+import { durationText, perkLabel } from './perks'
 import { triggerRates, type Gamble } from '../engine/legendary'
 import {
+  cooling,
   concentrate,
   effectivePower,
   FRUITS,
@@ -36,6 +37,8 @@ const exact = (n: number) => n.toLocaleString('en-US')
 const plural = ['Lemons', 'Oranges', 'Grapes', 'Cherries', 'Kiwis', 'Blueberries']
 export function taskName(t: Task) {
   const name = `<b style="color:${colors[t.fruit]}">${plural[t.fruit]}</b>`
+  if (t.objective === 'cherries') return `Win with ${t.goal} ${name} total`
+  if (t.objective === 'blueberries') return `Win near ${name} on ${t.goal} spins`
   return t.kind === 'collect'
     ? `Collect ${t.goal} ${name}`
     : t.kind === 'include'
@@ -106,7 +109,7 @@ function payouts(hits: Hit[], r: typeof RULES, level: number) {
         )
         .join('')}</tr>`,
     ).join('')}</tbody></table></div>
-    <p>Extra is the coin surcharge per live crossing. Choose a fruit above to see its powers.</p>`
+    <p>Each matching fruit adds 5% per base tier to the streak. Wild substitutes add no tiers. Extra is the coin surcharge per live crossing. Choose a fruit above to see its powers.</p>`
 }
 export function gambleSummary(b: Gamble) {
   const name = b.overflow ? 'Overflow' : b.royal ? 'Royal' : 'Legendary'
@@ -137,6 +140,7 @@ export function breakdown(g: Game) {
         ) => `<article><b style="color:${colors[h.fruit]}">${hitName(h)}</b> ${h.tier ? `· ${h.tier} upgrade tier${h.tier === 1 ? '' : 's'}` : ''}
     ${h.wilds?.length ? `<p>Wild Cherry → ${FRUITS[h.fruit]} on wheel${h.wilds.length > 1 ? 's' : ''} ${h.wilds.map((i) => i + 1).join(', ')}</p>` : ''}
     ${h.zest ? `<p>Zest ×${h.zest} on this line</p>` : ''}
+    ${h.tierBonus ? `<p>Matching fruit +${h.tierBonus}%</p>` : ''}
     ${h.multiplier ? `<p>Wheel and task effects ×${h.multiplier} included</p>` : ''}
     ${h.royal ? `<p>Royal Fortune ×${h.royal} included</p>` : ''}
     ${h.echo ? `<p>${amount(h.gross - h.echo)} base + ${amount(h.echo)} from grape retriggers</p>` : ''}
@@ -147,7 +151,7 @@ export function breakdown(g: Game) {
       .join('') || '<p>No matching streaks.</p>'
   }
   ${r.offer?.overflow ? `<p>Overflow · ${exact(r.offer.overflow)} ${FRUITS[r.offer.fruit]} reserved for the next challenge.</p>` : ''}
-  ${r.completed.map((t) => `<p>Completed · ${taskName(t)} +${drop(t.fruit)}${t.reward}${t.bonus ? ' · Bonus ' + tankAmounts(t.bonus) : ''}${t.special ? '<br><b>' + boostDuration + ' · ' + boosts[t.fruit] + '</b>' : ''}</p>`).join('')}
+  ${r.completed.map((t) => `<p>Completed · ${taskName(t)} +${drop(t.fruit)}${t.reward}${t.bonus ? ' · Bonus ' + tankAmounts(t.bonus) : ''}${t.special ? '<br><b>' + durationText(t.fruit) + ' · ' + boosts[t.fruit] + '</b>' : ''}</p>`).join('')}
   ${r.expired.map((t) => `<p>Expired · ${taskName(t)}</p>`).join('')}
   <button class="primary" data-open="paytable">Paytable</button>`
 }
@@ -189,7 +193,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
   }
   return `<div class="identify ${dry ? 'dry' : ''}" style="--juice:${colors[f]}">${pic(f, tier, dry)}
     <div><h3>${FRUITS[f]}</h3><b>Wheel ${i + 1} · ${names[row]}</b>
-    <p>${drop(f)} ${dry ? 'Inactive · costs 0' : '+1 juice per crossing'}</p></div></div>
+    <p>${drop(f)} ${dry ? 'Inactive · costs 0' : '+' + (1 + base) + ' juice per crossing · +' + (5 * base) + '% on matches'}</p></div></div>
     <div class="growth" style="--juice:${colors[f]}">
       <div><b>${dry ? 'Shrivelled · Tier 0' : tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>${next === null ? 'Max tier' : `Next · ${amount(next)} ${drop(f)}`}</span></div>
       ${tier > base ? `<small>Base tier ${base} · Pump and Drain use this tier. The blue badge shows the boosted power.</small>` : ''}
@@ -201,7 +205,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
     ${dry ? '' : `<p><b>${UPGRADES[f]}</b> · ${powers[f]}</p><p>${tier ? '' : 'At Tier 1 · '}${effect(f, tier || 1, r, value)}</p>${orange ? `<p style="color:${colors[1]}">Includes +${orange.percent}% from Orange on wheel ${orange.wheel + 1} · ${names[orange.row]}</p>` : ''}`}
     <button class="guide-link" data-guide="${f}" data-tier="${tier || 1}">See ${FRUITS[f]} examples →</button>
     <p>${w.strip.filter((n) => n === f).length} of ${w.strip.length} symbols on this wheel. This copy keeps its own tier.</p>
-    <button class="primary" data-wheel="${i}" ${choosing ? 'hidden' : ''} ${w.cooldown ? 'disabled' : ''}>${w.cooldown ? 'Cooling down' : locked ? 'Unlock' : 'Lock'} wheel ${i + 1}</button>`
+    <button class="primary" data-wheel="${i}" ${choosing ? 'hidden' : ''} ${cooling(g, i) ? 'disabled' : ''}>${cooling(g, i) ? 'Cooling down' : locked ? 'Unlock' : 'Lock'} wheel ${i + 1}</button>`
 }
 export const modal = () => el<HTMLDialogElement>('#modal')
 let stopWatching: (() => void) | undefined

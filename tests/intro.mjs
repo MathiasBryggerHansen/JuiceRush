@@ -102,25 +102,19 @@ try {
   assert(await notice.isVisible())
   assert.match(await notice.innerText(), /Cherry task complete/i)
   assert.match(await notice.innerText(), /All Cherries wild/)
-  assert.match(await notice.innerText(), /Next regular turn only/i)
-  assert.match(await page.innerText('#spin-result'), /Next regular turn only · All Cherries wild/)
+  assert.match(await notice.innerText(), /2 regular spins/i)
+  assert.match(await page.innerText('#spin-result'), /2 regular spins · All Cherries wild/)
   await shot('reward')
   await page.click('#last')
-  assert.match(await page.innerText('#modal'), /Next regular turn only · All Cherries wild/)
-  // The dialog freezes the reward. Seek into its final fade and check the handoff.
-  const coverage = await notice.evaluate((reward) => {
-    const title = document.querySelector('.title-art')
-    for (const animation of [...reward.getAnimations(), ...title.getAnimations()]) {
-      animation.currentTime = 4900
-    }
-    const opacity = (el) => getComputedStyle(el).visibility === 'visible' ? Number(getComputedStyle(el).opacity) : 0
-    return opacity(reward) + opacity(title)
-  })
-  assert(coverage >= 0.99, 'The logo should return as the reward fades')
+  assert.match(await page.innerText('#modal'), /2 regular spins · All Cherries wild/)
+  // The permanent banner takes over when the transient notice ends.
+  await notice.evaluate(node => node.getAnimations().forEach(a => a.finish()))
+  await page.waitForSelector('#active-powers:visible')
+  assert.match(await page.innerText('#active-powers'), /Wild Cherries.*2 spins/is)
   await page.click('#close')
   await reload()
   assert(await notice.isHidden())
-  await page.waitForSelector('#task-help.boosted')
+  await page.waitForSelector('#active-powers:visible')
   await shot('boost')
   for (const [width, height] of [
     [320, 568],

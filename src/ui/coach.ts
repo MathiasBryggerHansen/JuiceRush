@@ -139,7 +139,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       'This spin costs ' + coinCost(g) + ' coins. Lines collect juice. Matches pay coins.',
     ])
     if (g.boosts?.length)
-      tips.push(['boost', '#task-help', 'Tap the gold heading above your tasks to review your boosts.'])
+      tips.push(['boost', '#active-powers', 'Tap the Legendary banner to see each power and its remaining spins.'])
     if (g.tasks.some((t) => t.kind === 'collect'))
       tips.push([
         'collect',
@@ -172,7 +172,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       tips.push([
         'special',
         '#tasks',
-        'Tap a gold bolt to see the boost you can earn for the following turn.',
+        'Tap Legendary to see the power you can earn and how long it lasts.',
       ])
     if (g.wheels.some((w) => w.module))
       tips.push([

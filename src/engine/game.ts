@@ -13,12 +13,13 @@ import {
   type LevelRoll,
   type Module,
 } from './modules'
-import { boost, specialTask } from './effects'
+import { newTask } from './tasks'
+import { advanceBoosts, boost, specialTask } from './effects'
 import { FRUITS, RULES, levelLength, modifier, pending, rulesFor, taskReward, taskWindow } from './levels'
 export { FRUITS, RULES } from './levels'
 import { bonusAmounts, challenge, makeOffer, collectionChance, type Offer, type Gamble } from './legendary'
 import { LINES, combinations } from './lines'
-import { collectionFruits } from './collection'
+import { collectionFruits, taskSupply } from './collection'
 export { LINES, NAMES, combinations } from './lines'
 
 export const UPGRADES = [
@@ -50,6 +51,7 @@ export interface Wheel {
 }
 export interface Task {
   special?: true
+  objective?: 'cherries' | 'blueberries'
   kind: 'collect' | 'include' | 'match'
   fruit: number
   goal: number
@@ -74,6 +76,7 @@ export interface Hit {
   wilds?: number[]
   royal?: number
   zest?: number
+  tierBonus?: number
   multiplier?: number
 }
 export interface Result {
@@ -108,6 +111,8 @@ export interface Game {
   echoCoins?: number
   freeSpins?: number
   boosts?: number[]
+  boostTurns?: number[]
+  supply?: ReturnType<typeof taskSupply>
   version: 4
   levelSpins: number
   cards: string[][]
@@ -139,12 +144,8 @@ function draw(g: Game, n: number) {
   return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n)
 }
 
-function task(kind: Task['kind'], fruit: number, g?: Game): Task {
-  let goal = [18, 14, 12, 10, 8, 6][fruit]
-  if (kind === 'include') goal = fruit < 3 ? 6 : 4
-  if (kind === 'match') goal = g && fruit < 3 && !draw(g, 3) ? 4 : 3
-  const left = kind === 'match' ? 10 : kind === 'include' ? 5 : 4
-  return { kind, fruit, goal, progress: 0, left, reward: taskReward({ kind, fruit, goal }, g) }
+function openingTask(kind: Task['kind'], fruit: number, goal: number, left: number): Task {
+  return { kind, fruit, goal, progress: 0, left, reward: taskReward({ kind, fruit, goal }) }
 }
 
 export function createGame(seed: number): Game {
@@ -161,7 +162,7 @@ export function createGame(seed: number): Game {
     pours: [],
     juice: [...RULES.start],
     lines: [0, 1, 2],
-    tasks: [task('collect', 3), task('include', 0), task('match', 2)],
+    tasks: [openingTask('collect', 3, 10, 4), openingTask('include', 0, 6, 5), openingTask('match', 2, 3, 10)],
     taskHistory: [],
     stats: { spins: 0, earned: 0, best: 0, presses: 0, completed: 0 },
     last: null,
@@ -191,6 +192,7 @@ export function createGame(seed: number): Game {
       cooldown: false,
     })
   }
+  g.supply = taskSupply(g)
   return g
 }
 
@@ -199,6 +201,7 @@ export function createRun(seed: number) {
   const g = createGame(seed)
   g.freeSpins = 3
   g.tasks[0].special = true
+  g.tasks[0].goal = 13
   return g
 }
 
@@ -234,10 +237,13 @@ export function collectionSources(g: Game) {
 export function collectionCounts(g: Game) {
   return collectionSources(g).map((cells) => cells.length)
 }
-// Round once per fruit after all wheel bonuses and Double Collect apply.
-export function collectCredit(g: Game, sources: Cell[]) {
-  const total = sum(sources.map(({ wheel }) => (g.wheels[wheel].module === 'harvest' ? 200 : 100)))
-  return Math.round((total * (boost(g, 2) ? 2 : 1)) / 100)
+// Only the physical fruit has intrinsic value. Basket extras still count once.
+export function collectCredit(g: Game, sources: Cell[], fruit: number) {
+  return sum(sources.map(({ wheel, row }) => {
+    const w = g.wheels[wheel]
+    const value = activeSymbol(w, row) === fruit ? 1 + tierAt(w, row) : 1
+    return value * (w.module === 'harvest' ? 2 : 1)
+  }))
 }
 
 // Per-fruit crossing values for historic balance comparisons and challenge bonuses.
@@ -267,7 +273,7 @@ export function coinCost(g: Game, lines = g.lines, bet = g.bet) {
 // cumulative goals get the additional credit from boosts and reel modules.
 export function regularTicket(g: Game) {
   const sources = collectionSources(g)
-  const out = sources.map((cells) => collectCredit(g, cells))
+  const out = sources.map((cells, f) => collectCredit(g, cells, f))
   for (const [i, w] of g.wheels.entries()) {
     if (w.module === 'fountain')
       w.strip.forEach((f, k) => {
@@ -278,6 +284,7 @@ export function regularTicket(g: Game) {
         if (activeSymbol(w, LINES[l][i]) >= 0) out.forEach((_, f) => out[f]++)
       }
   }
+  if (boost(g, 2)) out.forEach((value, f) => out[f] = cap(value * 3))
   return { sources, collected: out }
 }
 export function regularCollection(g: Game) {
@@ -335,9 +342,12 @@ export function toggleLine(g: Game, l: number) {
   }
   return true
 }
+export function cooling(g: Game, i: number) {
+  return g.wheels[i].cooldown && !(boost(g, 4) && !g.last?.offer && g.levelSpins < levelLength)
+}
 export function hold(g: Game, index: number) {
   const w = g.wheels[index]
-  if (!Number.isInteger(index) || !w || w.cooldown) return false
+  if (!Number.isInteger(index) || !w || cooling(g, index)) return false
   const at = g.locks.indexOf(index)
   if (at < 0) g.locks.push(index)
   else g.locks.splice(at, 1)
@@ -635,7 +645,7 @@ export function kiwiFlavor(g: Game, locks = g.locks) {
   // A Kiwi wheel pays each live position once, independently of paylines.
   for (const wheel of locks) {
     const w = g.wheels[wheel]
-    const amount = (w.module === 'kiwi' ? 4 : 0) + Number(boost(g, 4))
+    const amount = w.module === 'kiwi' ? 4 : 0
     if (!amount) continue
     const cells = visibleRows
       .map((row) => ({ wheel, row, fruit: activeSymbol(w, row) }))
@@ -682,7 +692,7 @@ export function matchPowers(g: Game, h: Hit) {
 }
 
 function winValue(h: Hit, r: typeof RULES) {
-  return r.base[h.fruit] * r.streak[h.length] * (h.zest ?? 1) * (h.royal ?? 1) * (h.multiplier ?? 1)
+  return (1 + (h.tierBonus ?? 0) / 100) * r.base[h.fruit] * r.streak[h.length] * (h.zest ?? 1) * (h.royal ?? 1) * (h.multiplier ?? 1)
 }
 
 export function canMimic(tier: number, fruit: number) {
@@ -717,7 +727,7 @@ export function lineHits(g: Game, line: number) {
       ? MAX_TIER
       : fruitTier(w, slot(w, rows[i])),
   )
-  const factor = (boost(g, 5) ? 2 : 1) * (line >= 3 && boost(g, 0) ? 3 : 1)
+  const factor = (boost(g, 5) ? 3 : 1) * (line >= 3 && boost(g, 0) ? 3 : 1)
   const best = Array.from({ length: path.length + 1 }, () => ({ value: 0, hits: [] as Hit[] }))
   for (let start = path.length - 3; start >= 0; start--) {
     best[start] = best[start + 1]
@@ -768,6 +778,7 @@ export function lineHits(g: Game, line: number) {
           paid: 0,
           bonus: empty(),
         }
+        if (tier) h.tierBonus = tier * 5
         if (wilds.length) h.wilds = [...wilds]
         if (amplified || bonus !== 1 || factor !== 1) {
           const streak = rulesFor(g).streak
@@ -828,12 +839,33 @@ function payCompletion(res: Result, fruit: number, payout: number, bonus: number
   })
 }
 
+// A 21-bit mask counts a physical Cherry once even on crossing paylines.
+export function taskCells(g: Game, h: Hit, objective: Task['objective']) {
+  if (!objective || h.blocked) return 0
+  let cells = 0
+  for (let i = h.start; i < h.start + h.length; i++) {
+    const row = LINES[h.line][i]
+    if (objective === 'blueberries') {
+      if (h.fruit === 5 || neighbors(g, i, row).some(c => c.fruit === 5)) return 1
+    } else if (activeSymbol(g.wheels[i], row) === 3) cells |= 1 << (i * 3 + row)
+  }
+  return cells
+}
+
+export function cellCount(bits: number) {
+  let n = 0
+  for (; bits; bits &= bits - 1) n++
+  return n
+}
+
 function advance(g: Game, res: Result, ticket: ReturnType<typeof regularTicket>, special: number[]) {
   g.tasks.forEach((t, index) => {
     const f = t.fruit
     if (t.kind === 'collect') t.progress += ticket.collected[f]
     if (t.kind === 'include') t.progress = ticket.sources[f].length
-    if (t.kind === 'match')
+    if (t.objective)
+      t.progress += cellCount(res.hits.reduce((bits, h) => bits | taskCells(g, h, t.objective), 0))
+    else if (t.kind === 'match')
       t.progress = Math.max(
         t.progress,
         0,
@@ -852,10 +884,7 @@ function advance(g: Game, res: Result, ticket: ReturnType<typeof regularTicket>,
       .map((_, i) => i)
       .filter((i) => !g.tasks.some((old) => old.fruit === i))
     const kind = t.kind === 'match' ? 'match' : draw(g, 2) ? 'collect' : 'include'
-    const fresh = task(kind, available[draw(g, available.length)], g)
-    fresh.left += modifier(g, 'time')
-    if (specialTask(g, index)) fresh.special = true
-    g.tasks[index] = fresh
+    g.tasks[index] = newTask(g, kind, available[draw(g, available.length)], specialTask(g, index))
   })
 }
 
@@ -978,7 +1007,7 @@ export function spin(g: Game, percent?: number): Result | null {
   }
   g.pours = []
   delete g.wager
-  rollWheels(g)
+  rollWheels(g, !bet && boost(g, 4))
   const scored = scoreBoard(playing, res.cost)
   res.combo = scored.combo
   res.hits = scored.hits
@@ -1024,9 +1053,7 @@ export function spin(g: Game, percent?: number): Result | null {
     advance(g, res, collection, special)
     g.taskHistory.push(income)
     if (g.taskHistory.length > taskWindow) g.taskHistory.shift()
-    const earned = res.completed.filter((t) => t.special).map((t) => t.fruit)
-    if (earned.length) g.boosts = earned
-    else delete g.boosts
+    advanceBoosts(g, res.completed)
   }
   coins += res.completed.length * taskCoins(g)
   for (const [i, w] of g.wheels.entries()) {
@@ -1105,10 +1132,10 @@ export function challengeBonus(
   const values = bonusAmounts(g, offer, stake)
   return completionBonus(bank, offer.fruit, values)
 }
-function rollWheels(g: Game) {
+function rollWheels(g: Game, noCooldown = false) {
   g.wheels.forEach((w, i) => {
     const held = g.locks.includes(i)
-    w.cooldown = held && w.module !== 'anchor'
+    w.cooldown = held && w.module !== 'anchor' && !noCooldown
     if (held) return
     const stops = stopsFor(w)
     w.stop = stops[draw(g, stops.length)]

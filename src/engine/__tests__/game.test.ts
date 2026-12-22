@@ -263,7 +263,7 @@ describe('streaks and holds', () => {
       const migrated = restore(serialize(g))!
       expect(migrated).toEqual(current)
       expect(spin(migrated)!.hits).toMatchObject([
-        { line: 4, fruit: 0, held: true, blocked: wheel === 1, paid: wheel === 1 ? 0 : 13 },
+        { line: 4, fruit: 0, held: true, blocked: wheel === 1, paid: wheel === 1 ? 0 : 14 },
       ])
     }
   })
@@ -568,11 +568,11 @@ describe('progression', () => {
     expect(juiceWheel(g, 0)).toEqual([])
     expect(spin(g)!.absorbed[3]).toBe(0)
   })
-  it('keeps upgraded straight Lemon wins at base value before the combo', () => {
+  it('credits intrinsic tiers on straight Lemon wins without Zest', () => {
     const g = fixed()
     g.wheels[0].tiers.fill(1)
     g.wheels[1].tiers.fill(1)
-    expect(spin(g)!.hits.map((h) => h.paid)).toEqual([24, 24, 24])
+    expect(spin(g)!.hits.map((h) => h.paid)).toEqual([26, 26, 26])
   })
   it('tracks chosen fruit before movement, pays on deadline and refreshes expired tasks', () => {
     const g = createGame(14)

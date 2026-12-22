@@ -1,4 +1,5 @@
 import {
+  cooling,
   empty,
   landedBoard,
   MAX_TIER,
@@ -60,8 +61,10 @@ function validBonus(f: number, bonus: number[] | undefined, amount: number | num
 }
 const validBoosts = (xs?: number[]) =>
   xs === undefined ||
-  (Array.isArray(xs) && xs.length <= 3 && xs.every(fruit) && new Set(xs).size === xs.length)
+  (Array.isArray(xs) && xs.length <= 6 && xs.every(fruit) && new Set(xs).size === xs.length)
 const task = (t: Task) =>
+  (t.objective === undefined || (t.kind === 'match' &&
+    ((t.objective === 'cherries' && t.fruit === 3) || (t.objective === 'blueberries' && t.fruit === 5)))) &&
   (t.special === undefined || t.special === true) &&
   ['collect', 'include', 'match'].includes(t.kind) &&
   fruit(t.fruit) &&
@@ -146,6 +149,7 @@ for (const n of RULES.zest)
         recordedZest.add(1 + ((n - 1) * scale * (100 + tier * rate)) / 100)
 const hit = (h: Hit) =>
   fruit(h.fruit) &&
+  (h.tierBonus === undefined || h.tierBonus === 5 * h.tier) &&
   (h.multiplier === undefined || (Number.isFinite(h.multiplier) && h.multiplier >= 1)) &&
   [h.start, h.length, h.tier, h.line, h.gross, h.echo, h.fee, h.paid].every(uint) &&
   h.line < 5 &&
@@ -263,6 +267,10 @@ export function restore(raw: string | null): Game | null {
           r?.offer ||
           g.boosts)) ||
       !validBoosts(g.boosts) ||
+      (g.boostTurns !== undefined && !list(g.boostTurns, 6, (n, f) =>
+        uint(n) && !!n === !!g.boosts?.includes(f))) ||
+      (g.supply !== undefined && (!list(g.supply.fruit, 6) || !list(g.supply.juice, 6) ||
+        !Number.isFinite(g.supply.wild) || g.supply.wild < 0 || g.supply.wild > 5)) ||
       !flag(g.sound) ||
       !list(g.juice, 6) ||
       (g.withdrawn !== undefined && !list(g.withdrawn, 6)) ||
@@ -295,7 +303,7 @@ export function restore(raw: string | null): Game | null {
       ) ||
       !Array.isArray(g.locks) ||
       new Set(g.locks).size !== g.locks.length ||
-      !g.locks.every((i) => uint(i) && i < g.wheels.length && !g.wheels[i].cooldown) ||
+      !g.locks.every((i) => uint(i) && i < g.wheels.length && !cooling(g, i)) ||
       !Array.isArray(g.pours) ||
       g.pours.length > 21 ||
       !g.pours.every(

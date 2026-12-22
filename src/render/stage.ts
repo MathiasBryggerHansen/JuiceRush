@@ -588,7 +588,7 @@ export class Stage {
     const g = this.beam.clear()
     const nodes = LINES[this.line].map((r, i) => this.pos(i, r)).slice(this.start, this.end)
     const w = this.size * 0.047
-    const tint = this.active ? this.beamTint : 0x00eaff
+    const tint = this.line >= 3 && this.game.boosts?.includes(0) && !this.game.last?.offer ? 0xffea32 : this.active ? this.beamTint : 0x00eaff
     // Blur only the outer stroke so the core and pulsing markers stay sharp.
     const stroke = (layer: Graphics, color: number, width: number, alpha: number) => {
       layer.moveTo(nodes[0].x, nodes[0].y)
@@ -937,7 +937,7 @@ export class Stage {
       cells.forEach(({ wheel, row }, j) => {
         const delay = (stagger * j) / cells.length
         const to = {
-          x: box.x + box.width * Math.min(1, (start + j + 1) / t.goal),
+          x: box.x + box.width * Math.min(1, (start + (total - start) * (j + 1) / cells.length) / t.goal),
           y: box.y + box.height / 2,
         }
         if (symbol(g.wheels[wheel], row) !== t.fruit) baskets.push({ wheel, row, f: t.fruit, to })

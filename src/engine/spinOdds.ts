@@ -2,7 +2,7 @@ import { boost } from './effects'
 import {
   FRUITS, LINES, MAX_TIER, WILD_ORDER, activeSymbol, lineHits, overflowRisks, slot,
   completionBonus, regularTicket, spinBalances, stakeAmount,
-  type Game, type Wheel,
+  cellCount, taskCells, type Task, type Game, type Wheel,
 } from './game'
 import { triggerRates } from './legendary'
 import { levelLength, rulesFor } from './levels'
@@ -10,7 +10,8 @@ import { fruitTier, stopsFor } from './modules'
 
 // A line can pay at most twice. Store its longest paid length per fruit in six
 // three-bit fields, so repeated matches on crossing lines get just one roll.
-function lineTable(g: Game, line: number, stops: number[][]) {
+const outcomeUnit = 2 ** 18
+function lineTable(g: Game, line: number, stops: number[][], objective?: Task['objective']) {
   const rows = LINES[line]
   const hasWild = boost(g, 3) || g.wheels.some(w => w.module === 'wild' ||
     w.strip.some((f, k) => f === 3 && fruitTier(w, k) > 0))
@@ -31,7 +32,8 @@ function lineTable(g: Game, line: number, stops: number[][]) {
       const berries = hasWild ? [0, 1, 2].map(r => activeSymbol(w, r) === 5 ? fruitTier(w, slot(w, r)) : 0) : []
       const oranges = hasWild ? [0, 1, 2].map(r => activeSymbol(w, r) === 1 ? fruitTier(w, slot(w, r)) : 0) : []
       const zest = hasWild && fruit === 0 && (line >= 3 || w.module === 'lemonade') ? tier : 0
-      const key = [mask, zest, ...berries, ...oranges].join()
+      const adjacent = objective === 'blueberries' ? [0,1,2].map(r => Number(activeSymbol(w, r) === 5)) : []
+      const key = [mask, hasWild ? w.tiers[slot(w, row)] : 0, Number(dryWild), ...adjacent, zest, ...berries, ...oranges].join()
       if (!bySymbol.has(key)) {
         bySymbol.set(key, symbols.length)
         symbols.push({ wheel: w, mask, berries: berries.some(Boolean), oranges: oranges.some(Boolean), zest: !!zest })
@@ -80,19 +82,22 @@ function lineTable(g: Game, line: number, stops: number[][]) {
     let key = 0
     for (let j = 0; j < i; j++) {
       const s = columns[j].symbols[path[j]]
-      const source = (powers | (s.oranges ? near(powers) : 0)) & (1 << j)
+      const taskRange = objective === 'blueberries' ? near(keep) : objective ? keep : 0
+      const source = (taskRange | contested | powers | (s.oranges ? near(powers) : 0)) & (1 << j)
       key = key * 128 + (source ? 64 + path[j] : keep & (1 << j) ? s.mask : 0)
     }
     const cached = seen[i].get(key)
     if (cached !== undefined) return cached
     if (i === 7) {
       for (let j = 0; j < i; j++) board.wheels[j] = columns[j].symbols[path[j]].wheel
-      let code = 0
+      let code = 0, cells = 0
       for (const h of lineHits(board, line)) {
+        if (objective) cells |= taskCells(board, h, objective)
         const shift = h.fruit * 3
         const old = (code >> shift) & 7
         if (!h.blocked && h.length > old) code += (h.length - old) << shift
       }
+      code += cells * outcomeUnit
       seen[i].set(key, code)
       return code
     }
@@ -118,19 +123,19 @@ function availableStakes(g: Game) {
   const bank = spinBalances(g)
   const { sources, collected } = regularTicket(g)
   const amounts = bank.map((n, f) => n + collected[f])
-  const matches: { f: number; goal: number; bonus: number[] }[] = []
+  const matches: { f: number; goal: number; bonus: number[]; objective?: Task["objective"] }[] = []
   for (const t of g.tasks) {
     const f = t.fruit
     const bonus = completionBonus(bank, f, rulesFor(g).taskBonus)
     bonus[f] = t.reward
-    if (t.kind === 'match') matches.push({ f, goal: t.goal, bonus })
+    if (t.kind === 'match') matches.push({ f, goal: t.goal - (t.objective ? t.progress : 0), bonus, objective: t.objective })
     else if ((t.kind === 'include' ? sources[f].length : t.progress + collected[f]) >= t.goal)
       bonus.forEach((v, i) => amounts[i] += v)
   }
   const eligible = amounts.map(n => !!stakeAmount(n))
   if (eligible.every(Boolean)) return
-  return (fruit: number, lengths: number[]) => eligible[fruit] ||
-    matches.some(({ f, goal, bonus }) => lengths[f] >= goal && stakeAmount(amounts[fruit] + bonus[fruit]))
+  return (fruit: number, lengths: number[], cells: number) => eligible[fruit] ||
+    matches.some(({ f, goal, bonus, objective }) => (objective ? cellCount(cells) : lengths[f]) >= goal && stakeAmount(amounts[fruit] + bonus[fruit]))
 }
 
 export function spinOdds(g: Game) {
@@ -141,7 +146,8 @@ export function spinOdds(g: Game) {
   const lengths = FRUITS.map(() => 0)
   const rates = FRUITS.map((_, f) => triggerRates(f, risks).rates)
   const stops = g.wheels.map((w, i) => g.locks.includes(i) ? [w.stop] : stopsFor(w))
-  const [a, b, c] = g.lines.map(l => lineTable(g, l, stops))
+  const objective = eligible ? g.tasks.find(t => t.objective)?.objective : undefined
+  const [a, b, c] = g.lines.map(l => lineTable(g, l, stops, objective))
   // Advance all three lines with the SAME physical stop. Independent line
   // probabilities would double count shared cells and correlated reel stops.
   let states = new Map([[0, 1]])
@@ -168,13 +174,14 @@ export function spinOdds(g: Game) {
           }
           if (!eligible) sum += count * (1 - miss)
           else {
+            const cells = Math.floor(x[j] / outcomeUnit) | Math.floor(y[j] / outcomeUnit) | Math.floor(z[j] / outcomeUnit)
             // makeOffer resolves ties by descending fruit id. A roll with no
             // stake still consumes the opportunity for later fruit.
             for (let len = 7; len >= 3; len--) {
               for (let f = 5; f >= 0; f--) {
                 if (lengths[f] !== len) continue
                 const p = rates[f][len - 3] / 100
-                if (eligible(f, lengths)) sum += count * miss * p
+                if (eligible(f, lengths, cells)) sum += count * miss * p
                 miss *= 1 - p
               }
             }

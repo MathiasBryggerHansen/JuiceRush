@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
 const {
-  module: { createGame, spin, hold, cost, juiceWheel,RULES },
+  module: { createGame, spin, hold, cost, regularCollection, juiceWheel,RULES },
 } = await runnerImport('./src/engine/game.ts')
 await mkdir('.artifacts', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -74,7 +74,7 @@ async function checkReplacement(index) {
   const task = (await read()).tasks[index]
   const card = page.locator('.task').nth(index)
   assert.equal(await card.getAttribute('data-fruit'), String(task.fruit))
-  const label = { collect: 'Total', include: 'Last', match: 'Best' }[task.kind]
+  const label = task.objective ? 'Total' : { collect: 'Total', include: 'Last', match: 'Best' }[task.kind]
   assert.equal(await card.locator('.counter').innerText(), `${label} 0/${task.goal}`)
   assert.equal(await card.locator('[aria-label$="spins left"]').getAttribute('aria-label'), `${task.left} spins left`)
 }
@@ -357,12 +357,12 @@ try {
   assert.match(await text('.power-guide h3'), /Wild Cherry/i)
   assert.equal(await page.locator('.power-guide').getAttribute('data-level'), '1')
   await click('#close')
-  const collected = g.tasks[0].progress + cost(g)[3]
+  const collected = g.tasks[0].progress + regularCollection(g)[3]
   await click('#spin')
   assert.equal(await page.locator('#spin').isDisabled(), true)
   const result = spin(g)
   assert.deepEqual(result.flavor, [0, 1, 1, 0, 0, 1])
-  assert.equal(result.coinWin, 150)
+  assert.equal(result.coinWin, 158)
   assert.deepEqual(await read(), g, 'outcome must be committed even mid-spin')
   await page.waitForFunction(() => window.rolling > 0)
   assert.equal(await text('.task .counter span'), 'Total ' + collected + '/10')
@@ -380,7 +380,7 @@ try {
   await done()
   assert.equal(await page.evaluate(() => window.rolling), 0)
   assert((await page.evaluate(() => window.audioPeak)) > 0.01, 'expected synthesized audio during play')
-  assert.equal(await text('#won'), '150')
+  assert.equal(await text('#won'), '158')
   assert.equal(await page.locator('.hold').first().isDisabled(), true)
   await click('#paytable')
   assert.equal(await page.locator('.power .enhanced').count(), 6)
@@ -398,12 +398,12 @@ try {
   assert.match(await text('.demo-result'), /\+100 coins/)
   await click('[data-power="2"]')
   assert.match(await text('.power-guide h3'), /Fruit Basket/i)
-  assert.match(await text('.demo-result'), /Grape, Lemon, Orange, Cherry, Kiwi, Blueberry/)
+  assert.match(await text('.demo-result'), /Lemon, Orange, Cherry, Kiwi, Blueberry/)
   await click('[data-scenario="1"]')
   assert.match(await text('.demo-result'), /Collect · 18 fruit/)
   await shot('basket-guide')
   await click('[data-level-choice="1"]')
-  assert.match(await text('.demo-result'), /Grape, Lemon, Orange/)
+  assert.match(await text('.demo-result'), /Lemon, Orange/)
   assert.equal(await page.locator('.basket-demo > div .fruit').count(), 3)
   await click('[data-power="1"]')
   assert.match(await text('.demo-result'), /×3 → ×3.4/)
@@ -420,10 +420,10 @@ try {
   await click('[data-scenario="0"]')
   assert.match(await text('.demo-result'), /12 → 72/)
   await click('[data-power="0"]')
-  assert.match(await text('.demo-result'), /12 → 96/)
+  assert.match(await text('.demo-result'), /12 → 120/)
   await click('[data-level-choice="0"]')
   await click('[data-scenario="1"]')
-  assert.match(await text('.demo-result'), /36 → 54/)
+  assert.match(await text('.demo-result'), /36 → 57/)
   await click('.power-guide summary')
   assert(await page.locator('.power-guide details p').isVisible())
   await click('[data-page="legendary"]')
@@ -433,7 +433,7 @@ try {
   assert.match(await text('.prizes'), /Top · Wheels 1–4 · 4 Cherries/)
   await shot('prizes')
   await click('[data-open="last"]')
-  assert.match(await text('.details'), /150 gross/)
+  assert.match(await text('.details'), /158 gross/)
   assert.match(await text('.details'), /Absorbed/)
   await click('#close')
   // Hold the opening voice until after reset. Only the new run should announce.
@@ -545,7 +545,7 @@ try {
   assert.equal(await lemonTask.locator('.next').innerText(), 'Next ' + (cost(baskets)[0] + 5) + '/6')
   assert.match(await lemonTask.getAttribute('title'), /Includes \+5 from baskets/)
   await click('.cell[data-i="5"][data-r="1"]')
-  assert.match(await text('.inspector'), /Grape, Lemon, Orange, Cherry, Kiwi, Blueberry/)
+  assert.match(await text('.inspector'), /Lemon, Orange, Cherry, Kiwi, Blueberry/)
   assert.match(await text('.inspector'), /Max tier/i)
   assert.doesNotMatch(await text('.inspector'), /Next ·/i)
   await click('#close')

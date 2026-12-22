@@ -9,7 +9,6 @@ import {
   juiceWheel,
   lockPreview,
   press,
-  RULES,
   spin,
   sum,
   withdrawPreview,
@@ -48,11 +47,11 @@ describe('dynamic task prizes', () => {
     g.taskHistory = [9000, 0, 3000, 2000, 0, 8000, 6000, 0, 1000, 1000000]
     expect(typicalWin(g.taskHistory)).toBe(2500)
     expect(g.tasks.map(t => taskReward(t, g))).toEqual([
-      25 * RULES.taskPercent, 25 * RULES.taskPercent, 25 * RULES.matchPercent,
+      42, 36, 105, // Never exceed 150% of the level minimum before cards.
     ])
     expect(g.taskHistory[0]).toBe(9000)
     g.cards = [['tasksUp', 'Lemon']]
-    expect(taskReward(g.tasks[0], g)).toBe(Math.round(25 * RULES.taskPercent * 1.35))
+    expect(taskReward(g.tasks[0], g)).toBe(Math.round(28 * 1.125 * 1.5 * 1.35))
   })
   it('quotes simultaneous replacements from prior spins, then records only match and Kiwi income', () => {
     const g = createGame(1)
@@ -70,7 +69,7 @@ describe('dynamic task prizes', () => {
     expect(result.total).toBeGreaterThan(earned)
     expect(g.taskHistory).toEqual([4000, 4000, 4000, 4000, 0, 0, 0, 0, 0, earned])
     expect(g.tasks.map(t => t.reward)).toEqual([
-      20 * RULES.taskPercent, 20 * RULES.taskPercent, 20 * RULES.matchPercent,
+      ...g.tasks.map(t => Math.round(taskReward(t) * 1.5)),
     ])
     const loaded = restore(serialize(g))!
     expect(loaded).toEqual(g)
@@ -78,7 +77,7 @@ describe('dynamic task prizes', () => {
     loaded.tasks[0].goal = 1
     loaded.juice.fill(100)
     const paid = spin(loaded)!.completed[0]
-    expect(paid.reward).toBe(20 * RULES.taskPercent)
+    expect(paid.reward).toBe(g.tasks[0].reward)
   })
   it('excludes free spins and challenges, counts zeroes and rejects invalid saved histories', () => {
     const g = createRun(52)
@@ -190,7 +189,7 @@ describe('persistent level progression', () => {
     }
     expect(g.cards.flat()).toContain('tasksDown')
     expect(match.reward).toBe(70)
-    expect(taskReward(match, g)).toBe(Math.round(70 * 3 * 1.375 * 0.65))
+    expect(taskReward(match, g)).toBe(Math.round(70 * 1.5 * 1.375 * 0.65))
     expect(restore(serialize(g))).toEqual(g)
   })
   it('settles an offer from spin 20 before drafting on either resolution path', () => {

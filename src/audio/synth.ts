@@ -146,6 +146,10 @@ export class Synth {
     this.tone(hz * 2.01, hz * 2, 0.56, 0.115, 'sine', 0.013, pan)
     this.tone(hz * 3.94, hz * 3.94, 0.18, 0.052, 'sine', 0.012, pan)
   }
+  legendarySpin() {
+    for (const [i, hz] of [523, 784, 1047].entries())
+      this.tone(hz, hz * 1.01, 0.21, 0.095, 'sine', 0.045 * i)
+  }
   glug(up = true) {
     for (let i = 0; i < 4; i++) {
       const f = 220 + i * 48

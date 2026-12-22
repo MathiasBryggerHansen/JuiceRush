@@ -9,7 +9,7 @@ import {
   withdrawPreview,
   sum,
   activeSymbol,
-  regularCollection,
+  collectionCounts,
   spinLevel,
   setBet,
   overflowRisks,
@@ -174,7 +174,7 @@ describe('level spin', () => {
           const w = structuredClone(g)
           w.wheels[1].stop = a
           w.wheels[3].stop = b
-          const hits = regularCollection(w)[levelFruit(w)]
+          const hits = collectionCounts(w)[levelFruit(w)]
           expected[goals.filter((t) => hits >= t).length - 1]++
         }
       levelOdds(g, stake).forEach((p, i) => expect(p).toBeCloseTo(expected[i] / 225, 12))

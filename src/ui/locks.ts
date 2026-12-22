@@ -1,6 +1,7 @@
 import './locks.css'
 import { perkLabel, upgradeArt } from './perks'
 import {
+  cooling,
   concentrate,
   canPreviewJuice,
   canWithdraw,
@@ -110,6 +111,7 @@ export function renderLocks(
     const base = w.tiers[k],
       tier = displayTier(w, k),
       dry = w.dry?.[k]
+    cell.classList.toggle('wild-aura', !dry && f === 3 && (!busy || g.locks.includes(i)))
     const candidate = plans[i]
     const pump = candidate && 'shortfalls' in candidate ? candidate : undefined
     const t = candidate?.transfers.find((t) => t.row === row)
@@ -117,10 +119,11 @@ export function renderLocks(
     const text = `${FRUITS[f]} on wheel ${i + 1}, ${['top', 'middle', 'bottom'][row]}`
     const status = dry ? 'shrivelled, inactive until Tier 1' : tier ? 'tier ' + tier : 'fresh'
     let details = tier > base ? `power tier ${tier}, base tier ${base}` : status
+    if (!dry) details += ', ' + (base + 1) + ' juice per crossing, +' + (base * 5) + '% when matched'
     if (f === 2 && tier)
       details +=
-        ', collects 1 of each per line · ' +
-        collectionFruits(f, tier)
+        ', basket extras · ' +
+        collectionFruits(f, tier).slice(1)
           .map((id) => FRUITS[id])
           .join(', ')
     const orange = tier && concentrate(g, i, row)
@@ -173,7 +176,7 @@ export function renderLocks(
   if (confirming) reels[focus].prepend(cancel)
   many('.hold').forEach((b, i) => {
     const locked = g.locks.includes(i),
-      wait = !choosing && g.wheels[i].cooldown
+      wait = !choosing && cooling(g, i)
     const plan = plans[i]
     const target = !!plan
     reels[i].classList.toggle('held', locked)
@@ -277,7 +280,7 @@ export function beginPour(transfers: Transfer[]) {
 // Overlay the existing tank forecasts without buying a lock or changing a ticket.
 export function previewFlavor(g: Game, hover = -1) {
   const locks =
-    hover >= 0 && !g.wheels[hover].cooldown && !g.locks.includes(hover) ? [...g.locks, hover] : g.locks
+    hover >= 0 && !cooling(g, hover) && !g.locks.includes(hover) ? [...g.locks, hover] : g.locks
   const { income, sources } = kiwiFlavor(g, locks)
   const gauges = el('#gauges')
   gauges.querySelectorAll('.flavor-cell').forEach((node) => node.remove())
