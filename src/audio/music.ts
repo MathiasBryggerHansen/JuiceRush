@@ -1,4 +1,5 @@
 import voiceUrl from '../assets/juicerush.wav'
+import { musicLoudness } from './loudness'
 import { arrangements, challengeDuration } from './timing'
 
 const clips = import.meta.glob<string>('../assets/jackpot/**/*.mp3', {
@@ -64,6 +65,7 @@ export class Music {
   private alternate = false
   private output?: GainNode
   private backing?: GainNode
+  private meter?: { node: AnalyserNode; samples: Float32Array<ArrayBuffer>; peak: number; time: number }
   private voiceClock?: () => number
   private introId = 0
   private readonly recording?: Promise<AudioBuffer | undefined>
@@ -114,6 +116,26 @@ export class Music {
 
   get beat() {
     return this.timing.beat
+  }
+
+  // Tap only the music, before master volume and away from coins, reels and voice.
+  get loudness() {
+    const cue = this.rolling?.name ?? this.theme
+    if (!cue || this.backing?.context.state !== 'running') return
+    const ctx = this.backing.context
+    if (!this.meter) {
+      const node = ctx.createAnalyser()
+      this.backing.connect(node)
+      this.meter = { node, samples: new Float32Array(node.fftSize), peak: 0, time: ctx.currentTime }
+    }
+    const meter = this.meter
+    meter.node.getFloatTimeDomainData(meter.samples)
+    const now = ctx.currentTime
+    // Catch attacks immediately and let them trail off over a few frames.
+    const decay = Math.exp(-(now - meter.time) / 0.1)
+    meter.time = now
+    meter.peak = Math.max(musicLoudness(meter.samples, levels[cue]), meter.peak * decay)
+    return meter.peak
   }
 
   // Fractional beats from the cue's downbeat. Count backwards to the

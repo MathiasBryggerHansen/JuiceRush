@@ -72,7 +72,7 @@ Each step lowers the collection thresholds by one, down to a minimum of one for 
 
 Choose from three upgrades and install one on a reel. There are **36 upgrades** across Uncommon, Rare, Epic and Legendary. Fill empty reels first. Once all seven are full you can replace any one. Drain leaves the upgrade in place. The result and installation survive reload. Finally choose a level card to change the rules of the run. The card preview includes the next ticket price.
 
-The [nine environments](src/assets/ARTWORK.md#level-environments) progress from palms, waterfalls and volcanic shores to floating islands and fractured skies. From Level 5, the scenery glitches on the beat. The distortion swells and recedes over four bars, with wider, brighter slices at the peak. Beyond Level 9 the last four scenes cycle with new colors and increasing distortion. The system reduced-motion setting disables drifting particles, animated glitches and sweeping light.
+The [nine environments](src/assets/ARTWORK.md#level-environments) progress from palms, waterfalls and volcanic shores to floating islands and fractured skies. From Level 5, the scenery glitches on the beat. The distortion swells and recedes over four bars. Loud passages produce more slices and push them farther across the sky, even between beats. Only the music drives this response. Beyond Level 9 the last four scenes cycle with new colors and increasing distortion. The system reduced-motion setting disables drifting particles, animated glitches and sweeping light.
 
 ## Completion bonuses
 

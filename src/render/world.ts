@@ -73,7 +73,7 @@ let surge = 0
 let celebrationTime: number | undefined
 let light: LightWave | undefined
 let challengeStart = -Infinity
-let music: Pick<Music, 'beat' | 'beatPosition'>
+let music: Pick<Music, 'beat' | 'beatPosition' | 'loudness'>
 
 export function setMusicClock(clock: typeof music) {
   music = clock
@@ -127,7 +127,7 @@ function paint(now: number) {
     const left = (image.naturalWidth - sw) / 2
     // Sample displaced horizontal slices of the actual landscape, kept
     // behind the entire machine. More fragments break loose each level.
-    const { phase, slices, shift, opacity } = glitchFrame(level, time / music.beat, music.beatPosition)
+    const { phase, slices, shift, opacity } = glitchFrame(level, time / music.beat, music.beatPosition, music.loudness)
     ctx.globalAlpha = Math.min(0.86, opacity + surge * 0.24)
     for (let i = 0; i < slices; i++) {
       const y = wrap(Math.sin(i * 37 + phase * 5.4) * 453.8)
