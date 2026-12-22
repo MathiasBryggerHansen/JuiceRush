@@ -9,6 +9,8 @@ page.setDefaultTimeout(20000)
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 const banner = page.locator('#active-powers')
+const phoenixVisible = () => page.locator('#spin').evaluate(button =>
+  getComputedStyle(button, '::before').backgroundImage.includes('phoenix'))
 async function load(g) {
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
   await page.reload()
@@ -18,6 +20,7 @@ async function load(g) {
 try {
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#spin:enabled')
+  assert.equal(await phoenixVisible(), false)
   const g = createGame(12)
   g.juice[0] = 270
   g.boosts = [0,1,2,3,4,5]
@@ -29,6 +32,12 @@ try {
   })
   g.wheels[0].cooldown = true
   await load(g)
+  assert.equal(await phoenixVisible(), true)
+  const glow = () => page.locator('#spin').evaluate(button => getComputedStyle(button, '::after').animationName)
+  assert.equal(await glow(), 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  assert.equal(await glow(), 'phoenix-fire')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   assert.equal(await page.locator('.hold').first().isEnabled(), true)
   assert.match(await banner.innerText(), /last spin/i)
   assert.equal(await page.locator('.wild-aura').count(), 4)
@@ -67,14 +76,17 @@ try {
   assert(result.last.collected[3] > 0)
   assert.equal(result.tasks[0].progress, 0)
   assert.equal(result.tasks[0].left, 3)
+  assert.equal(await phoenixVisible(), false)
   const paused = createGame(52)
   assert(spin(paused).offer)
   paused.boosts = [1,5]
   paused.boostTurns = [0,2,0,0,0,1]
   await load(paused)
   assert.match(await banner.innerText(), /paused/i)
+  assert.equal(await phoenixVisible(), false)
   await page.click('#decline')
   assert.match(await banner.innerText(), /active/i)
+  assert.equal(await phoenixVisible(), true)
   await page.click('#spin')
   await page.click('#skip')
   await page.waitForSelector('#spin:enabled')

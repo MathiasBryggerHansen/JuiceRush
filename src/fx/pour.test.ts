@@ -1,6 +1,19 @@
 import { expect, it } from 'vitest'
 import { createGame, hold, lockPreview } from '../engine/game'
-import { pourSequence } from './pour'
+import { loadLevel, pourSequence } from './pour'
+
+it('shows a visible drop for a partial Pump at every tier', () => {
+  expect(loadLevel(0)).toBe(0)
+  for (const balance of [45, 200, 500, 1350, 4000]) {
+    const g = createGame(42)
+    g.juice[0] = balance
+    const remaining = lockPreview(g, 1).juice[0]
+    expect(remaining).toBeGreaterThan(0)
+    expect(loadLevel(balance) - loadLevel(remaining)).toBeGreaterThan(0.05)
+  }
+  expect(loadLevel(10000)).toBeGreaterThan(loadLevel(5000))
+  expect(loadLevel(Number.MAX_SAFE_INTEGER)).toBeLessThanOrEqual(1)
+})
 
 function plan(amount: number) {
   const g = createGame(42)

@@ -214,21 +214,23 @@ export function renderLocks(
   })
   el('#gauges').innerHTML = gauges.join('')
   many('.tank').forEach((tank, f) => {
-    const delta = (plan?.juice[f] ?? g.juice[f]) - g.juice[f]
+    const balance = g.juice[f]
+    const after = plan?.juice[f] ?? balance
+    const delta = after - balance
+    const preview = delta < 0 && !committing
     tank.classList.remove('drained', 'flavored')
     tank.classList.toggle('forecast', !!delta)
     tank.classList.toggle('returning', !!delta && draining)
-    if (delta < 0 && !committing) {
-      // The glass saturates at high balances. Stripe the fraction of the visible juice being spent.
-      const fill = loadLevel(g.juice[f]) * 100
+    if (preview) {
+      const fill = loadLevel(balance) * 100
       tank.style.setProperty('--filled', fill + '%')
-      tank.style.setProperty('--spent', (-delta / g.juice[f]) * fill + '%')
+      tank.style.setProperty('--spent', fill - loadLevel(after) * 100 + '%')
     } else {
       tank.style.removeProperty('--filled')
       tank.style.removeProperty('--spent')
     }
     tank.querySelector('.spend')!.textContent = delta ? (delta > 0 ? '+' : '−') + amount(Math.abs(delta)) : ''
-    renderBalance(tank, g.juice[f],g)
+    renderBalance(tank, balance, g, preview ? after : undefined)
   })
   if (!busy && !choosing) previewFlavor(playing)
   return projected

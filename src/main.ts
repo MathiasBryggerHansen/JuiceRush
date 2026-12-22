@@ -1,7 +1,7 @@
 import './ui/treasures.css'
-import { bets, install, levelFruit, type Module } from './engine/modules'
+import { install, levelFruit, type Module } from './engine/modules'
 import { levelPanel, upgradePanel } from './ui/levels'
-import { chooseCard, pending, levelLength, levelOf } from './engine/levels'
+import { chooseCard, pending, levelLength, levelOf, levelTarget, targetMissed } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
 import './ui/panels.css'
@@ -10,8 +10,6 @@ import { legendaryLayout, previewOdds, showProgress, showCrossings } from './ui/
 import { Synth } from './audio/synth'
 import {
   affordable,
-  coinCost,
-  setBet,
   spinLevel,
   empty,
   pressValue,
@@ -138,9 +136,8 @@ function panel(name: string) {
       `
     <div class="notice">${coin} <b>${game.coins.toLocaleString('en-US')} coins</b> · ${game.stats.spins} spins</div>
     <p>Matches pay coins. Your selected lines collect juice for Pump and challenges. Drain sells fruit for coins.</p>
-    <h3>Regular spin bet</h3>
-    <div class="stake-strip">${bets.map((n) => `<button data-bet="${n}" aria-pressed="${game.bet === n}" ${busy || game.freeSpins || game.last?.offer || pending(game) || (n > 1 && coinCost(game, game.lines, n) > game.coins) ? 'disabled' : ''}>×${n}<br><small>${coinCost(game, game.lines, n)} coins</small></button>`).join('')}</div>
-    <p>Higher bets multiply ticket cost and match winnings. Collection stays the same. Free spins and challenges always use ×1.</p>
+    <h3>Level score · ${game.levelScore.toLocaleString('en-US')}</h3>
+    <p>Each coin from a direct match on a paid spin adds one point. Spending coins keeps your score intact. Score resets each level.</p>
     <p>Save coins for an upgrade spin every 20 regular spins. A free stake is always available.</p>`,
       'details',
     )
@@ -162,12 +159,14 @@ function panel(name: string) {
   if (name === 'reels') showReels(game)
   if (name === 'help' || name === 'tasks') void showGuide(name)
   if (name === 'last') openDialog('Spin breakdown', breakdown(game), 'details')
-  if (name === 'restart' || name === 'empty')
+  if (name === 'restart' || name === 'empty' || name === 'miss')
     openDialog(
-      name === 'empty' ? 'No lives left' : 'Restart run?',
+      name === 'miss' ? 'Level ' + levelOf(game) + ' · Target missed' : name === 'empty' ? 'No lives left' : 'Restart run?',
       `${name === 'empty' ? '<p>You can’t afford a spin. Restart with three fresh strawberries or cancel to review your options.</p>' : ''}
+      ${name === 'miss' ? '<p>You scored <b>' + game.levelScore.toLocaleString('en-US') + '</b> of ' + levelTarget(game).toLocaleString('en-US') + ' points in 20 spins. Your run has ended.</p>' : ''}
+      <p>Start a new run. From Level 3, score 1,000 on Normal or 1,500 on Hard. Targets double each level.</p>
       <p>This erases your current run, including all juice, upgrades, tasks and stats. Sound preferences are kept.</p>
-    <div class="decide"><button id="cancel" class="secondary">Cancel</button><button id="confirm" class="primary">Restart</button></div>`,
+    <div class="decide"><button id="cancel" class="secondary">Cancel</button><button id="confirm" class="primary">Normal</button><button id="confirm-hard" class="secondary">Hard</button></div>`,
       'confirm',
     )
 }
@@ -275,6 +274,7 @@ async function playUpgrade(stake: number) {
 
 async function commit() {
   if (!ready || busy || choosing) return
+  if (targetMissed(game)) return panel('miss')
   stage.preview(-1)
   const forced = !!game.last?.offer?.overflow
   if (!forced && !percent && game.levelSpins === levelLength) {
@@ -283,11 +283,6 @@ async function commit() {
       act()
     }
     levelPanel(game)
-    return
-  }
-  if (!forced && !percent && game.bet > 1 && !stranded(game) && !affordable(game)) {
-    game.bet = 1
-    act()
     return
   }
   if (!forced && !percent && press(game)) {
@@ -372,6 +367,7 @@ async function commit() {
       el('#spin').animate([{ filter: 'brightness(1.7) drop-shadow(0 0 1em gold)' }, { filter: 'none' }], 620)
   }
   celebrateThresholds(before, game)
+  if (targetMissed(game)) return panel('miss')
   if (pending(game)) {
     audio.chord(4)
     panel('level')
@@ -427,7 +423,6 @@ document.addEventListener('keydown', (e) => {
     if ((e.target as Element).closest?.('#tips, #dismiss, #perks, .task-boost, #active-powers, #run-level, .tank, #spin-odds')) return
     if (
       e.target === el('#wallet') ||
-      e.target === el('#bet-size') ||
       e.target === el('#lives') ||
       e.target === el('#reels') ||
       e.target === el('#help') ||
@@ -539,11 +534,6 @@ document.addEventListener('click', (e) => {
     openDialog('Legendary odds', tankDetails(game, f), 'tank-details')
   }
   if (!busy && ready) {
-    if (node.dataset.bet && setBet(game, Number(node.dataset.bet))) {
-      modal().close()
-      act()
-      return
-    }
     if (pending(game)) {
       if (node.dataset.stake) return upgradePanel(game, Number(node.dataset.stake))
       if (node.dataset.roll) return void playUpgrade(Number(node.dataset.roll))
@@ -619,13 +609,14 @@ document.addEventListener('click', (e) => {
     changeHold(Number(node.dataset.wheel))
     modal().close()
   }
-  if (node.id === 'confirm') {
+  if (node.id === 'confirm' || node.id === 'confirm-hard') {
     choosing = null
     percent = 0
     epoch++
     stage.skip()
     busy = false
     game = randomRun()
+    if (node.id === 'confirm-hard') game.hard = true
     game.sound = audio.enabled
     audio.music.setLevel(levelOf(game))
     modal().close()
@@ -643,6 +634,7 @@ function startIntro(mode: 'opening' | 'reload') {
     ready = true
     renderIdle()
     if (pending(game) && !modal().open) panel('level')
+    if (targetMissed(game) && !modal().open) panel('miss')
   })
 }
 async function start() {

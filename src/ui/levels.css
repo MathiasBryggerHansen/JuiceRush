@@ -52,6 +52,38 @@
 #run-level.earned span {
   display: none;
 }
+#run-level.scoring span {
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+@media (orientation: portrait) {
+  #run-level.scoring span::before { content: 'Score '; }
+}
+#run-level.scoring::after {
+  height: 12%;
+  background: linear-gradient(90deg, #44c7ff, #44fff0);
+}
+#run-level.met span, .level-goal b {
+  color: var(--gold);
+}
+#run-level.met::after {
+  background: var(--gold);
+  box-shadow: 0 0 8px #ffae21;
+}
+.level-goal {
+  background: #100725aa;
+  padding: .6em .8em;
+  border-radius: .65em;
+  line-height: 1.4;
+  font-weight: bold;
+}
+#modal.confirm .decide {
+  gap: .45em;
+}
+#modal.confirm .decide button {
+  padding-inline: .5em;
+  flex: 1;
+}
 #lives .berries:has(.berry:nth-child(4)) .berry {
   width: 0.81em;
   height: 0.81em;

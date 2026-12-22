@@ -96,7 +96,7 @@ const patches = {
     ["if (id === 'anchor')", "if (!disabled && id === 'anchor')"],
   ],
   'tests/player.ts': [
-    ['if (w.cooldown) return', 'if (w.cooldown || globalThis.trial.off.has("locks")) return'],
+    ['if (cooling(g, i)) return', 'if (cooling(g, i) || globalThis.trial.off.has("locks")) return'],
     [
       'masks.map((mask) => mask | (1 << i))',
       'masks.filter(mask=>!globalThis.trial.off.has("multi") || !mask).map((mask) => mask | (1 << i))',

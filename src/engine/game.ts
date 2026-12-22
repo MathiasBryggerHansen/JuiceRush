@@ -1,5 +1,4 @@
 import {
-  bets,
   drawModules,
   fruitTier,
   levelFruit,
@@ -15,7 +14,7 @@ import {
 } from './modules'
 import { newTask, taskEnabled } from './tasks'
 import { advanceBoosts, boost, specialTask } from './effects'
-import { FRUITS, RULES, levelLength, modifier, pending, rulesFor, taskReward, taskWindow } from './levels'
+import { FRUITS, RULES, levelLength, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor } from './levels'
 export { FRUITS, RULES } from './levels'
 import { bonusAmounts, challenge, makeOffer, collectionChance, type Offer, type Gamble } from './legendary'
 import { LINES, combinations } from './lines'
@@ -106,7 +105,9 @@ export interface Result {
 }
 export interface Game {
   coins: number
-  bet: number
+  levelScore: number
+  hard?: true
+  legacyLevel?: true
   levelRoll?: LevelRoll
   credit?: number
   echoCoins?: number
@@ -153,7 +154,7 @@ export function createGame(seed: number): Game {
   const g: Game = {
     version: 4,
     coins: startingCoins,
-    bet: 1,
+    levelScore: 0,
     levelSpins: 0,
     cards: [],
     seed: seed >>> 0,
@@ -254,10 +255,10 @@ export function cost(g: Game, lines = g.lines) {
   return counts(g, lines).map((count, f) => (g.freeSpins ? 0 : count * rulesFor(g).cost[f]))
 }
 export function baseTicket(g: Game) {
-  return 21 + g.cards.length * 6
+  return ticketFor(g.cards.length + 1)
 }
 // Fixed base, plus the per-fruit surcharges on active level cards.
-export function coinCost(g: Game, lines = g.lines, bet = g.bet) {
+export function coinCost(g: Game, lines = g.lines) {
   if (g.freeSpins) return 0
   const r = rulesFor(g)
   let price = baseTicket(g)
@@ -269,7 +270,7 @@ export function coinCost(g: Game, lines = g.lines, bet = g.bet) {
         if (f >= 0) price += r.cost[f] - g.cards.length - 1
       }
   })
-  return price * bet
+  return price
 }
 // One-spin goals count each crossing, baskets included. Only juice and
 // cumulative goals get the additional credit from boosts and reel modules.
@@ -295,16 +296,16 @@ export function regularCollection(g: Game) {
 export function affordable(g: Game, lines = g.lines) {
   return lines.length === 3 && coinCost(g, lines) <= g.coins
 }
-export const stranded = (g: Game) => !combinations.some((lines) => coinCost(g, lines, 1) <= g.coins)
+export const stranded = (g: Game) => !combinations.some((lines) => coinCost(g, lines) <= g.coins)
 export const livesLeft = (g: Game) => Math.max(0, rulesFor(g).pressLives - g.stats.presses)
 
 export function gameOver(g: Game) {
-  return !livesLeft(g) && !g.last?.offer && g.levelSpins !== levelLength && stranded(g) && !recovery(g)
+  return targetMissed(g) || (!livesLeft(g) && !g.last?.offer && g.levelSpins !== levelLength && stranded(g) && !recovery(g))
 }
 
 // Prefer a direct sale to spending juice when both can save the run.
 export function recovery(g: Game) {
-  if (g.withdrawn || pending(g) || g.last?.offer?.overflow) return
+  if (g.withdrawn || g.levelSpins === levelLength || g.last?.offer?.overflow) return
   // A last Pump followed by a sale can still fund a ticket.
   function canSell(board: Game, i: number) {
     const { wheel, coins } = withdrawPreview(board, i)
@@ -326,13 +327,7 @@ export function press(g: Game) {
   if (g.levelSpins === levelLength || !livesLeft(g) || g.last?.offer?.overflow || !stranded(g)) return false
   decline(g)
   g.coins = cap(g.coins + pressValue(g))
-  g.bet = 1
   g.stats.presses++
-  return true
-}
-export function setBet(g: Game, bet: number) {
-  if (!bets.includes(bet) || g.freeSpins || g.last?.offer || pending(g)) return false
-  g.bet = bet
   return true
 }
 export function toggleLine(g: Game, l: number) {
@@ -369,8 +364,9 @@ export interface Transfer {
 export type JuiceMode = 'invest' | 'withdraw' | null
 const visibleRows = [0, 1, 2]
 // Spin settles and clears both receipts. Only successful actions consume a use.
-export const canPreviewJuice = (g: Game) => !pending(g) && !g.last?.offer?.overflow && !g.pours.length
+export const canPreviewJuice = (g: Game) => !pending(g) && !targetMissed(g) && !g.last?.offer?.overflow && !g.pours.length
 export const canWithdraw = (g: Game) =>
+  !targetMissed(g) &&
   !pending(g) &&
   !g.last?.offer?.overflow &&
   !g.withdrawn &&
@@ -981,7 +977,6 @@ export function spin(g: Game, percent?: number): Result | null {
   const free = g.freeSpins ?? 0
   const collection = regularTicket(g)
   const price = bet ? 0 : coinCost(g)
-  const multiple = bet || free ? 1 : g.bet
   const master = g.wheels.find((w) => w.module === 'master')
   const special = master ? visibleRows.map((r) => activeSymbol(master, r)) : []
   g.coins -= price
@@ -1015,13 +1010,9 @@ export function spin(g: Game, percent?: number): Result | null {
   const scored = scoreBoard(playing, res.cost)
   res.combo = scored.combo
   res.hits = scored.hits
-  let coins = 0
-  for (const h of res.hits) {
-    h.gross = cap(h.gross * multiple)
-    h.fee = cap(h.fee * multiple)
-    h.paid = cap(h.paid * multiple)
-    coins += h.paid
-  }
+  let coins = sum(res.hits.map(h => h.paid))
+  // Score only direct matches, before Echo, task coins and reel refunds.
+  if (!bet && !free) g.levelScore = cap(g.levelScore + coins)
   if (!bet) {
     res.collected = collection.collected
     res.rewards = [...collection.collected]
@@ -1105,7 +1096,8 @@ export function spin(g: Game, percent?: number): Result | null {
   g.stats.best = Math.max(g.stats.best, res.total)
   g.stats.spins++
   g.locks = []
-  if (!bet && !free) {
+  if (!bet) g.levelSpins++
+  if (!bet && !free && !targetMissed(g)) {
     // Resolve only one challenge. New winnings never enter the advertised stake.
     for (const { fruit, rate, stake } of risks) {
       if (draw(g, 100) >= rate) continue
@@ -1121,8 +1113,6 @@ export function spin(g: Game, percent?: number): Result | null {
     }
   }
   g.last = res
-  if (!bet) g.levelSpins++
-  if (!affordable(g)) g.bet = 1
   return res
 }
 
@@ -1164,7 +1154,6 @@ export function spinLevel(g: Game, stake: number) {
   }
   delete g.credit
   g.locks = []
-  g.bet = 1
   // Keep the paid match history for the receipt, but compare future held lines with this landing.
   if (g.last) g.last.landed = landedBoard(g.wheels)
   return true

@@ -50,13 +50,12 @@ async function checkWalletAndRecovery() {
   const g = createGame(1)
   await load(g)
   await page.click('#wallet')
-  await page.click('[data-bet="5"]')
-  assert.equal((await save()).bet,5)
-  assert.match(await page.innerText('#spin'), /105 coins/i)
+  assert.equal(await page.locator('[data-bet]').count(), 0)
+  await page.click('#close')
+  assert.match(await page.innerText('#spin'), /21 coins/i)
   await page.click('#spin')
   await page.click('#skip')
   await page.waitForSelector('#spin:enabled')
-  g.bet=5
   spin(g)
   assert.deepEqual(await save(),g)
   const lost = createGame(1)
@@ -74,6 +73,38 @@ async function checkWalletAndRecovery() {
     await page.waitForSelector('#spin:enabled')
   }
   assert((await save()).coins>=21)
+}
+async function checkScore() {
+  const g = setup(1, 3, 19)
+  g.levelScore = 999
+  await load(g)
+  assert.match(await page.innerText('#run-level'), /999 \/ 1,000/)
+  await page.click('#run-level')
+  assert.match(await page.innerText('.level-goal'), /1 per spin needed/)
+  await page.click('#close')
+  await page.click('#spin')
+  await page.click('#skip')
+  await page.waitForSelector('#confirm-hard')
+  assert.match(await page.innerText('#modal'), /Target missed/i)
+  assert.equal((await save()).levelScore, 999)
+  await page.reload()
+  await page.waitForSelector('#confirm-hard')
+  await page.click('#cancel')
+  assert.match(await page.innerText('#spin'), /New run/i)
+  await page.click('#spin')
+  await page.click('#confirm-hard')
+  assert.equal((await save()).hard, true)
+  assert.equal((await save()).levelScore, 0)
+  const late = setup(5, 10, 13)
+  late.hard = true
+  late.levelScore = 145000
+  await load(late)
+  for (const [width, height] of [[320,568], [390,844], [844,390], [1280,800]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(100)
+    assert.match(await page.getAttribute('#run-level', 'aria-label'), /145,000 of 192,000/)
+    assert(await page.locator('#run-level span').evaluate(s => s.clientWidth >= s.scrollWidth), String(width))
+  }
 }
 async function upgrade(stake=0) {
   await page.click('[data-stake="'+stake+'"]')
@@ -124,10 +155,12 @@ function setup(seed, level, turn) {
   const g = createGame(seed)
   g.sound = false
   for (let i = 1; i < level; i++) {
+    g.levelScore = 1_000_000
     g.levelSpins = 20
     g.stats.spins += 20
     g.cards=[...g.cards,offeredCards(g)[0]]
   }
+  g.levelScore = turn ? 1_000_000 : 0
   g.levelSpins = turn
   g.stats.spins += turn
   return g
@@ -136,6 +169,7 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await checkUpgradeMap()
   await checkWalletAndRecovery()
+  await checkScore()
   const g = setup(1, 1, 19)
   await load(g)
   await page.click('#spin')
@@ -283,11 +317,11 @@ try {
   assert.equal(await page.evaluate(() => window.peakTrails), 0)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const later = setup(19, 5, 20)
-  later.coins = 3510
+  later.coins = 3672
   await load(later)
   assert(await page.locator('#sunset canvas').isVisible())
-  assert.deepEqual(await page.locator('[data-stake]').evaluateAll(nodes => nodes.map(n => +n.dataset.stake)), [0, 130, 390, 1170, 3510])
-  await upgrade(3510)
+  assert.deepEqual(await page.locator('[data-stake]').evaluateAll(nodes => nodes.map(n => +n.dataset.stake)), [0, 136, 408, 1224, 3672])
+  await upgrade(3672)
   await shot('phone')
   await page.click('.perk:first-child')
   await page.waitForTimeout(300)

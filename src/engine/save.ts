@@ -17,8 +17,8 @@ import {
 } from './game'
 
 import { challengeReturn, bonusAmounts, MAX_COLLECTION } from './legendary'
-import { bets, moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
-import { draft, effects, levelLength, modifier, rulesFor, taskWindow } from './levels'
+import { moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
+import { draft, effects, levelLength, modifier, rulesFor, targetMissed, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
 const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
 const flag = (x: boolean) => typeof x === 'boolean'
@@ -213,9 +213,10 @@ export function restore(raw: string | null): Game | null {
     // Migrate old juice runs without replaying the previous spin or spending any tanks.
     if (data.version === 4 && data.coins === undefined) {
       data.coins = startingCoins + 60 * (data.cards?.length ?? 0)
-      data.bet = 1
       for (const w of data.wheels) delete w.passive
     }
+    if (data.bet !== undefined && ![1, 2, 5, 10].includes(data.bet)) return null
+    delete data.bet
     const g: Game = data
     if (g.taskHistory === undefined) g.taskHistory = []
     // Older runs counted challenges as spins. Start a fresh interval without
@@ -231,6 +232,14 @@ export function restore(raw: string | null): Game | null {
       g.cards.length * levelLength + g.levelSpins > g.stats.spins
     )
       return null
+    // Older runs have no match ledger. Let an in-progress level finish once.
+    if (g.levelScore === undefined) {
+      g.levelScore = 0
+      if (g.cards.length >= 2 && g.levelSpins) g.legacyLevel = true
+    }
+    if (!uint(g.levelScore) || (g.hard !== undefined && g.hard !== true) ||
+      (g.legacyLevel !== undefined && (g.legacyLevel !== true || !g.levelSpins || g.cards.length < 2)) ||
+      (targetMissed(g) && (g.last?.offer || g.levelRoll))) return null
     const active: string[] = []
     for (const [i, pair] of g.cards.entries()) {
       if (
@@ -253,7 +262,6 @@ export function restore(raw: string | null): Game | null {
     if (
       g.version !== 4 ||
       !uint(g.coins) ||
-      !bets.includes(g.bet) ||
       (g.credit !== undefined && (!uint(g.credit) || g.credit > stakesFor(g).at(-1)!)) ||
       (g.echoCoins !== undefined && !uint(g.echoCoins)) ||
       (r?.coinWin !== undefined && (!uint(r.coinWin) || !uint(r.coinCost!))) ||
@@ -386,16 +394,17 @@ export function restore(raw: string | null): Game | null {
       const l = g.levelRoll
       // Already-paid rolls keep their original price and rarity across the pricing change.
       const current = stakesFor(g)
-      const prices = current.includes(l.stake) ? current : [0, 25, 75, 225, 675]
+      const old = 30 + 5 * g.cards.length * (g.cards.length + 1)
+      const prices = [current, [0, old, old * 3, old * 9, old * 27], [0, 25, 75, 225, 675]]
       if (
         g.levelSpins !== levelLength ||
         r?.offer ||
-        !prices.includes(l.stake) ||
+        !prices.some(p => p.includes(l.stake) &&
+          l.rank === thresholdsFor(g, l.stake, p).filter((t) => l.count >= t).length - 1) ||
         !uint(l.credit) ||
         l.credit > l.stake ||
         !uint(l.count) ||
         l.count > 21 ||
-        l.rank !== thresholdsFor(g, l.stake, prices).filter((t) => l.count >= t).length - 1 ||
         !Array.isArray(l.options) ||
         l.options.length !== 3 ||
         new Set(l.options).size !== 3 ||

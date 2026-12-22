@@ -8,7 +8,7 @@
   vertical-align: middle;
 }
 #wallet,
-#bet-size,
+#ticket-price,
 #risk:not(.forced) span + span {
   color: var(--gold);
 }
@@ -27,7 +27,7 @@
   align-items: center;
   justify-content: space-between;
 }
-#bet-size {
+#ticket-price {
   background: #140d30;
   border-radius: 1em;
   padding: 0 0.55em;
@@ -262,7 +262,7 @@ main.overflow-mode #legendary {
 #modal .install-grid button:enabled:hover small {
   color: #361533;
 }
-#bet-size {
+#ticket-price {
   white-space: nowrap;
 }
 @media (max-width: 730px) {
@@ -273,7 +273,7 @@ main.overflow-mode #legendary {
     font-size: 2cqw;
     white-space: nowrap;
   }
-  #bet-size {
+  #ticket-price {
     padding-inline: 0.2em;
   }
 }

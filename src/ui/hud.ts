@@ -1,5 +1,5 @@
 import { taskEnabled } from '../engine/tasks'
-import { rulesFor, levelLength, pending } from '../engine/levels'
+import { rulesFor, levelLength, pending, targetMissed } from '../engine/levels'
 import { renderLevel } from './levels'
 import { renderRisk } from './overflow'
 import { renderSpinOdds } from './spinOdds'
@@ -157,7 +157,7 @@ export function render(
   const won = amount(showJuice ? g.last!.total : (g.last?.coinWin ?? 0))
   el('#last span').textContent = showJuice ? 'Juice won' : 'Last win'
   el('#coins').textContent = spins
-  el('#wallet').title = g.coins.toLocaleString('en-US') + ' coins · ' + g.stats.spins + ' spins · Change bet'
+  el('#wallet').title = g.coins.toLocaleString('en-US') + ' coins · ' + g.stats.spins + ' spins'
   el('#last').title =
     'Last win · ' + amount(g.last?.coinWin ?? 0) + ' coins · ' + amount(g.last?.total ?? 0) + ' juice'
   el('#won').textContent = won
@@ -175,7 +175,7 @@ export function render(
   const need = !busy && stranded(g)
   const rescue = need && !lives && !g.last?.offer && g.levelSpins < levelLength ? recovery(g) : undefined
   const over = need && !lives && !rescue && !g.last?.offer && g.levelSpins < levelLength
-  el('#game').classList.toggle('game-over', ready && !choosing && over)
+  el('#game').classList.toggle('game-over', ready && !choosing && (over || targetMissed(g)))
   const pick = !busy && !need && g.lines.length < 3
   const swap = !busy && !need && !pick && !affordable(g)
   spinButton.classList.toggle('alt', need || pick || swap)
@@ -203,7 +203,7 @@ export function render(
       : pick
         ? `<span>Pick 3 lines</span>`
         : swap
-          ? `<span>${g.bet > 1 ? 'Reset bet' : 'Swap lines'}</span><small>${g.bet > 1 ? 'Back to ×1' : 'Find affordable set'}</small>`
+          ? '<span>Swap lines</span><small>Find affordable set</small>'
           : `<span>${icon('spin')} Spin</span><small>${coinCost(g)} coins</small>`
   renderLegendary(g, ready, busy, percent)
   const projected = renderLocks(g, busy, percent, choosing, wheel, confirming ? 'confirm' : 'preview')
@@ -258,7 +258,7 @@ export function render(
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
   el('#cost h3').innerHTML =
-    `Collect juice${el('#game').dataset.powers?.includes('2') ? ' ×3' : ''} <button id="bet-size" data-open="bank" ${busy || g.freeSpins || pending(g) || g.last?.offer ? 'disabled' : ''}>${coin} ×${g.bet} · ${ticket}</button>`
+    `Collect juice${el('#game').dataset.powers?.includes('2') ? ' ×3' : ''} <strong id="ticket-price">${coin} ${amount(ticket)}</strong>`
   el('#cost>div').innerHTML = collected
     .map(
       (n, f) =>
@@ -268,7 +268,11 @@ export function render(
   if (g.freeSpins && !busy && !choosing && !pick) spinButton.innerHTML = '<span>Free spin</span>'
   spinButton.classList.toggle('free-spin', !!g.freeSpins && !choosing)
   if (choosing) spinButton.disabled = true
-  if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
+  if (targetMissed(g) && !busy) {
+    spinButton.disabled = !ready
+    spinButton.title = 'Score target missed. Start a new run.'
+    spinButton.innerHTML = '<span>New run</span><small>Target missed</small>'
+  } else if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
     spinButton.disabled = !ready || !!choosing
     spinButton.title = pending(g) ? 'Continue to next level' : 'Decline challenge and play for a reel upgrade'
     spinButton.innerHTML =

@@ -1,16 +1,14 @@
 import type { Game, Wheel } from './game'
 import { collectionFruits } from './collection'
 import { LINES } from './lines'
-import { levelOf, pending, RULES } from './levels'
+import { levelOf, pending, RULES, ticketFor } from './levels'
 
 export const rarities = ['Uncommon', 'Rare', 'Epic', 'Legendary']
 export function stakesFor(g: Game) {
-  // Price the spin by the level just played. The first stake rises by 10, then 20, then 30…
-  const level = levelOf(g)
-  const first = 30 + 5 * level * (level - 1)
+  // Preserve the opening ratio, rounding only the first paid stake.
+  const first = Math.round(ticketFor(levelOf(g)) * 30 / 21)
   return [0, first, 3 * first, 9 * first, 27 * first]
 }
-export const bets = [1, 2, 5, 10]
 export const startingCoins = 260
 export const saleRates = [0.5, 0.7, 0.7, 1, 1, 2]
 export const modules = {

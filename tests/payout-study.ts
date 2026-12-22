@@ -12,14 +12,13 @@ import {
   lockPreview,
   press,
   recovery,
-  setBet,
   spin,
   spinLevel,
   stranded,
   withdrawWheel,
   type Game,
 } from '../src/engine/game'
-import { chooseCard, levelLength } from '../src/engine/levels'
+import { chooseCard, levelLength, pending, ticketFor } from '../src/engine/levels'
 import { install, stakePrice, stakesFor } from '../src/engine/modules'
 import { choosePump, planChallenge, planTicket } from './player'
 // Expose this isolated runner's rule table to numerical balance experiments.
@@ -40,7 +39,7 @@ function payout(curve: string, level: number, minimum: number) {
   return 1 + (Number(curve) / 100) * (level - 1)
 }
 
-function prepare(g: Game, planner: boolean, random: (n: number) => number) {
+export function prepare(g: Game, planner: boolean, random: (n: number) => number, control = '') {
   if (stranded(g)) {
     const plan = recovery(g)
     if (plan) {
@@ -52,9 +51,9 @@ function prepare(g: Game, planner: boolean, random: (n: number) => number) {
     }
   }
   const planLines = () => {
-    const plan = planTicket(g, true)!
+    const plan = control === 'noLocks' ? planTicket(g, false)! : planTicket(g, true)!
     g.lines = [...plan.lines]
-    g.locks = plan.locks
+    g.locks = control === 'noLocks' ? [] : plan.locks
   }
   if (planner) {
     planLines()
@@ -64,7 +63,7 @@ function prepare(g: Game, planner: boolean, random: (n: number) => number) {
     for (let i = 0; i < 7; i++) if (random(6) === 0) hold(g, i)
   }
   const i = planner ? choosePump(g) : random(2) ? random(7) : -1
-  if (i >= 0 && !g.pours.length) {
+  if (control !== 'noPump' && i >= 0 && !g.pours.length) {
     // Reviving a dried fruit can add a surcharge to a previously affordable ticket.
     const wheels = [...g.wheels]
     wheels[i] = lockPreview(g, i).wheel
@@ -77,7 +76,7 @@ function prepare(g: Game, planner: boolean, random: (n: number) => number) {
   return true
 }
 
-function playChallenge(g: Game, planner: boolean) {
+export function playChallenge(g: Game, planner: boolean) {
   const o = g.last?.offer
   if (!o) return
   let percent = 0
@@ -113,19 +112,19 @@ export function simulate(
     const stakes = stakesFor(g)
     const multiple = payout(curve, level, prices[level - 1])
     // The test runner supplies these two inputs only in its private Vite module graph.
-    const base = current ? 21 + 6 * (level - 1) : 21 * prices[level - 1]
+    const base = current ? ticketFor(level) : 21 * prices[level - 1]
     Object.assign(g, { studyBase: base, studyPayout: multiple })
     assert.equal(baseTicket(g), base)
     while (g.levelSpins < levelLength && prepare(g, planner, random)) {
-      if (strategy === 'double' && !g.freeSpins && coinCost(g, g.lines, 2) <= g.coins) assert(setBet(g, 2))
+      if (strategy === 'double' && !g.freeSpins && coinCost(g) * 2 <= g.coins) Object.assign(g, { studyBet: 2 })
       const result = spin(g)
       assert(result)
       playChallenge(g, planner)
-      if (g.bet !== 1 && g.levelSpins < levelLength) assert(setBet(g, 1))
+      if (strategy === 'double') Reflect.deleteProperty(g, 'studyBet')
     }
-    const clear = g.levelSpins === levelLength
+    const clear = pending(g)
     const budget = g.coins
-    const next = current ? base + 6 : 21 * (prices[level] ?? prices[level - 1])
+    const next = current ? ticketFor(level + 1) : 21 * (prices[level] ?? prices[level - 1])
     const highest = stakes.findLastIndex((s) => stakePrice(g, s) <= budget)
     const choice =
       strategy === 'free'

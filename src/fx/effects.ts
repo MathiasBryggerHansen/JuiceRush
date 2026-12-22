@@ -281,13 +281,12 @@ export class Effects {
   combo(p: Point, multiplier: number, size: number, reduced: boolean) {
     const label = this.overlay('combo', p, `font-size:${size * 0.39}px`)
     label.textContent = `${multiplier}× COMBO!`
-    this.animate(label, reduced ? [{ opacity: 1 }] : [
-      { scale: '0.65', opacity: 0 },
-      { scale: '1.12', opacity: 1, offset: 0.15 },
-      { scale: '1', offset: 0.26 },
-      { opacity: 1, offset: 0.78 },
-      { opacity: 0 },
-    ], 1050)
+    if (reduced) return
+    // Enter once, then pulse until stop() clears the payout overlays.
+    label.animate([{ scale: '0.65', opacity: 0 }, { scale: '1.12', offset: 0.58 }, { scale: '1' }], 270)
+    label.animate([{ scale: '1' }, { scale: '1.06' }, { scale: '1' }], {
+      delay: 270, duration: 900, easing: 'ease-in-out', iterations: Infinity,
+    })
   }
 
   taskPayout(box: Point & { width: number; height: number }, task: Result['completed'][number], reduced: boolean) {

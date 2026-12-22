@@ -11,7 +11,6 @@ import {
   activeSymbol,
   collectionCounts,
   spinLevel,
-  setBet,
   overflowRisks,
   scoreBoard,
   challengeBonus,
@@ -32,16 +31,16 @@ function installFixture(g: Game, id: Module, index = 3) {
 }
 
 describe('coin economy', () => {
-  it.each([1, 2, 5, 10])('multiplies match wins and tickets by %i without multiplying juice', (bet) => {
+  it('uses a fixed price and scores direct matches', () => {
     const g = createGame(1)
     g.juice.fill(0)
     g.wheels.forEach((w, i) => w.strip.fill([1, 1, 1, 3, 4, 0, 2][i]))
     const before = g.coins
-    expect(setBet(g, bet)).toBe(true)
     const result = spin(g)!
-    expect(result.coinCost).toBe(21 * bet)
-    expect(result.coinWin).toBe(3 * 2 * 21 * bet)
-    expect(g.coins).toBe(before - 21 * bet + result.coinWin!)
+    expect(result.coinCost).toBe(21)
+    expect(result.coinWin).toBe(3 * 2 * 21)
+    expect(g.coins).toBe(before - 21 + result.coinWin!)
+    expect(g.levelScore).toBe(126)
     expect(sum(g.juice)).toBe(21)
     expect(g.juice[1]).toBe(9)
   })
@@ -54,7 +53,8 @@ describe('coin economy', () => {
     old.wheels[1].passive = { tier: 3, fruits: [4, 3] }
     expect(restore(JSON.stringify(old))).toEqual(g)
     expect(restore(serialize({ ...g, coins: -1 }))).toBeNull()
-    expect(restore(serialize({ ...g, bet: 3 }))).toBeNull()
+    expect(restore(JSON.stringify({ ...g, bet: 3 }))).toBeNull()
+    expect(restore(JSON.stringify({ ...g, bet: 10 }))).toEqual(g)
   })
   it('restores preserved tiers once and values the next sale using only the revival price', () => {
     const g = createGame(9)
@@ -110,22 +110,22 @@ describe('level spin', () => {
     const g = createGame(2)
     expect(stakesFor(g)).toEqual([0, 30, 90, 270, 810])
     installFixture(g, 'piggy')
-    expect(stakesFor(g)).toEqual([0, 40, 120, 360, 1080])
+    expect(stakesFor(g)).toEqual([0, 43, 129, 387, 1161])
     const free = thresholdsFor(g, 0)
     stakesFor(g).forEach((stake, i) => {
       expect(thresholdsFor(g, stake)).toEqual([0, Math.max(1, free[1] - i), free[2] - i, free[3] - i])
     })
     g.levelSpins = 20
     g.stats.spins = 40
-    g.coins = 280
+    g.coins = 361
     g.credit = 800
     expect(restore(serialize(g))).toEqual(g)
-    expect(restore(serialize({ ...g, credit: 1081 }))).toBeNull()
+    expect(restore(serialize({ ...g, credit: 1162 }))).toBeNull()
     expect(spinLevel(g, 810)).toBe(false)
-    expect(spinLevel(g, 1080)).toBe(true)
+    expect(spinLevel(g, 1161)).toBe(true)
     expect(g.coins).toBe(0)
     expect(g.credit).toBeUndefined()
-    expect(g.levelRoll).toMatchObject({ stake: 1080, credit: 800 })
+    expect(g.levelRoll).toMatchObject({ stake: 1161, credit: 800 })
     expect(restore(serialize(g))).toEqual(g)
   })
   it('caps Piggy Bank earnings at the current maximum stake', () => {
@@ -133,7 +133,7 @@ describe('level spin', () => {
     installFixture(g, 'piggy')
     g.wheels.forEach((w) => w.strip.fill(5))
     expect(spin(g)!.coinWin).toBeGreaterThan(10800)
-    expect(g.credit).toBe(1080)
+    expect(g.credit).toBe(1161)
   })
   it('preserves a paid legacy roll without offering the old price again', () => {
     const g = createGame(2)

@@ -83,29 +83,61 @@
 #game[data-powers~="5"] #wallet span:after {content:" ×3"}
 #game[data-powers]:not([data-powers=""]) #spin:not(.alt,.dry-warning,.pump-preview) {
   position:relative;
-  outline:.23cqw solid #fff296;
-  box-shadow:0 0 1.6cqw #ffc528,inset 0 0 .8cqw #fff47f;
+  isolation:isolate;
+  border-color:#fff4ad;
+  background:#86041a;
+  box-shadow:0 .25cqw #960743,0 0 1.1cqw #ffb63199;
+  &::before, &::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:-1;
+    pointer-events:none;
+    border-radius:inherit;
+  }
+  &::before {
+    background:url('../assets/phoenix.webp') center / 114% 100% no-repeat;
+    box-shadow:inset 0 .16cqw .32cqw #fff7,inset 0 -.32cqw .48cqw #51002c55;
+  }
+  &:not(.busy) > span {
+    font-size:2.2cqw;
+    gap:.1em;
+    letter-spacing:0;
+    text-shadow:0 .08em .08em #47002e;
+  }
+  & small {text-shadow:0 .1em .15em #47002e}
+  @media (orientation:portrait) {
+    &:not(.busy) > span {font-size:5.4cqw}
+  }
+  @media (orientation:landscape) and (max-height:460px) {
+    /* The spin label and price share a row on short screens. */
+    &:has(small)::before {background-size:150% 100%}
+    &:has(small) > span {font-size:1.45cqw}
+    &:has(small) .icon {display:none}
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    &::before {animation:phoenix-heat 2.8s ease-in-out infinite}
+    &::after {
+      background:radial-gradient(ellipse at 50% 120%,#ffb32dbb,#ff3c0660 35%,transparent 73%);
+      animation:phoenix-fire 2.8s ease-in-out infinite;
+    }
+  }
 }
 @media (prefers-reduced-motion:no-preference) {
   #active-powers:not(.paused) .last-turn {animation:power-pulse 1s ease-in-out infinite alternate}
   #game[data-powers~="2"] #tanks .glass,
   #game[data-powers~="3"] .cell.wild-aura {animation:power-pulse 1.2s ease-in-out infinite alternate}
-  #game[data-powers]:not([data-powers=""]) #spin:not(.alt,.dry-warning,.pump-preview)::after {
-    content:"";
-    position:absolute;
-    inset:0;
-    pointer-events:none;
-    border-radius:inherit;
-    background:radial-gradient(circle,#fffbd7 0 3%,transparent 5%) 0 0/24% 100%,
-               radial-gradient(circle,#ffea74 0 3%,transparent 6%) 0 0/33% 100%;
-    animation:power-sparks 1.75s linear infinite;
-  }
 }
 @keyframes power-pulse {to {filter:brightness(1.45) drop-shadow(0 0 .2em #ff9c62)}}
-@keyframes power-sparks {
-  from {background-position:0 2.7cqw,0 -2.7cqw;opacity:.2}
-  50% {opacity:.85}
-  to {background-position:4cqw -2.7cqw,-4cqw 2.7cqw;opacity:.2}
+@keyframes phoenix-heat {
+  0%,100% {filter:brightness(.95)}
+  45% {filter:brightness(1.32) saturate(1.25)}
+}
+@keyframes phoenix-fire {
+  0%,100% {opacity:.25}
+  45% {opacity:1}
+  65% {opacity:.62}
+  75% {opacity:.8}
 }
 @media (orientation:portrait),(max-height:570px) {
   main:not(.legend-win):has(#active-powers:not([hidden])) .title-art {visibility:hidden}

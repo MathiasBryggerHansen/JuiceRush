@@ -123,10 +123,10 @@ function topicBody(g: Game, page: Topic) {
   const threshold = Math.round(OVERFLOW[0][0] * modifier(g, 'overflow'))
   switch (page) {
     case 'tasks': return taskRules(g)
-    case 'lines': return `<p class="rule-lead">Pick three paths. The base ticket costs ${baseTicket(g)} coins. Tap your coin balance to change the bet.</p>
+    case 'lines': return `<p class="rule-lead">Pick three paths. The base ticket costs ${baseTicket(g)} coins. Tap your coin balance for scoring details.</p>
       <div class="rule-split"><div class="rule-example">${spinExample(g,0)}</div>
       <div class="rule-list"><h4>Trace your lines</h4><p>Tap or hover to trace a line. Choosing a fourth line replaces the oldest. Each live crossing gives one juice plus the fruit’s own tier, even when paths overlap.</p>
-      <h4>Bet size</h4><p>×2, ×5 and ×10 multiply the coin cost and match winnings. You collect the same juice.</p></div></div>
+      <h4>Level score</h4><p>Each direct match coin on a paid spin earns one point. Free spins, challenges, Echo, tasks and refunds add no points.</p></div></div>
       <h4>Extra coins per crossing · Level ${levelOf(g)}</h4>${fruitValues(r.cost.map(x=>x-levelOf(g)),'+')}
       ${question('How do I spin or skip?', '<p>Press Spin or the space bar. Press Skip or Space during the animation to see the result immediately. Skipping has no effect on payouts.</p>')}
       <div class="rule-links">${link('tasks', 'Try counting Kiwis')}${link('levels')}${open('reels', 'Reel map')}</div>`
@@ -145,7 +145,7 @@ function topicBody(g: Game, page: Topic) {
         <div>${pic(1, 2)}<h4>Pump</h4><p>Buy the highest affordable tier for each fruit type on a wheel. Upgrades stay with that copy, even offscreen.</p></div>
         <div>${pic(1, 0, true)}<h4>Drain</h4><p>Sell every live fruit on one wheel, including duplicates. Each becomes dry until you Pump it.</p></div>
       </div>
-      <p>Use Pump and Drain once each per turn, in either order. For Pump, tap the button under a wheel. Stripes on the tank bars show how much juice it will use. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. For Drain, tap a coin amount to sell. Your locks stay in place.</p>
+      <p>Use Pump and Drain once each per turn, in either order. For Pump, tap the button under a wheel. The arrow shows how much juice will remain. Stripes mark the drop on the bar and, at higher balances, in the round tank. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. For Drain, tap a coin amount to sell. Your locks stay in place.</p>
       <h4>Reel upgrades</h4><p>Win a permanent upgrade every level. Tap a reel badge for its effect. Drain leaves these upgrades in place.</p>
       <p>An orange ring means a nearby Orange boosts this power. A blue badge shows the power tier boosted by a reel upgrade. Tap the fruit to see its base tier, which sets Pump prices and Drain values.</p>
       ${question('How does Pump choose what to buy?', `<p>Pump protects any selected challenge stake. Pump can still work with fewer than three lines selected. For duplicates, it tries the top dry copy first, otherwise the top live one below base Tier 5. Pump skips copies at base Tier 5, the maximum.</p>
@@ -165,14 +165,14 @@ function topicBody(g: Game, page: Topic) {
       ].map((text, f) => `<button data-guide="${f}" data-tier="1">${pic(f, 1)}<span><strong>${FRUITS[f]} · ${UPGRADES[f]}</strong>${text}</span></button>`).join('')}</div>
       <div class="rule-links">${link('wheels', 'How to Pump')}${link('tasks')}${open('payouts', 'Payout table')}</div>`
     case 'lives': return `<div class="rule-example press-status">${strawberries(lives, r.pressLives)}<b>${lifeCount(lives)}</b></div>
-      <p>Reduce your bet or swap lines to avoid surcharges. You can also sell fruit with Drain.</p>
-      <p>When no ticket is affordable at ×1, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives and a sale cannot save you, the run ends.</p>
+      <p>Swap lines to avoid surcharges. You can also sell fruit with Drain.</p>
+      <p>When no ticket is affordable, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives and a sale cannot save you, the run ends.</p>
       <div class="rule-links">${link('wheels', 'How to Drain')}<button data-guide="4">Try Kiwi Flavor →</button>${open('lives', 'Juice Press details')}</div>`
-    case 'levels': return `<p class="rule-lead">Every ${levelLength} regular spins you move up a level. The base ticket rises by 6 coins. Play an upgrade spin, install a reel upgrade and choose a permanent card.</p>
+    case 'levels': return `<p class="rule-lead">Each level lasts 20 regular spins. From Level 3, reach 1,000 points on Normal or 1,500 on Hard. Your score resets and the target doubles each level. Missing it ends your run. Choose difficulty when restarting. Play an upgrade spin, install a reel upgrade and choose a permanent card.</p>
       <div class="rule-example"><h4>Level ${levelOf(g)} · ${g.levelSpins}/${levelLength} regular spins</h4>
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>
-      <h4>Upgrade spin</h4><p>The fruit beside Level is your target. Adjust lines and Locks to collect it when the reels land. Play free or stake coins to lower the targets. Stakes cost more each level. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
+      <h4>Upgrade spin</h4><p>Tap Level to see the target fruit. Adjust lines and Locks to collect it when the reels land. Play free or stake coins to lower the targets. Stakes cost more each level. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
       <p>Pick from three upgrades. Two match your earned rarity and one can be a lower rarity. Fill all seven reels before replacing an upgrade. Tap a badge to inspect it.</p><h4>Choose one of three cards</h4><p>Read both effects. The perk and the penalty last for the rest of the run. A fruit surcharge adds to the level price. Inspect the machine first to compare your next ticket before you choose.</p>
       ${question('When does my next level start?', '<p>Challenge spins pause the counter. If a challenge appears on the final spin, play it or decline an optional offer before choosing a card. You can reopen your choices from the Level button.</p>')}
       <div class="rule-links">${open('level', 'Level & cards')}${link('lines')}${link('challenges')}</div>`

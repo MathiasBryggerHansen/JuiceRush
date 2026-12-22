@@ -51,12 +51,31 @@ function extendDrums(ctx: OfflineAudioContext, drums: AudioBuffer, timing: typeo
   return extended
 }
 
+// Match the samples on both sides of the wrap, just before the downbeat.
+// The source can then leave the loop and play its original ending.
+function winLoop(buffer: AudioBuffer, beat: number, join: number) {
+  const rate = buffer.sampleRate
+  const end = Math.round((join - 0.08) * rate)
+  const start = end - Math.round(4 * beat * rate)
+  const fade = Math.round(spliceFade * rate)
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const data = buffer.getChannelData(channel)
+    for (let i = -fade; i <= fade; i++) {
+      const mix = (1 + Math.cos(Math.PI * i / fade)) / 4
+      const delta = (data[end + i] - data[start + i]) * mix
+      data[start + i] += delta
+      data[end + i] -= delta
+    }
+  }
+  return { start: start / rate, end: end / rate, join }
+}
+
 type Playback = {
   buffer?: AudioBuffer
   when?: number
   offset?: number
   attack?: number
-  fadeAt?: number
+  loop?: { start: number; end: number }
   ended?: () => void
 }
 
@@ -75,6 +94,8 @@ export class Music {
   private longDrums?: AudioBuffer
   private themeOrigin = 0
   private release?: (when?: number, fade?: number) => void
+  private endWin?: () => void
+  private winLoops = new Map<Cue, ReturnType<typeof winLoop>>()
   private loopPosition?: () => LoopPosition | undefined
   private resume?: LoopPosition
   private rolling?: { name: Build; end: number; extended: boolean; release?: (when?: number, fade?: number) => void }
@@ -160,6 +181,8 @@ export class Music {
     this.rolling = undefined
     this.release?.()
     this.release = undefined
+    this.endWin = undefined
+    this.winLoops.clear()
     if (this.theme) this.theme = 'waiting'
     this.track = track
     this.alternate = false
@@ -183,6 +206,10 @@ export class Music {
     }
     if (track !== this.track || this.buffers.has(name)) return
     if (name === 'drums') this.longDrums = extendDrums(decoder, buffer, this.timing)
+    if (name === 'bonus' || name === 'victory') {
+      const join = name === 'bonus' ? 4.47 : this.timing.joinBeat * this.beat
+      this.winLoops.set(name, winLoop(buffer, this.beat, join))
+    }
     this.buffers.set(name, buffer)
     if (this.theme === name) {
       this.startTheme()
@@ -263,7 +290,7 @@ export class Music {
     const beat = downbeat[name] + (extended ? Math.round(4 * this.beat * 44100) / 44100 : 0)
     this.rolling.release = this.sound(name, {
       when, offset: Math.max(0, beat - left), buffer: extended ? this.longDrums : undefined,
-    })
+    })?.stop
   }
 
   play(name: Theme) {
@@ -287,13 +314,21 @@ export class Music {
   }
 
   private changeTheme(name: Theme | undefined, playback?: Playback) {
-    if (this.theme === name && this.release && name !== 'start') return
+    if (this.theme === name && this.release && (name === 'waiting' || name === 'legendary')) return
     // Keep restarts short so two copies of the opening don't play together.
     const fade = this.theme === 'start' && name !== 'start' ? 2 : undefined
     this.release?.(undefined, fade)
     this.release = undefined
+    this.endWin = undefined
     this.theme = name
     if (name) this.startTheme(playback)
+  }
+
+  finishWin() {
+    // A delayed decode or audio unlock must not launch a loop after settlement.
+    if (!this.release && (this.theme === 'bonus' || this.theme === 'victory')) this.changeTheme('waiting')
+    this.endWin?.()
+    this.endWin = undefined
   }
 
   private startTheme(playback: Playback = {}) {
@@ -304,41 +339,61 @@ export class Music {
     const when = playback.when ?? this.output.context.currentTime
     const origin = when - (playback.offset ?? 0)
     this.themeOrigin = origin
-    const waiting = this.buffers.get('waiting')
-    if (!waiting || name === 'waiting' || name === 'legendary') {
-      this.release = this.sound(name, { ...playback, ended: () => this.changeTheme('waiting') })
+    if (name === 'waiting' || name === 'legendary') {
+      this.release = this.sound(name, playback)?.stop
       return
     }
     // Track one blends over its last bar. The other recordings resolve
     // into A minor with a short recorded tail overlapping the waiting loop.
-    const { joinBeat, beat, loopOffset } = this.timing
-    const join = origin + { start: buffer.duration - 0.92, bonus: 4.47, victory: joinBeat * beat }[name]
+    const { joinBeat, loopOffset } = this.timing
+    const bar = this.winLoops.get(name)
+    let loop: ReturnType<Music['sound']>
     const theme = this.sound(name, {
       ...playback,
       when,
-      fadeAt: name === 'victory' && joinBeat === 12 ? join : undefined,
+      loop: bar,
       ended: () => {
+        if (!loop) return this.changeTheme('waiting')
         this.theme = 'waiting'
-        this.release = loop
+        this.release = loop.stop
       },
     })
-    const loop = this.sound('waiting', {
-      when: join,
-      offset: name === 'victory' ? loopOffset : 0,
-      attack: name === 'start' ? 0.06 : name === 'victory' && joinBeat === 16 ? 0.12 : 0.38,
-    })
+    if (!theme) return
+    const queueWaiting = () => {
+      let join = origin + (bar?.join ?? buffer.duration - 0.92)
+      if (bar) {
+        // Let this bar resolve and shift the original handoff by whole repeats.
+        theme.source.loop = false
+        const elapsed = theme.source.context.currentTime - origin
+        const length = bar.end - bar.start
+        join += Math.max(0, Math.floor((elapsed - bar.start) / length)) * length
+      }
+      if (name === 'victory' && joinBeat === 12) theme.gain.setTargetAtTime(0, join, 0.78)
+      loop = this.sound('waiting', {
+        when: join,
+        offset: name === 'victory' ? loopOffset : 0,
+        attack: name === 'start' ? 0.06 : name === 'victory' && joinBeat === 16 ? 0.12 : 0.38,
+      })
+    }
+    if (bar) this.endWin = queueWaiting
+    else queueWaiting()
     this.release = (when, fade) => {
-      theme?.(when, fade)
-      loop?.()
+      theme.stop(when, fade)
+      loop?.stop()
     }
   }
 
-  private sound(name: Cue, { buffer = this.buffers.get(name), when, offset = 0, attack = 0.065, fadeAt, ended }: Playback) {
+  private sound(name: Cue, { buffer = this.buffers.get(name), when, offset = 0, attack = 0.065, loop, ended }: Playback) {
     if (!this.output || !this.backing || !buffer) return
     const ctx = this.output.context
     when ??= ctx.currentTime
     const source = ctx.createBufferSource()
     source.buffer = buffer
+    if (loop) {
+      source.loopStart = loop.start
+      source.loopEnd = loop.end
+      source.loop = true
+    }
     // Apply the saved position only if the first cue is the same loop.
     const saved = this.resume
     this.resume = undefined
@@ -359,11 +414,10 @@ export class Music {
     const volume = ctx.createGain()
     volume.gain.value = 0
     volume.gain.setTargetAtTime(levels[name], when, attack)
-    if (fadeAt !== undefined) volume.gain.setTargetAtTime(0, fadeAt, 0.78)
     source.connect(volume).connect(this.backing)
     source.onended = ended ?? null
     source.start(when, offset)
-    return (end = ctx.currentTime, fade = 0.09) => {
+    const stop = (end = ctx.currentTime, fade = 0.09) => {
       if (source.loop) this.loopPosition = undefined
       source.onended = null
       volume.gain.cancelScheduledValues(end)
@@ -376,5 +430,6 @@ export class Music {
       volume.gain.setTargetAtTime(0, end, fade)
       source.stop(end + 6 * fade)
     }
+    return { source, gain: volume.gain, stop }
   }
 }

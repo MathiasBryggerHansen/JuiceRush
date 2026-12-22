@@ -248,7 +248,7 @@
     rgb(170 44 52 / var(--glow)) 58%,
     rgb(49 12 57 / var(--glow)) 75%);
 }
-.legend-win .cell.secured {
+.win-fruit .cell.secured {
   --glow: 1;
   box-shadow: inset 0 0 0.9cqw #ffab20;
 }
@@ -294,10 +294,10 @@
   .legend-win #win-art {
     animation: win-arrival 0.44s cubic-bezier(0.18, 0.86, 0.32, 1.35);
   }
-  .legend-win .cell.secured:before {
+  .win-fruit .cell.secured:before {
     animation: win-swirl 3s linear infinite;
   }
-  .legend-win .reel:nth-child(even) .cell.secured:before {
+  .win-fruit .reel:nth-child(even) .cell.secured:before {
     animation-direction: reverse;
   }
   #legendary:before {

@@ -527,16 +527,16 @@ export class Stage {
           this.reels.forEach((other, j) => {
             if (j !== index) for (const s of other.sprites) s.alpha = 1 - (0.14 + 0.35 * peak) * fade
           })
-          flows.forEach(({ fruit: f, row, amount, delay, arrival, end: stop }, i) => {
+          flows.forEach(({ fruit: f, row, delay, arrival, end: stop }, i) => {
             if (time < delay) return
             const { tier, fill, used, force, pulse } = frames[i]
             const tank = this.tanks[f]
             const p = this.pos(index, row)
-            const charge = used / amount
+            const balance = before.juice[f] - used
             const u = tank.fluid.uniforms
-            u.uFill = loadLevel(before.juice[f]) * (1 - charge) + loadLevel(after.juice[f]) * charge
+            u.uFill = loadLevel(balance)
             u.uForce = time < stop ? -0.5 - force : 0
-            this.onBalance(f, before.juice[f] - used)
+            this.onBalance(f, balance)
             stream(this.streams, center(tank.box), p, f, this.size, time - delay, stop - delay, force)
             if (time < arrival) return
             const power = displayTier(wheel, slot(wheel, row))
@@ -616,18 +616,18 @@ export class Stage {
     const duration = reduced ? 1.65 : this.audio.music.beat * 8
     const clock = { time: 0 }
     const winners: { fruit: Sprite; light: Sprite }[] = []
-    const end = () => {
-      cabinet.classList.remove('legend-win')
-      panel.style.removeProperty('--beat')
-      this.lights.victoryTime = undefined
+    const clearFruit = () => {
+      this.board.classList.remove('win-fruit')
       for (const { light } of winners) light.destroy()
       winners.length = 0
       this.drawBoard()
     }
-    tl.to(
+    // Keep the cabinet pulsing independently of the pauses on each coin hit.
+    const pulse = gsap.to(
       clock,
       {
-        // Drive all victory effects through two bars at the selected tempo.
+        paused: true,
+        repeat: -1,
         time: beatPeriod * 4,
         duration,
         ease: 'none',
@@ -636,6 +636,7 @@ export class Stage {
           this.drawBoard()
           this.audio.victory()
           cabinet.classList.add('legend-win')
+          this.board.classList.add('win-fruit')
           const mode = after.last?.gamble
           const label = cabinet.querySelector<HTMLElement>('#special-win')!
           label.textContent = mode?.overflow ? 'Recovered!' : mode?.royal ? 'Royal win!' : ''
@@ -668,11 +669,21 @@ export class Stage {
             light.alpha = 0.11 + 0.38 * beat
           }
         },
-        onComplete: end,
       },
-      at,
     )
-    return { duration, end }
+    tl.call(() => { pulse.play() }, [], at)
+    // Give the reels back to the payline highlights after the opening two bars.
+    tl.call(clearFruit, [], at + duration)
+    return {
+      duration,
+      end: () => {
+        pulse.kill()
+        cabinet.classList.remove('legend-win')
+        panel.style.removeProperty('--beat')
+        this.lights.victoryTime = undefined
+        if (this.board.classList.contains('win-fruit')) clearFruit()
+      },
+    }
   }
   private tier(g: Game, { wheel, row }: Cell) {
     const w = g.wheels[wheel]
@@ -995,6 +1006,8 @@ export class Stage {
       const tl = (this.active = gsap.timeline())
       let celebration: ReturnType<Stage['celebrate']> | undefined
       const done = () => {
+        celebration?.end()
+        this.audio.music.finishWin()
         this.active = undefined
         this.finish = undefined
         this.fx.stop()
@@ -1018,7 +1031,6 @@ export class Stage {
         resolve()
       }
       this.finish = () => {
-        celebration?.end()
         this.audio.music.play('waiting')
         done()
       }
@@ -1053,7 +1065,7 @@ export class Stage {
         const bonuses = card.querySelectorAll<HTMLElement>('.bonus-drops .droplet')
         tl.call(
           () => {
-            this.lights.play('win', 0.91)
+            if (t.kind !== 'match') this.lights.play('win', 0.91)
             this.fx.burst(primary, t.fruit, this.size * 0.55, 12)
             this.audio.glug()
             this.fx.taskPayout(box, t, this.reduceMotion.matches)
@@ -1215,6 +1227,7 @@ export class Stage {
       const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
       // Resolve a combo with one fanfare on the last paying match.
       const finale = isBigWin(result) ? result.hits.filter((hit) => hit.paid > 0).at(-1) : undefined
+      const firstWin = result.hits.find(hit => !hit.blocked)
       for (const hit of result.hits) {
         const { line, start, length, fruit: f, blocked } = hit
         const at = (j: number) => this.pos(j, LINES[line][j])
@@ -1225,7 +1238,8 @@ export class Stage {
             this.preview(line, start, start + length)
             if (blocked) this.fx.popup(mid, heldMessage(hit), '#ffd341')
             else {
-              this.lights.play('win', 0.76 + length * 0.103)
+              // sync() returns the chase to idle when the last reward lands or Skip is pressed.
+              if (hit === firstWin && !celebration) this.lights.play('win', Infinity)
               gsap.killTweensOf(this, 'power')
               this.power = Math.min(1, strength * 0.19)
             }
@@ -1257,7 +1271,7 @@ export class Stage {
             if (hit.paid > 0) this.audio.payout(strength, hit === finale)
             this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
             const gross = Math.round(rulesFor(after).base[f] * rulesFor(after).streak[length] * result.combo)
-            const base = (gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)) * (bet || result.free ? 1 : before.bet)
+            const base = gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)
             const change = hit.zest || hit.royal ? base.toLocaleString('en-US') + ' → ' : ''
             this.fx.popup(
               mid,

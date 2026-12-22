@@ -185,6 +185,7 @@ describe('persistent level progression', () => {
     for (let i = 0; i < 3; i++) {
       g.stats.spins += levelLength
       g.levelSpins = levelLength
+      g.levelScore = 1000
       expect(finishLevel(g, 0)).toBe(true)
     }
     expect(g.cards.flat()).toContain('tasksDown')
@@ -211,7 +212,8 @@ describe('persistent level progression', () => {
     for (let i = 1; i <= 26; i++) {
       g.stats.spins += 19
       g.levelSpins = 19
-      g.coins=10000
+      g.levelScore = Number.MAX_SAFE_INTEGER
+      g.coins = 10000000
       g.juice.fill(10000)
       const result = spin(g)!
       if (result.offer) {

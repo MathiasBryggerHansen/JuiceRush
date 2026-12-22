@@ -1,7 +1,21 @@
-import { RULES, slot, upgradeCost, type Transfer, type Wheel } from '../engine/game'
+import { MAX_TIER, RULES, slot, tierCost, upgradeCost, type Transfer, type Wheel } from '../engine/game'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
-export const loadLevel = (n: number) => (n < 45 ? n / 50 : 0.995 - 0.095 * Math.exp((45 - n) / 57.5))
+
+// Give each standard Pump tier equal space, with one more band above the top price.
+const prices = Array.from({ length: MAX_TIER }, (_, i) => tierCost(i))
+export function loadLevel(balance: number) {
+  if (balance <= 0) return 0
+  let low = 0
+  for (const [i, high] of prices.entries()) {
+    if (balance < high) {
+      const progress = (balance - low) / (high - low)
+      return (i + (i === 0 ? Math.sqrt(progress) : progress)) / (MAX_TIER + 1)
+    }
+    low = high
+  }
+  return 1 - low / balance / (MAX_TIER + 1)
+}
 
 // Schedule by tier rather than by individual drops. Even a jackpot gets
 // a readable first evolution, with progressively shorter intervals after it.

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JuicySlot · Legendary spin</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:radial-gradient(ellipse at top,#42163b,transparent 70%),#140c20; color:white; font:16px Arial,sans-serif; min-height:100vh; display:grid; place-items:center }
+  main { width:min(94vw,1060px); text-align:center; padding:36px 0 }
+  h1 { font-size:clamp(25px,4vw,36px); letter-spacing:-.04em; margin:0 0 12px }
+  p { color:#e4cbe0; margin:0 }
+  section { display:grid; grid-template-columns:repeat(3,1fr); gap:4vw; margin:44px auto 0; padding:0 3% }
+  article { container-type:inline-size }
+  h2 { font-size:18px; margin:26px 0 0 }
+  button { position:relative; isolation:isolate; display:grid; place-content:center; width:100%; aspect-ratio:2.2; border-radius:9cqw;
+    background:#bc0448; border:1cqw solid #fff4ad; box-shadow:0 1.5cqw #960743,0 0 6cqw #ffb63180; overflow:hidden; cursor:pointer;
+    color:white; font:1000 italic 17cqw/1 Arial,sans-serif; text-shadow:0 1cqw 1cqw #47002e; padding:0 }
+  button:active { transform:translateY(1cqw) }
+  img,button::after { position:absolute; inset:0; height:100%; width:100%; z-index:-1 }
+  button::after { content:""; border-radius:inherit; box-shadow:inset 0 1cqw 2cqw #fff7,inset 0 -2cqw 3cqw #51002c55 }
+  span { display:flex; align-items:center; gap:2cqw }
+  svg { width:1em; filter:drop-shadow(0 1cqw .5cqw #590530) }
+  small { font:800 5.2cqw/1.35 Arial,sans-serif; letter-spacing:.04em }
+  .wings { font-size:14cqw }
+  .wings img { width:114%; left:-7% }
+  .wings span { gap:1.5cqw }
+  .busy :is(b,small) { display:none }
+  .busy svg { width:21cqw }
+  @media (prefers-reduced-motion:no-preference) {
+    .busy svg { animation:spin .85s linear infinite }
+    .wave img { animation:tide 3s ease-in-out infinite alternate }
+    .prism::after { background:linear-gradient(115deg,transparent 41%,#ffa0fc33 46%,#fff7 49%,transparent 50%,#89efff55 51%,transparent 58%) 100% 0/320% 100%; animation:shine 3.6s ease-in-out infinite }
+    .wings img { animation:flare 2.4s ease-in-out infinite }
+  }
+  @keyframes spin { to { transform:rotate(360deg) } }
+  @keyframes tide {
+    from { transform:translate(-5%,2%) scale(1.13) rotate(-1deg) }
+    to { transform:translate(5%,-2%) scale(1.13) rotate(1deg) }
+  }
+  @keyframes shine { 0% {background-position:100% 0} 65%,100% {background-position:0 0} }
+  @keyframes flare { 0%,100% {transform:scale(1)} 45% { transform:scale(1.07,1.04); filter:brightness(1.32) saturate(1.15) } }
+  @media(max-width:720px) { section {grid-template-columns:1fr;gap:32px;max-width:290px;margin-top:26px} h2 {margin-top:15px} }
+</style>
+<main>
+  <h1>Legendary spin</h1>
+  <p>Press any button to preview all three spins.</p>
+  <section>
+    <article><button class="wave" aria-label="Spin with Juice Wave"><img src="juice-wave.png" alt=""></button><h2>Juice Wave</h2></article>
+    <article><button class="prism" aria-label="Spin with Royal Prism"><img src="royal-prism.png" alt=""></button><h2>Royal Prism</h2></article>
+    <article><button class="wings" aria-label="Spin with Golden Wings"><img src="golden-wings.png" alt=""></button><h2>Golden Wings</h2></article>
+  </section>
+</main>
+<template>
+  <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 10a9 9 0 0 1 16-4l2 3 M21 3v6h-6 M21 14a9 9 0 0 1-16 4l-2-3 M3 21v-6h6"/>
+  </svg><b>SPIN</b></span>
+  <small>30 coins</small>
+</template>
+<script>
+  let reset
+  for (const button of document.querySelectorAll('button')) {
+    button.append(document.querySelector('template').content.cloneNode(true))
+    button.onclick = () => {
+      clearTimeout(reset)
+      document.body.classList.add('busy')
+      reset = setTimeout(() => document.body.classList.remove('busy'), 2550)
+    }
+  }
+</script>
+</html>

@@ -26,6 +26,16 @@ export const RULES = {
   royal: [1, 1.25, 1.5, 2, 3, 6],
 }
 export const levelLength = 20
+const tickets = [21, 30, 45, 65, 95, 140, 210, 315, 470, 700]
+export function ticketFor(level: number) {
+  // Keep the largest upgrade stake and its intermediate arithmetic safe.
+  return tickets[level - 1] ?? Math.min(1e14, Math.round(700 * 1.5 ** (level - tickets.length)))
+}
+export function payoutTarget(level: number, hard = false) {
+  return level < 3 ? 0 : Math.min(Number.MAX_SAFE_INTEGER, (hard ? 1500 : 1000) * 2 ** (level - 3))
+}
+export const levelTarget = (g: Game) => g.legacyLevel ? 0 : payoutTarget(levelOf(g), g.hard)
+export const targetMissed = (g: Game) => g.levelSpins === levelLength && g.levelScore < levelTarget(g)
 export type Rules = typeof RULES
 type Effect = {
   label: string
@@ -148,7 +158,7 @@ for (const [f, name] of FRUITS.entries()) {
   }
 }
 export const levelOf = (g: Game) => 1 + g.cards.length
-export const pending = (g: Game) => g.levelSpins === levelLength && !g.last?.offer
+export const pending = (g: Game) => g.levelSpins === levelLength && !g.last?.offer && !targetMissed(g)
 export function offeredCards(g: Game) {
   return pending(g) ? draft(g.seed, levelOf(g) + 1, g.cards.flat()) : []
 }
@@ -211,5 +221,7 @@ export function chooseCard(g: Game, index: number) {
   g.supply = taskSupply(g)
   delete g.levelRoll
   g.levelSpins = 0
+  g.levelScore = 0
+  delete g.legacyLevel
   return true
 }

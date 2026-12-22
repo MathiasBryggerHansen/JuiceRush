@@ -1,6 +1,6 @@
 import { install } from '../src/engine/modules'
 import { createRun, decline, RULES, spin, spinLevel, sum } from '../src/engine/game'
-import { chooseCard, levelLength, taskReward, typicalWin } from '../src/engine/levels'
+import { chooseCard, pending, levelLength, taskReward, typicalWin } from '../src/engine/levels'
 import { planChallenge, prepareTicket } from './player'
 
 // Each worker has its own rules. Replay identical seeds and card indices for every rate.
@@ -38,7 +38,7 @@ export function study(seed: number, smart: boolean, rate: string, levels: number
         if (!spin(g, percent || undefined)?.gamble) throw Error('Unresolved challenge')
       }
     }
-    const cleared = g.levelSpins === levelLength
+    const cleared = pending(g)
     rows.push({ level, bill, rewards, tasks, cleared, wins, regular, matches, overflows })
     if (!cleared) break
     if (level < levels) {

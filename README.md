@@ -42,12 +42,12 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 
 ## Coins and juice
 
-- Start with **260 coins**. Select three of five lines. A fourth replaces the oldest. Level 1 costs 21 coins. The base rises by 6 each level, with extra charges on live crossings from level cards. Select the wallet to bet ×1, ×2, ×5 or ×10. The bet multiplies the ticket and match wins. Juice collection and task rewards stay fixed.
+- Start with **260 coins**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 30, 45, 65, 95, 140, 210, 315, 470 and 700** coins for Levels 1–10. After that the base grows by 50% per level, rounded to whole coins. Cards can add charges on live crossings.
 - **Spin** or **Space** collects juice from the board before it moves. Each live crossing collects 1 juice plus 1 per tier, including repeats where lines overlap. Each extra fruit in a basket adds 1 juice. Ordinary matches pay coins only. Each real matching fruit adds 5% per tier to the streak, before special powers. **Last Win** opens the receipt. Skip or Space finishes the animation.
 - **Reel map** shows all 105 positions. **Lock** keeps a wheel in place for one spin. Normally it must move on the next spin. Tap a fruit to inspect its price and powers. Each physical symbol remembers its own tier offscreen.
 - **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Dry copies take priority from the top. An accepted juice stake stays reserved. Pay just the destination price, so Tier 1 to 4 costs 675 instead of 975. The two-spin Orange task boost halves Pump prices.
 - **Drain** sells the visible fruit on one reel for coins. Dry fruit stops contributing until pumped. Fresh fruit sells for at least 1 coin. Upgraded fruit returns 40–60% of the actual purchase price, converted at 0.5, 0.7, 0.7, 1, 1 or 2 coins per juice in tank order. The preview shows the final sale. Pump and Drain can each be used once per turn, in either order. Escape cancels a preview.
-- When a ticket costs too much, reset the bet or try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, the game checks for a sale or a Pump followed by a sale before showing **Game Over**. Restart requires confirmation.
+- When a ticket costs too much, try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, the game checks for a sale or a Pump followed by a sale before showing **Game Over**. Restart requires confirmation.
 
 ## Tasks and boosts
 
@@ -68,7 +68,11 @@ The opening Cherry task and around one in five replacements are **Legendary**. L
 
 ## Levels
 
-After **20 regular spins**, resolve any pending challenge and play an upgrade spin. The Level button shows the target fruit ahead of time. Play free or stake **30, 90, 270 or 810 coins** after Level 1. The first paid stake rises by 10 coins after Level 2, another 20 after Level 3, another 30 after Level 4 and so on. The other stakes stay at 3×, 9× and 27× that price. Piggy Bank credit can cover up to the highest stake for the level.
+Each level lasts **20 regular spins**. The first two levels have no score requirement. Level 3 requires **1,000 points on Normal** or **1,500 on Hard**. Score resets and the target doubles with each level. The first run uses Normal. Select Restart to choose the difficulty for a new run.
+
+Each direct match coin earned on a paid spin adds one point after fees. Free and challenge spins, task coins, Echo, refunds and Drain add no points. Spending coins leaves score intact. Tap Level for the exact target and average needed per remaining spin. A miss on spin 20 ends the run even with lives left. Older saves can finish a level already in progress without a target, as they have no score history.
+
+After clearing the level, resolve any pending challenge and play an upgrade spin. Tap Level to see the target fruit ahead of time. Play free or stake **30, 90, 270 or 810 coins** after Level 1. The first paid stake equals the completed level’s base ticket times 30/21, rounded to whole coins. The other stakes stay at 3×, 9× and 27× that price. Piggy Bank credit can cover up to the highest stake for the level.
 
 Each step lowers the collection thresholds by one, down to a minimum of one for Rare. The odds include the selected lines, locked fruit, baskets and Magnet. This spin consumes the quoted stake once and awards only an upgrade. It pauses tasks and pressure.
 
@@ -169,6 +173,8 @@ Music starts automatically with the game. Refreshing the browser skips the openi
 
 Star Token plays when a match pays coins. A multi-line combo or a paid match of four or more symbols ends with Starburst on the final paying match. Both sounds follow the speaker setting. If a clip hasn't loaded, the win chord still plays.
 
+The win lights and combo banner stay active through the last payout. On longer wins, the bonus or victory music repeats a bar until the payouts finish, then plays its ending. Skip clears the celebration and fades the music back to the waiting loop.
+
 The title highlights follow the spoken words in [juicerush.wav](src/assets/juicerush.wav) at the original playback speed. The music dips under the voice. The speaker button controls the voice, music and effects.
 
 Levels 1–2 use the original *Jackpot 80s*. Levels 3–4, 5–6 and 7–8 use tracks 2, 3 and 4 respectively. Level 9 and all later levels use track 5, even when the scenery cycles. Choosing a card at a music change blends into the new loop. Reloading a run selects its current arrangement.
@@ -196,7 +202,7 @@ If the last moving wheel can still decide the challenge and you need just one fr
 
 Starting a spin, pumping or draining juice fades the opening melody out over two seconds. A spin started during the opening uses a percussion track. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build and lets the opening fade finish.
 
-On a Legendary win, the drum roll and victory music overlap on the same recorded downbeat. For the first two bars the lights accent every other beat, with alternating bulbs answering on the offbeats. Track 1 blends into the waiting loop during the final bar. Tracks 2–5 play four full bars and overlap the next chord with the matching A minor chord in the waiting loop.
+On a Legendary win, the drum roll and victory music overlap on the same recorded downbeat. The lights accent every other beat, with alternating bulbs answering on the offbeats. After two bars, the reels highlight any additional winning lines while the cabinet keeps pulsing. Track 1 blends into the waiting loop during the final bar. Tracks 2–5 play at least four full bars and overlap the next chord with the matching A minor chord in the waiting loop.
 
 | Levels | Victory downbeat in source | Four bars | Extended spin |
 | --- | ---: | ---: | ---: |
@@ -227,6 +233,8 @@ Edit the mix in `src/audio/music.ts` and the beat lengths, repeat points and loo
 The engine accepts a numeric seed and never reads the clock, DOM or renderer. A new run opens on a fixed arrangement with a seeded shuffle behind each wheel. A spin saves its complete outcome before the animation starts, so refreshing or skipping never rerolls the result. Juicing also saves the new balances and upgrade before the animation starts. Both locks and spent juice survive a reload. Version 1 purchases migrate to all matching strip positions, and simultaneous legacy holds are ordered from left to right. Version 2 saves return unfinished fills to their tanks once, including hidden fruit. Version 4 halves balances, pending stakes, receipts, active task prizes and lifetime juice totals once, rounding up. The last spin breakdown keeps its original values. Pre-coin saves receive a starting wallet and ×1 bet. Retired Drain passives are cleared.
 
 ## Balance
+
+Run `node tests/run-balance.mjs 1024 live ranked` and `node tests/run-balance.mjs 1024 hard ranked` for ten-level strategic runs. At launch the player cleared 700/1,024 Normal runs and 492/1,024 Hard runs. Both simulations check the match ledger against the engine score and stop at the first missed target.
 
 Run `node tests/orange-study.mjs 100` to compare fixed boards with no Concentrate and three bonus rates. Add rates after the seed count, for example `node tests/orange-study.mjs 180 0 10 15 20`, to also compare ten-level runs with random and planned decisions.
 

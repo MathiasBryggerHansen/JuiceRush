@@ -5,6 +5,10 @@ import {
   FRUITS,
   levelLength,
   levelOf,
+  levelTarget,
+  payoutTarget,
+  targetMissed,
+  ticketFor,
   offeredCards,
   pending,
   rulesFor,
@@ -51,26 +55,32 @@ function describe(id: string) {
 }
 export function renderLevel(g: Game, disabled: boolean) {
   const level = levelOf(g)
+  const target = levelTarget(g)
+  const met = target > 0 && g.levelScore >= target
+  const scoreText = !met && amount(g.levelScore) === amount(target)
+    ? amount(target - g.levelScore) + ' short'
+    : (met ? '✓ ' : '') + amount(g.levelScore) + ' / ' + amount(target)
   const button = el<HTMLButtonElement>('#run-level')
   button.disabled = disabled
-  const label = pending(g)
+  const label = targetMissed(g) ? 'Missed' : pending(g)
     ? g.levelRoll
       ? 'Choose'
       : 'Upgrade spin'
     : g.levelSpins === levelLength
       ? 'After bet'
-      : g.levelSpins + ' / ' + levelLength
-  button.title = 'Level ' + level + ' · ' + scene(level).name + ' · Upgrade target ' + FRUITS[levelFruit(g)]
+      : target ? (levelLength - g.levelSpins) + ' left' : g.levelSpins + ' / ' + levelLength
+  button.title = (g.hard ? 'Hard · ' : '') + 'Level ' + level + ' · ' + scene(level).name + ' · Upgrade target ' + FRUITS[levelFruit(g)] +
+    (target ? ' · Score ' + g.levelScore.toLocaleString('en-US') + ' of ' + target.toLocaleString('en-US') : '')
   button.setAttribute('aria-label', button.title + ' · ' + label)
   button.classList.toggle('earned', pending(g))
-  button.style.setProperty('--progress', (g.levelSpins / levelLength) * 100 + '%')
+  button.classList.toggle('scoring', !!target)
+  button.classList.toggle('met', met)
+  button.style.setProperty('--progress', 100 * (target ? Math.min(1, g.levelScore / target) : g.levelSpins / levelLength) + '%')
   button.innerHTML =
-    '<b>Level ' +
+    '<b>' + (g.hard ? 'Hard ' : target ? 'Lv ' : 'Level ') +
     level +
     '</b><span>' +
-    scene(level).name +
-    ' ' +
-    pic(levelFruit(g)) +
+    (target ? scoreText : scene(level).name + ' ' + pic(levelFruit(g))) +
     '</span><strong>' +
     label +
     '</strong>' +
@@ -80,7 +90,7 @@ export function renderLevel(g: Game, disabled: boolean) {
 function history(g: Game) {
   const r = rulesFor(g)
   return `<div class="level-prices">${FRUITS.map((f, i) => `<span title="${f}">${pic(i)}+${r.cost[i] - levelOf(g)}</span>`).join('')}</div>
-    <p>Extra coins per crossing. Base ticket ${baseTicket(g)} coins, rising by 6 each level.</p>
+    <p>Extra coins per crossing. Base ticket ${baseTicket(g)} coins. Next level ${ticketFor(levelOf(g) + 1)} coins.</p>
     <p>After 20 regular spins, collect <b>${FRUITS[levelFruit(g)]}</b> on a special spin to earn a reel upgrade. Save coins to lower the targets or play for free. Then pick a permanent level card.</p>
     <p>New task minimums and bonus drops are ×${taskScale(g)} before card effects. Recent wins can raise new prizes. Active tasks keep their main prize.</p>
     ${
@@ -99,6 +109,14 @@ export function levelPanel(g: Game) {
   const choosing = pending(g)
   if (choosing && g.levelRoll?.installed === undefined) return upgradePanel(g)
   const level = levelOf(g) + Number(choosing)
+  const target = choosing ? payoutTarget(level, g.hard) : levelTarget(g)
+  const score = choosing ? 0 : g.levelScore
+  const left = choosing ? levelLength : levelLength - g.levelSpins
+  const remaining = Math.max(0, target - score)
+  const status = !target ? (g.legacyLevel && !choosing ? 'Saved level · target starts next level' :
+    'Targets start at Level 3 · ' + payoutTarget(3, g.hard).toLocaleString('en-US')) :
+    !remaining ? 'Target reached' : !left ? 'Target missed' :
+    Math.ceil(remaining / left).toLocaleString('en-US') + ' per spin needed'
   const world = scene(level)
   const cards = offeredCards(g)
     .map(([a, b], i) => {
@@ -116,17 +134,18 @@ export function levelPanel(g: Game) {
     `
     <div class="world-banner" style="background-image:linear-gradient(90deg,#0b052bdd,transparent),url('${world.url}')">
       <b>Level ${level}</b><strong>${world.name}</strong>
-      <span>${choosing ? 'Base ticket rises to ' + (baseTicket(g) + 6) + ' coins' : g.levelSpins + ' of ' + levelLength + ' regular spins'}</span>
+      <span>${choosing ? 'Base ticket rises to ' + ticketFor(level) + ' coins' : g.levelSpins + ' of ' + levelLength + ' regular spins'}</span>
     </div>
+    <div class="level-goal"><b>${g.hard ? 'Hard' : 'Normal'}${target ? ' · Score ' + score.toLocaleString('en-US') + ' / ' + target.toLocaleString('en-US') : ''}</b> · ${status}</div>
     ${
       choosing
         ? `<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card.</p>
       <div class="perks">${cards}</div>
       <details class="previous"><summary>Current prices &amp; active cards</summary>${history(g)}</details>
       <button id="review-board">Inspect the machine first</button>`
-        : (g.levelSpins === levelLength
+        : (targetMissed(g) ? '<p>This run has ended. Select New run to play again.</p>' : g.levelSpins === levelLength
             ? `<p>${g.last?.offer?.overflow ? 'Finish the Overflow' : 'Play or decline the challenge'} to choose your next card.</p>`
-            : '') + history(g)
+            : '<p>Direct match coins on paid spins count toward your score. Reach the target within 20 spins to advance. Extra spins from challenges pay coins only. Score resets each level.</p>') + history(g)
     }
     `,
     'world-panel' + (choosing ? ' draft' : ''),

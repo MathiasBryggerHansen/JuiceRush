@@ -334,7 +334,7 @@ export class Lights {
           break
         case 'win':
           color = inner ? 0xff7c28 : 0xffdf6c
-          head = direction * progress * (inner ? 0.5 : 0.75)
+          head = direction * this.age * (inner ? 0.5 : 0.75)
           power = fade
           repeats = inner ? 5 : 6
       }

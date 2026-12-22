@@ -19,7 +19,7 @@ await page.addInitScript(() => {
     if (this.buffer?.numberOfChannels === 2 && this.buffer.duration > 3) {
       const [when, offset] = args
       window.audioClock = this.context
-      const cue = { duration: this.buffer.duration, loop: this.loop, when, offset, ended: false }
+      const cue = { duration: this.buffer.duration, loop: this.loop, when, offset, queuedAt: this.context.currentTime, ended: false }
       this.addEventListener('ended', () => { cue.ended = true })
       window.music.push(cue)
     }
@@ -207,8 +207,8 @@ try {
     if (arrival) arrival.currentTime = 0
     return Number(getComputedStyle(art).opacity) > 0
   }), 'Win artwork should be visible from the first frame')
-  await checkMusic(7.164)
-  const [drums, victory, loop] = await page.evaluate(() => window.music.slice(-3))
+  await checkMusic(7.164, true)
+  const [drums, victory] = await page.evaluate(() => window.music.slice(-2))
   const downbeat = drums.when + 4.607 + 1.791 - drums.offset
   assert(Math.abs(downbeat - drums.when - 6.391) < 0.01)
   const flashes = await page.evaluate(() => window.flashes)
@@ -220,9 +220,6 @@ try {
   }
   const reveal = victory.when - victory.offset
   assert(Math.abs(reveal - downbeat) < 1 / 44100, 'Victory should continue the same drum hit')
-  assert(loop.loop && Math.abs(loop.duration - 14.383) < 0.06)
-  assert(Math.abs(loop.when - reveal - victory.duration * 3 / 4) < 0.001, 'Blend into the last bar')
-  assert(Math.abs(loop.offset - loop.duration * 5 / 8) < 0.001, 'Join on the matching chord')
   assert.match(await page.locator('#win-payout').innerText(), /\+336\s+Grape juice/i)
   assert(await page.evaluate(() => window.glowingWheels.size > 1), 'Landed targets should glow alongside locked fruit')
   assert.equal(await marks.count(), 11)
@@ -239,7 +236,18 @@ try {
     const s = await page.locator(`.target[data-fruit="${f}"] strong`).textContent()
     assert.equal(parseInt(s), result.gamble.collected[f])
   }
+  await page.waitForSelector('#popups span:has-text("COINS!")')
+  assert(await page.locator('#win-art').isVisible(), 'Victory must continue through the extra payline')
+  assert.equal(await marks.first().evaluate(cell => getComputedStyle(cell, '::before').opacity), '0.3')
   await done()
+  const loop = await page.evaluate(() => window.music.at(-1))
+  assert(loop.loop && Math.abs(loop.duration - 14.383) < 0.06)
+  // A slow frame during a payout can push the handoff into another bar.
+  const bar = victory.duration / 4
+  const bars = Math.round((loop.when - reveal) / bar)
+  assert(bars >= 3 && Math.abs(loop.when - reveal - bars * bar) < 0.001, 'Blend on a bar boundary')
+  assert(loop.when >= loop.queuedAt && loop.when - loop.queuedAt < bar + 0.1, 'Resolve the current bar after payout')
+  assert(Math.abs(loop.offset - loop.duration * 5 / 8) < 0.001, 'Join on the matching chord')
   await checkMusic(14.383, true)
   assert.equal(await marks.count(), 0)
   assert(await page.locator('#win-art').isHidden())
@@ -283,11 +291,12 @@ try {
   await page.waitForTimeout(440)
   await shot('result-mobile')
   assert(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth))
-  const queued = await page.evaluate(() => window.music.length - 1)
+  const activeWin = await page.evaluate(() => window.music.length - 1)
   await click('#skip')
   await done()
   await checkMusic(14.383, true)
-  await page.waitForFunction((i) => window.music[i].ended, queued, { timeout: 2000 })
+  await page.waitForFunction((i) => window.music[i].ended, activeWin, { timeout: 2000 })
+  assert.equal(await page.locator('.win-fruit, .legend-win').count(), 0)
   assert(await page.locator('#win-art').isHidden())
   assert.deepEqual(await read(), g)
   const m = createGame(21)

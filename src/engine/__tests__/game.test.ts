@@ -692,6 +692,11 @@ describe('progression', () => {
         expect(spin(g)?.gamble).toBeDefined()
         continue
       }
+      if (g.levelSpins === levelLength && gameOver(g)) {
+        expect(spinLevel(g, 0)).toBe(false)
+        priorSpins += g.stats.spins
+        g = createGame(g.seed + 1)
+      }
       if(g.levelSpins===levelLength){
         decline(g)
         expect(spinLevel(g,0)).toBe(true)

@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
 const { module: { install } } = await runnerImport('./src/engine/modules.ts')
-const { module: { createGame, spin, spinLevel } } = await runnerImport('./src/engine/game.ts')
+const { module: { createGame, hold, spin, spinLevel } } = await runnerImport('./src/engine/game.ts')
 const { module: { chooseCard } } = await runnerImport('./src/engine/levels.ts')
 const { module: { arrangements, challengeDuration } } = await runnerImport('./src/audio/timing.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -50,10 +50,40 @@ async function playing(duration) {
 
 try {
   await page.goto(server.resolvedUrls.local[0])
+  // Six payouts outlast the normal handoff to waiting music.
+  const combo = createGame(12)
+  combo.lines = [0, 1, 2]
+  combo.wheels.forEach((wheel, i) => {
+    wheel.strip.fill(i === 3 ? 5 : 0)
+    hold(combo, i)
+  })
+  assert.equal(spin(structuredClone(combo)).hits.length, 6)
+  await page.waitForSelector('main:not([inert])')
+  await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), combo)
+  await page.reload()
+  await decoded(6.981)
+  await page.click('#spin')
+  await playing(6.981)
+  await page.waitForFunction(() => window.clock.currentTime - window.cues.at(-1).when > 5)
+  assert.equal(await page.locator('#spin.busy').count(), 1)
+  assert(await page.locator('.combo').isVisible(), 'Combo ended before the last match')
+  await playing(6.981)
+  await page.waitForSelector('#spin:not(.busy)')
+  assert.equal(await page.locator('.combo').count(), 0)
+  await playing(loops[0])
+  const [bonus, waiting] = await page.evaluate(() => window.cues.slice(-2))
+  assert(bonus.loop)
+  const repeats = (waiting.when - bonus.when - 4.47) / (4 * arrangements[0].beat)
+  assert(repeats >= 0.99 && Math.abs(repeats - Math.round(repeats)) < 0.001)
+  await page.waitForFunction(() => window.cues.at(-2).ended)
+  console.log('Long combo passed')
   // Both regular spins must return directly to the waiting loop, without a bonus cue.
   const g = createGame(6)
+  // Keep the two-spin audio checks funded even at late-level ticket prices.
+  g.coins = 10000
   g.juice.fill(200)
   for (let level = 1; level <= 10; level++) {
+    g.levelScore = 1_000_000
     g.levelSpins = 20
     g.stats.spins += 20
     assert(spinLevel(g,0))
@@ -128,6 +158,7 @@ try {
     await page.click('#spin')
     await playing(4.964 + 4 * beat)
     await playing(16 * beat + 0.4)
+    await page.waitForSelector('#spin:not(.busy)')
     const [drums, victory, loop] = await page.evaluate(() => window.cues.slice(-3))
     const reveal = victory.when - victory.offset
     assert(Math.abs(reveal - drums.when - challengeDuration - 4 * beat) < 1 / 44100)

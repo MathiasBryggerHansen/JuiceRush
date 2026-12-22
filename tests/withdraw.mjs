@@ -6,6 +6,7 @@ import { preview, runnerImport } from 'vite'
 const {
   module: { createGame, spin, withdrawWheel, juiceWheel, lockPreview, cost, combinations, affordable },
 } = await runnerImport('./src/engine/game.ts')
+const { module: { loadLevel } } = await runnerImport('./src/fx/pour.ts')
 await mkdir('.artifacts', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -145,9 +146,17 @@ try {
       g.juice.map((balance, f) => balance === plan.juice[f] ? '' : '−' + (balance - plan.juice[f])))
     assert(await page.locator('.tank.forecast .glass').evaluateAll((bars) =>
       bars.length === 2 && bars.every(bar => parseFloat(getComputedStyle(bar, '::after').width) > 0)))
+    const stripes = await page.locator('.tank.forecast').evaluateAll((tanks) =>
+      tanks.map(({ dataset, style }) => ({
+        fruit: Number(dataset.tank),
+        left: parseFloat(style.getPropertyValue('--filled')) - parseFloat(style.getPropertyValue('--spent')),
+      })))
+    for (const { fruit, left } of stripes)
+      assert(Math.abs(left - 100 * loadLevel(plan.juice[fruit])) < 0.001, 'Stripes must end at the post-Pump level')
     await shot('pump-confirm-' + size)
     await page.locator('#cancel-pump').tap()
     assert.equal(await page.locator('.tank.forecast').count(), 0)
+    assert.equal(await page.locator('.tank strong[data-after]').count(), 0)
     assert.deepEqual(await read(), g)
     await click('#juice')
     if (phone) {
@@ -172,6 +181,7 @@ try {
     if (!phone) await click('#skip')
     await done()
     assert.deepEqual(await read(), g)
+    assert.deepEqual(await page.locator('.tank strong').allTextContents(), plan.juice.map(String))
     assert.equal(await page.locator('.gauge.inactive').count(), 1)
     assert(await page.locator('#withdraw').isDisabled())
     assert(await page.locator('#juice').isDisabled())
@@ -189,6 +199,30 @@ try {
     assert(await page.locator('#withdraw').isEnabled())
     assert(await page.locator('#juice').isEnabled())
   }
+  // With the level discount a Tier 4 Cherry costs 540. The round tank spans
+  // two different Overflow bands between 812 and 272.
+  const high = createGame(1)
+  high.cards = [['pumpUp', 'Grape']]
+  high.stats.spins = 20
+  high.wheels[0].tiers[0] = 3
+  high.juice[3] = 812
+  await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), high)
+  await page.reload()
+  await page.waitForSelector('#spin:enabled')
+  await click('#juice')
+  await click('.hold[data-i="0"]')
+  const cherry = page.locator('[data-tank="3"]')
+  assert.equal(await cherry.locator('.spend').textContent(), '−540')
+  assert.equal(await cherry.locator('strong').getAttribute('data-after'), '272')
+  const projected = await cherry.evaluate(t => t.style.getPropertyValue('--after-level'))
+  assert.equal(projected, '24.8%')
+  assert(await cherry.locator('.liquid').evaluate(el => parseFloat(getComputedStyle(el, '::after').height) > 0))
+  assert.equal((await read()).juice[3], 812)
+  await click('.hold[data-i="0"]')
+  await done()
+  assert.equal((await read()).juice[3], 272)
+  assert.equal(await cherry.evaluate(t => t.style.getPropertyValue('--level')), projected)
+  assert.equal(await cherry.evaluate(t => t.style.getPropertyValue('--after-level')), '')
   assert.deepEqual(errors, [])
   console.log('Passed desktop and mobile withdrawal, cancellation, recovery, revival and per-turn limits.')
 } finally {

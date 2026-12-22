@@ -197,9 +197,17 @@
   opacity: 0.55;
 }
 .tank.forecast .glass {
+  overflow: hidden;
   outline: 1px solid color-mix(in srgb, var(--juice) 68%, transparent);
   outline-offset: 0.1cqw;
   position: relative;
+}
+.level strong[data-after] {
+  white-space: nowrap;
+}
+.level strong[data-after]::after {
+  content: '→' attr(data-after);
+  color: var(--juice);
 }
 .tank.forecast:not(.returning) .glass::after {
   content: '';
@@ -207,9 +215,7 @@
   z-index: 1;
   inset: 0 calc(100% - var(--filled)) 0 auto;
   width: var(--spent);
-  min-width: 2px;
   border-left: 1px solid white;
-  border-radius: inherit;
   background: repeating-linear-gradient(120deg, #100425cd 0 3px, #ffffff52 3px 5px);
   pointer-events: none;
 }

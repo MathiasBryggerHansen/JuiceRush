@@ -555,16 +555,23 @@
   .tank .level strong {
     font-size: min(3.55cqw, 12cqw / var(--digits, 1));
   }
+  .tank .level strong[data-after] {
+    font-size: min(2.55cqw, 19cqw / var(--digits));
+    line-height: 2.55cqw;
+  }
+  .level strong[data-after]::after {
+    display: block;
+  }
   .tank .glass {
     margin: 0 3.9cqw 0 0;
     height: 2.45cqw;
     width: 53%;
   }
   .tank .spend,
-  .tank.hot.forecast .spend {
-    top: 3.2cqw;
+  .tank.forecast .spend {
+    top: 2.5cqw;
     left: 4cqw;
-    font-size: 2.2cqw;
+    font-size: 2cqw;
   }
   .tank.hot .hazard {
     font-size: 2cqw;

@@ -7,10 +7,17 @@ export const pricing = {
   transform(code, id) {
     if (!id.replaceAll('\\', '/').endsWith('/src/engine/game.ts')) return
     for (const [from, to] of [
-      ['return 21 + g.cards.length * 6', 'return g.studyBase ?? (21 + g.cards.length * 6)'],
+      ['return ticketFor(g.cards.length + 1)', 'return g.studyBase ?? ticketFor(g.cards.length + 1)'],
+      ['  return price\n', '  return price * (g.studyBet ?? 1)\n'],
       [
-        'const multiple = bet || free ? 1 : g.bet',
-        'const multiple = bet || free ? 1 : g.bet * (g.studyPayout ?? 1)',
+        'let coins = sum(res.hits.map(h => h.paid))',
+        `const multiple = bet || free ? 1 : (g.studyBet ?? 1) * (g.studyPayout ?? 1)
+        for (const h of res.hits) {
+          h.gross = cap(h.gross * multiple)
+          h.fee = cap(h.fee * multiple)
+          h.paid = cap(h.paid * multiple)
+        }
+        let coins = sum(res.hits.map(h => h.paid))`,
       ],
     ]) {
       assert.equal(code.split(from).length, 2, 'Engine changed, check study hook: ' + from)

@@ -3,7 +3,7 @@
 import { runnerImport } from 'vite'
 import assert from 'node:assert/strict'
 const { module: { createRun, spin, spinLevel, decline } } = await runnerImport('./src/engine/game.ts')
-const { module: { chooseCard } } = await runnerImport('./src/engine/levels.ts')
+const { module: { chooseCard, pending } } = await runnerImport('./src/engine/levels.ts')
 const { module: { install } } = await runnerImport('./src/engine/modules.ts')
 const { module: { prepareTicket, planChallenge } } = await runnerImport('./tests/player.ts')
 
@@ -45,7 +45,7 @@ for (const strategic of [true, false]) {
           assert(spin(g, percent || undefined)?.gamble)
         }
       }
-      if (g.levelSpins < 20 || level === 10) break
+      if (!pending(g) || level === 10) break
       const reel = Math.max(0, g.wheels.findIndex(w => !w.module))
       assert(spinLevel(g, 0) && install(g, reel, g.levelRoll.options[0], 5) && chooseCard(g, 0))
     }

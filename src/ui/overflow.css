@@ -137,6 +137,21 @@ main:has(#risk.pouring) .hazard {
 .liquid {
   transform: translateY(calc(100% - var(--level)));
 }
+.tank.forecast .liquid,
+.tank.drained .liquid {
+  transition: none;
+}
+.tank.forecast .liquid::before {
+  animation: none;
+}
+.tank.forecast .liquid::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--level) - var(--after-level, var(--level)));
+  background: repeating-linear-gradient(120deg, #100425dd 0 2px, #ffffff70 2px 4px);
+  box-shadow: inset 0 -1px white;
+}
 .liquid:before {
   inset: 0 -50% -10%;
   border-radius: 50% 40% 0 0 / 8% 7% 0 0;
@@ -394,8 +409,9 @@ dialog.overflow-alert {
     right: 8%;
     bottom: -0.21em;
   }
-  .tank.hot.forecast .spend {
-    top: 5.7cqw;
+  .tank.forecast .spend {
+    top: 3cqw;
+    font-size: 2.25cqw;
   }
   .overflow-mode #legendary h2 {
     font-size: 3.26cqw;
@@ -469,6 +485,15 @@ dialog.overflow-alert {
   z-index: 1;
 }
 @media (orientation: landscape) {
+  .level strong[data-after] {
+    font-size: min(1.32cqw, 7cqw / var(--digits));
+  }
+  .tank.forecast .level b {
+    font-size: .96cqw;
+  }
+  .tank[data-tank="5"].forecast .level b {
+    font-size: .81cqw;
+  }
   .tank .spend {
     bottom: 1.52cqw;
   }

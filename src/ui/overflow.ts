@@ -27,12 +27,23 @@ function reservoirLevel(balance: number) {
   return 1
 }
 
-export function renderBalance(tank: HTMLElement, balance: number, g: Game) {
+export function renderBalance(tank: HTMLElement, balance: number, g: Game, after?: number) {
   const label = tank.querySelector('strong')!
+  const scale = modifier(g, 'overflow')
+  const level = reservoirLevel(balance / scale)
   label.textContent = amount(balance)
-  label.style.setProperty('--digits', String(label.textContent.length))
   label.title = exact(balance)
-  tank.style.setProperty('--level', reservoirLevel(balance / modifier(g, 'overflow')) * 100 + '%')
+  tank.style.setProperty('--level', level * 100 + '%')
+  if (after !== undefined) {
+    label.dataset.after = amount(after)
+    tank.title += ' · ' + exact(after) + ' juice after Pump'
+    tank.setAttribute('aria-label', tank.title)
+  } else delete label.dataset.after
+  const digits = label.textContent.length + (label.dataset.after ? label.dataset.after.length + 1 : 0)
+  label.style.setProperty('--digits', String(digits))
+  if (after !== undefined && balance >= Math.round(OVERFLOW[0][0] * scale))
+    tank.style.setProperty('--after-level', reservoirLevel(after / scale) * 100 + '%')
+  else tank.style.removeProperty('--after-level')
 }
 
 export function renderRisk(g: Game, betting: boolean, busy: boolean) {
