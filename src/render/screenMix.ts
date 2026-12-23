@@ -95,6 +95,7 @@ export class ScreenMix {
   private progress = 0
   private alternate?: Picture
   private matte?: HTMLCanvasElement
+  private aspect = 0
   private horizontal = false
   private desktop = false
   private heights: Record<Screen, number> = { top: 1, left: 1, right: 1, deck: 1 }
@@ -133,22 +134,24 @@ export class ScreenMix {
     const span = 0.85 - 0.23 * mix.intensity
     const center = 0.45 + (plan.offset - 0.5) * 0.11
     this.progress = clamp(0.5 + (t - center) / span)
-    this.matte =
-      mix.kind === 'cut'
-        ? undefined
-        : this.masks.draw(
-            mix.kind,
-            this.progress,
-            mix.intensity,
-            this.world,
-            plan.curl === 2,
-            !phone && this.linked[0] === 'top',
-          )
+    this.matte = undefined
+  }
+
+  // Matching panels can share a mask. Waves need the actual aspect after rotation
+  // so their curls stay round even when a marquee is paired with a side panel.
+  private maskFor(plan: SpinPlan, w: number, h: number) {
+    const { kind, intensity } = plan.mix
+    const aspect = kind === 'surf' || kind === 'wave' ? Math.max(w, h) / Math.min(w, h) : 1
+    if (!this.matte || this.aspect !== aspect) {
+      this.aspect = aspect
+      this.matte = this.masks.draw(kind, this.progress, intensity, this.world, plan.curl === 2, aspect)
+    }
+    return this.matte
   }
 
   // The caller has already clipped this surface to reels still in motion.
   echo(g: Brush, w: number, h: number, plan: SpinPlan) {
-    if (!this.matte || !this.linked.length) return
+    if (plan.mix.kind === 'cut' || !this.linked.length) return
     const power = Math.sin(Math.PI * this.progress)
     if (power < 0.01) return
     g.save()
@@ -159,7 +162,7 @@ export class ScreenMix {
       g.translate(w, 0)
       g.scale(-1, 1)
     }
-    g.drawImage(this.matte, 0, 0, w, h)
+    g.drawImage(this.maskFor(plan, w, h), 0, 0, w, h)
     g.restore()
   }
 
@@ -169,7 +172,7 @@ export class ScreenMix {
     const { mix, reverse } = plan
     const partner = slot % 2 === 1
     const inverse = (partner && !mix.mirrored) !== reverse
-    if (!this.matte) {
+    if (mix.kind === 'cut') {
       // Match the projected image scale across windows of unequal height.
       const [a, b] = this.linked
       const scale = this.desktop ? 1 : Math.max(this.heights[a], this.heights[b]) / Math.max(1, this.heights[pane])
@@ -211,7 +214,7 @@ export class ScreenMix {
     g.globalCompositeOperation = 'copy'
     cover(g, inverse ? second : first, w, h)
     g.globalCompositeOperation = 'destination-in'
-    drawMask(this.matte)
+    drawMask(this.maskFor(plan, w, h))
     g.globalCompositeOperation = 'destination-over'
     cover(g, inverse ? first : second, w, h)
     g.globalCompositeOperation = 'source-over'

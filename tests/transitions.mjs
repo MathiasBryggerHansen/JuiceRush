@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import ts from 'typescript'
 import { preview, runnerImport } from 'vite'
 
 const {
@@ -48,6 +49,46 @@ function setup(level, turn) {
   g.stats.spins += turn
   return g
 }
+// Sample the cutout without the animated spray or the timing jitter of real spins.
+async function checkCurl() {
+  const page = await browser.newPage()
+  const source = await readFile('./src/render/mixMask.ts', 'utf8')
+  const code = ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext })
+  const samples = await page.evaluate(async (url) => {
+    const { MixMask } = await import(url)
+    const masks = new MixMask()
+    return [1.6, 3.5, 10].flatMap((aspect) =>
+      [0.35, 0.5, 0.65].map((progress) => {
+        const canvas = masks.draw('surf', progress, 0.18, 1, false, aspect)
+        const { width, height } = canvas
+        const { data } = canvas.getContext('2d').getImageData(0, 0, width, height)
+        let columns = 0,
+          depth = 0
+        // Inside the curl, each column crosses water, then air, then water again.
+        for (let x = 0; x < width; x++) {
+          let wet = false,
+            gap = 0
+          for (let y = 0; y < height; y++) {
+            const filled = data[4 * (y * width + x) + 3] > 127
+            if (wet && !filled) gap++
+            if (filled && gap) {
+              columns++
+              depth = Math.max(depth, gap)
+              break
+            }
+            wet ||= filled
+          }
+        }
+        return { span: (columns * aspect * height) / width, depth }
+      }),
+    )
+  }, 'data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+  await page.close()
+  for (const key of ['span', 'depth']) {
+    const values = samples.map((s) => s[key])
+    assert(Math.min(...values) > 0 && Math.max(...values) - Math.min(...values) < 5, `Curl ${key} changed: ${values}`)
+  }
+}
 async function run(mobile) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 384, height: 658 } : { width: 1280, height: 800 },
@@ -93,6 +134,7 @@ async function run(mobile) {
   await page.close()
 }
 try {
+  await checkCurl()
   await run(true)
   await run(false)
   assert.deepEqual(errors, [])

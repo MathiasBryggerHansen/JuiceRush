@@ -41,7 +41,7 @@ export class MixMask {
   private pixels = this.spiral.createImageData(W / 2, H / 2)
   private fields = new Map<boolean, ReturnType<typeof spiralField>>()
   readonly foam = buffer()
-  draw(kind: Transition, progress: number, intensity: number, world: number, partial: boolean, wide: boolean) {
+  draw(kind: Transition, progress: number, intensity: number, world: number, partial: boolean, aspect: number) {
     const mask = this.mask
     if (kind === 'swirl' || kind === 'twin') {
       const twin = kind === 'twin'
@@ -62,9 +62,17 @@ export class MixMask {
     mask.clearRect(0, 0, W, H)
     mask.fillStyle = 'white'
     if (kind === 'surf' || kind === 'wave') {
+      // Draw in square display units, compensating for the final canvas stretch.
+      const width = H * aspect
       this.foam.clearRect(0, 0, W, H)
-      if (kind === 'surf') breaker(mask, this.foam, progress, world - 1, 0.88 + intensity * 0.28, wide)
-      else crest(mask, this.foam, PI * (progress - 0.5), palette[world - 1])
+      for (const ctx of [mask, this.foam]) {
+        ctx.save()
+        ctx.scale(W / width, 1)
+      }
+      if (kind === 'surf') breaker(mask, this.foam, progress, world - 1, 0.88 + intensity * 0.28, width)
+      else crest(mask, this.foam, PI * (progress - 0.5), palette[world - 1], width)
+      mask.restore()
+      this.foam.restore()
     } else glitch(mask, kind, partial ? 0.25 + 0.5 * progress : progress, intensity)
     return mask.canvas
   }
@@ -204,23 +212,20 @@ const palette = [
 ]
 // Draw the breaking surface as an overhanging contour, so a vertical column
 // can pass through liquid, air and liquid again inside the barrel.
-function breaker(mask: Brush, foam: Brush, wave: number, level: number, gain: number, wide: boolean) {
+function breaker(mask: Brush, foam: Brush, wave: number, level: number, gain: number, width: number) {
   const [shade, deep, base, light, white] = palette[level]
   const lava = level === 2
   const progress = wave + 0.042 * sin(2 * PI * wave)
-  const x = -330 + progress * (W + 790)
-  const y = 224 + 145 * (1 - smooth(wave / 0.25)) - 390 * smooth((wave - 0.68) / 0.31) + 10 * sin(wave * tau * 2)
-  const breaking = smooth((wave - 0.46) / 0.16)
-  const rise = 0.7 + 0.3 * smooth((wave - 0.06) / 0.25)
-  const height = (0.95 - 0.38 * breaking - 0.27 * smooth((wave - 0.62) / 0.12)) * rise * gain
-  // Keep the barrel round on a 10:1 marquee and extend the wake on both sides.
-  const compression = wide ? 0.41 : 1
-  const stretch = (level === 1 ? 0.92 : lava ? 1.17 : 1) * compression
+  const x = width * (0.5 + (progress - 0.5) * 1.85)
+  const y = 224 + 260 * (1 - smooth(wave / 0.24)) - 380 * smooth((wave - 0.7) / 0.29)
+  // Translate the entire curl together. Only the foam and spray change shape.
+  const size = 0.95 * gain
   const time = wave * (lava ? 2.45 : 3.2)
-  const tip = 89 + 65 * breaking + 7 * sin(time * 7)
-  const drop = -117 + 112 * breaking + 5 * sin(8 * time)
+  const tip = 94,
+    drop = -108
   const p = new Path2D()
-  p.moveTo(-4000, -850)
+  const reach = Math.max(4000, width * 2)
+  p.moveTo(-reach, -850)
   p.lineTo(-1900, -610)
   p.bezierCurveTo(-820, -515, -695, -88, -470, -87)
   if (level === 1) {
@@ -238,14 +243,14 @@ function breaker(mask: Brush, foam: Brush, wave: number, level: number, gain: nu
   p.bezierCurveTo(385, -30, 547, 166, 858, 158)
   p.lineTo(1900, 600)
   const cut = new Path2D(p)
-  cut.lineTo(4000, 600)
-  cut.lineTo(4000, 1800)
-  cut.lineTo(-4000, 1800)
+  cut.lineTo(reach, 600)
+  cut.lineTo(reach, 1800)
+  cut.lineTo(-reach, 1800)
   cut.closePath()
   for (const ctx of [mask, foam]) {
     ctx.save()
     ctx.translate(x, y)
-    ctx.scale(stretch, height)
+    ctx.scale(size, size)
   }
   mask.fillStyle = 'white'
   mask.fill(cut)
@@ -324,6 +329,7 @@ function breaker(mask: Brush, foam: Brush, wave: number, level: number, gain: nu
     const dy = sin(j * 3.1 + time * 8) * r * 1.35
     dropAt(cx, cy + dy, r, j % 4 ? white : light, 0.83)
   }
+  const breaking = smooth((wave - 0.46) / 0.16)
   for (let j = 0; j < 58; j++) {
     const t = frac(time * (0.69 + 0.66 * rand(j + 9)) + rand(j + 39))
     const launch = rand(j + 91)
@@ -342,13 +348,11 @@ function breaker(mask: Brush, foam: Brush, wave: number, level: number, gain: nu
     dropAt(px, py, 1 + rand(j + 74) * 3.3, j % 3 ? light : white, (1 - t) * (0.56 + 0.44 * breaking))
   }
   q.restore()
-  // Spray continues on its own arc as the face collapses.
+  // Spray continues on its own arc as the crest passes.
   const crash = (wave - 0.565) / 0.18
   if (crash > 0 && crash < 1) {
     q.save()
-
-    q.translate(777 + (stretch - 1) * 150, 218)
-    q.scale(compression, 1)
+    q.translate(width * 0.61 + tip * size, 218)
     for (let j = 0; j < 89; j++) {
       const dt = (crash - 0.26 * rand(j + 1)) / 0.74
       if (dt < 0 || dt > 1) continue
@@ -363,29 +367,23 @@ function breaker(mask: Brush, foam: Brush, wave: number, level: number, gain: nu
   }
 }
 
-function crest(mask: Brush, foam: Brush, t: number, palette: string[]) {
+function crest(mask: Brush, foam: Brush, t: number, palette: string[], width: number) {
   const colors = [palette[2], palette[3]]
-  const phase = sin(t)
-  const height = H * (0.5 + phase * 0.79 - 0.07 * sin(3 * t))
-  const slope = 0.31 * cos(t) + 0.1 * sin(t * 2)
-  const amplitude = 0.9 + 0.21 * cos(t * 2)
+  const height = H * (0.5 + 0.98 * sin(t) - 0.14 * sin(2 * t))
   function pt(x: number, trail = 0): [number, number] {
-    const f = x / W
-    const q = f * 7.7 - t * 3 + trail * 0.13
-    const wave = sin(q) * 0.255 + 0.073 * sin(q * 2 + 0.72 * tau + sin(t)) + 0.025 * sin(4 * q + t * 2)
-    return [
-      x + amplitude * 23 * cos(2 * q + t),
-      height + slope * (x - W / 2) + H * amplitude * wave + trail * (8 + 5 * sin(q * 2)),
-    ]
+    // All harmonics travel at the same speed, preserving the profile.
+    const q = ((x - width / 2) / W + 0.5) * 7.7 - t * 3 + trail * 0.13
+    const wave = sin(q) * 0.255 + 0.073 * sin(q * 2 + 0.72 * tau) + 0.025 * sin(4 * q)
+    return [x + 23 * cos(2 * q), height + H * wave + trail * (8 + 5 * sin(q * 2))]
   }
   function curve(k: number) {
     const p = new Path2D()
-    for (let i = -110; i <= W + 110; i += 3) p.lineTo(...pt(i, k))
+    for (let i = -110; i <= width + 110; i += 3) p.lineTo(...pt(i, k))
     return p
   }
   const spine = curve(0),
     matte = new Path2D(spine)
-  matte.lineTo(W + 170, H * 5)
+  matte.lineTo(width + 170, H * 5)
   matte.lineTo(-170, H * 5)
   matte.closePath()
   mask.fill(matte)
@@ -420,7 +418,7 @@ function crest(mask: Brush, foam: Brush, t: number, palette: string[]) {
   for (let j = 0; j < 130; j++) {
     const p = frac((4 * t) / tau + rand(j + 47))
     const k = j % 2 ? 1 : -1
-    const [x, y] = pt(rand(j + 29) * W + p * 26 - 13, k * p * 3.1)
+    const [x, y] = pt(rand(j + 29) * width + p * 26 - 13, k * p * 3.1)
     foam.fillStyle = j % 3 ? colors[j % 2] : 'white'
     foam.globalAlpha = sin(PI * p) ** 2
     foam.beginPath()
@@ -428,7 +426,7 @@ function crest(mask: Brush, foam: Brush, t: number, palette: string[]) {
     foam.fill()
   }
   for (let j = 0; j < 3; j++) {
-    const x = (frac((t * 2) / tau + j / 3) * 1.3 - 0.15) * W
+    const x = (frac((t * 2) / tau + j / 3) * 1.3 - 0.15) * width
     const [px, py] = pt(x)
     const glow = foam.createRadialGradient(px, py, 0, px, py, 33)
     glow.addColorStop(0, 'white')
