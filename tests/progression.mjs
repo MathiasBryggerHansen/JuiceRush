@@ -69,8 +69,10 @@ async function checkWalletAndRecovery() {
 async function checkScore() {
   await load(createRun(1))
   const hud = page.locator('#run-level')
+  const spinColor = () => hud.locator('> strong').evaluate(el => getComputedStyle(el).color)
   assert.match(await hud.innerText(), /level score\s+0 \/ 300/i)
   assert.match(await hud.innerText(), /Tasks 0\/4\s+20 spins left/)
+  assert.equal(await spinColor(), 'rgb(105, 255, 156)')
   await page.click('#run-level')
   const goals = page.locator('.level-goal')
   assert.match(await page.innerText('.world-banner'), /3 free \+ 17 paid/)
@@ -87,6 +89,7 @@ async function checkScore() {
   const g = setup(1, 3, 19)
   g.levelScore = 1169
   await load(g)
+  assert.equal(await spinColor(), 'rgb(255, 98, 107)')
   assert.match(await page.innerText('#run-level'), /1,169 \/ 1,170/)
   await page.click('#run-level')
   assert.match(await goals.innerText(), /1 more point on your last spin/)
@@ -109,6 +112,7 @@ async function checkScore() {
   late.hard = true
   late.levelScore = 97499
   await load(late)
+  assert.equal(await spinColor(), 'rgb(255, 228, 86)')
   for (const [width, height] of [[320,568], [390,844], [568,320], [844,390], [1280,800]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(100)

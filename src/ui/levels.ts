@@ -64,6 +64,9 @@ export function renderLevel(g: Game, disabled: boolean) {
   const tasks = taskTarget(g)
   const done = g.levelTasks >= tasks
   const left = levelLength - g.levelSpins
+  const countdown = target && left > 0
+    ? 'spins-left' + (left <= 5 ? ' critical' : left <= 10 ? ' warning' : '')
+    : ''
   const label = wonRun(g) ? 'Victory' : targetMissed(g) ? 'Missed' : pending(g)
     ? g.levelRoll
       ? 'Choose'
@@ -97,7 +100,7 @@ export function renderLevel(g: Game, disabled: boolean) {
       <i class="task-meter ${done?'all':''}" style="--tasks:${100*Math.max(0,Math.min(1,(g.levelTasks-1)/(tasks-1)))}%">
         ${Array.from({length:tasks},(_,j)=>`<i class="${j<g.levelTasks?'lit':''}"></i>`).join('')}
       </i>` : ''}
-    <strong>${label}</strong>
+    <strong class="${countdown}">${label}</strong>
     ${icon('info')}`
   setWorld(level)
 }

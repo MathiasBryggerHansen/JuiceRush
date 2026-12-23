@@ -161,6 +161,17 @@
   text-transform: uppercase;
   color: #fff;
 }
+#game #run-level > .spins-left {
+  top: 10%;
+  font-size: 1.35em;
+  color: #69ff9c;
+}
+#game #run-level > .spins-left.warning {
+  color: #ffe456;
+}
+#game #run-level > .spins-left.critical {
+  color: #ff626b;
+}
 #game #run-level > small {
   left: 68%;
   top: 35%;
@@ -292,7 +303,7 @@
 }
 #game #score {
   position: absolute;
-  left: 68%;
+  left: 66.5%;
   top: 7%;
   height: 25%;
   width: 19%;
