@@ -637,6 +637,21 @@
   width: 1.55em;
 }
 @media (orientation: landscape) {
+  #game main .risk-slot #risk:not([hidden]) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: auto;
+    max-height: 100%;
+    padding: 0.18em 0.85em;
+    font-size: 1.14cqw;
+  }
+  #game .risk-slot #risk strong {
+    width: auto;
+  }
+  #game .risk-slot #risk .fruit {
+    width: 1.52em;
+  }
   #game main .risk-slot #active-powers {
     display: flex;
     flex: 0 1 auto;
@@ -1026,5 +1041,79 @@
 @media (orientation: portrait) {
   #game main.legend-win:is([data-show='royal'], [data-show='legendary']) ~ #win-payout {
     font-size: 4.7vw;
+  }
+}
+
+/* Recessed diffusers. The desktop channels sit over the light slots in chassis.webp.
+   Each moving highlight is clipped to its own lens, clear of the glass and lock labels. */
+#machine .reel-rail {
+  position: absolute;
+  pointer-events: none;
+  left: 7%;
+  width: 86%;
+  height: 4.2%;
+  overflow: hidden;
+  border-radius: 999px;
+  color: #20c9ff;
+  background: #02051b;
+  box-shadow:
+    0 1px 0 #b5c3ef66,
+    0 -1px 0 #0009;
+  contain: paint;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #machine .reel-rail { transition: color .16s ease-out; }
+}
+#machine .reel-rail.upper {
+  top: 2.85%;
+}
+#machine .reel-rail.lower {
+  bottom: 0.85%;
+  height: 3.35%;
+}
+#machine .reel-rail::before,
+#machine .reel-rail::after,
+#machine .reel-rail > * {
+  position: absolute;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+}
+#machine .reel-rail::before {
+  background: linear-gradient(transparent, currentColor 39% 61%, transparent);
+  opacity: var(--intensity, 0.56);
+}
+#machine .reel-rail > i {
+  background: linear-gradient(
+    90deg,
+    transparent 20%,
+    currentColor 41%,
+    #fff 50%,
+    currentColor 59%,
+    transparent 80%
+  );
+}
+#machine .reel-rail > b {
+  opacity: 0;
+  background: radial-gradient(ellipse 10% 100% at center, white 8%, currentColor 51%, transparent);
+}
+#machine .reel-rail::after {
+  background:
+    linear-gradient(90deg, #01051b 0%, transparent 6% 94%, #01051b 100%),
+    linear-gradient(#010111 1%, #05082699 23%, #0001 43%, #fff9 49%, #fff4 54%, #04051d40 61%, #030520 99%);
+}
+@media (orientation: portrait) {
+  #machine .reel-rail {
+    left: 3%;
+    width: 94%;
+    box-shadow: none;
+  }
+  #machine .reel-rail.upper {
+    top: 0.15cqw;
+    height: 1.65cqw;
+  }
+  #machine .reel-rail.lower {
+    bottom: 0.08cqw;
+    height: 1.42cqw;
   }
 }

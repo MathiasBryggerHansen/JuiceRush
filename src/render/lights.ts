@@ -1,8 +1,7 @@
 import { Container, Sprite, Texture } from 'pixi.js'
-import bulbArt from '../assets/cabinet/bulbs.webp'
 import rimArt from '../assets/marquee-rim.webp'
 import type { Effects } from '../fx/effects'
-import { beatPeriod, drumPulse, lampBeat, lampRow, lightWave, titleSweep, wrap } from '../fx/marquee'
+import { drumPulse, heartbeat, lightWave, railFocus, railSweep, titleSweep } from '../fx/marquee'
 import { challengeDuration, victoryBeat } from '../audio/timing'
 import { Sunset } from './sunset'
 
@@ -13,8 +12,16 @@ const ice = 0x37deff
 
 // Bright bevels on J, I, E and R, S, H in normalized marquee coordinates.
 const reflections = [
-  [[0.08, 0.71], [0.266, 0.346], [0.451, 0.348]],
-  [[0.561, 0.347], [0.731, 0.68], [0.904, 0.71]],
+  [
+    [0.08, 0.71],
+    [0.266, 0.346],
+    [0.451, 0.348],
+  ],
+  [
+    [0.561, 0.347],
+    [0.731, 0.68],
+    [0.904, 0.71],
+  ],
 ]
 
 function sprite(layer: Container, texture: Texture, size: number) {
@@ -44,46 +51,28 @@ function rimTexture(image: HTMLImageElement) {
   return rim
 }
 
-// Keep the glass, light spill and moving highlights in separate batches.
-function row(frame: Box, inner: boolean, bulb: Texture, fx: Effects['textures'], glass: Container, glow: Container) {
-  const { path, size, inset } = lampRow(frame.width, frame.height, inner)
-  // Keep the continuous chase around the corners, but install bulbs only
-  // on the straight enamel rails, between the tips of the palm leaves.
-  const count = inner ? 36 : 37
-  const lamps = Array.from({ length: count * 2 }, (_, i) => {
-    const bottom = i >= count
-    const x = ((i % count) - (count - 1) / 2) * frame.width * .0196
-    const turn = wrap(bottom ? .5 - x / path.length : x / path.length)
-    const lens = sprite(glass, bulb, size * .78)
-    const halo = sprite(glow, fx.flare, size * 2.8)
-    lens.position.set(frame.x + frame.width / 2 + x, frame.y + (bottom ? frame.height - inset : inset))
-    halo.position.copyFrom(lens.position)
-    return { turn, lens, halo }
-  })
-  const trail = Array.from({ length: 28 }, () => sprite(glow, fx.flare, size))
-  const star = sprite(glow, fx.spark, size * 2.45)
-  const top = lamps.slice(0, count)
-  // Reflect the top bank into the curved lip of the glass. Both the board
-  // inset and the lamp pitch scale with the width of the machine.
-  const glints = top.map(({ halo }) => {
-    const image = sprite(glow, fx.flare, size * 1.36)
-    const x = (halo.x - frame.x) / frame.width - .5
-    image.height = size * .44
-    image.position.set(halo.x, frame.y + frame.width * .04 + size * ((inner ? .26 : .56) - x * x))
-    return { halo, image }
-  })
-  const beam = { x: 0, y: 0, color: gold, power: 0 }
-  return { inner, lamps, top, glints, path, frame, trail, star, size, beam, stillTint: -1 }
-}
+// The same two lenses carry every cue, so there is no moving geometry on the metal.
+const palette = [0x1bbafa, 0x00d9bc, 0xff7535, 0xc07cff, 0x57caff, 0xff4274, 0x50caff, 0xdc67ff, 0xff5436]
+const hex = (color: number) => '#' + color.toString(16).padStart(6, '0')
 
 export class Lights {
   readonly layer = new Container()
   victoryTime?: number
-  private glass = this.layer.addChild(new Container())
-  private glow = this.layer.addChild(new Container())
-  private rows: ReturnType<typeof row>[] = []
-  private bulb = new Image()
-  private lenses = new Map<number, Texture>()
+  private rails = Array.from(document.querySelectorAll<HTMLElement>('#machine .reel-rail'), (lens, i) => ({
+    lens,
+    lower: i === 1,
+    sweep: lens.querySelector('i')!,
+    flash: lens.querySelector('b')!,
+    width: 0,
+    color: -1,
+  }))
+  private level = document.querySelector<HTMLElement>('#run-level')!
+  private frame!: Box
+  private boardWidth = 0
+  private focus = 3
+  private landed = -Infinity
+  private pourColor?: number
+  private stillTint = -1
   private highlights = new Map<number, HTMLCanvasElement>()
   private logo!: Box
   private reflection = document.querySelector<HTMLCanvasElement>('.reel-light')!.getContext('2d')!
@@ -104,7 +93,6 @@ export class Lights {
   private sunset = new Sunset()
 
   constructor(private fx: Effects['textures']) {
-    this.glow.blendMode = 'add'
     this.glint = sprite(this.layer, fx.spark, 1)
     this.ray = sprite(this.layer, fx.flare, 1)
     this.glint.blendMode = this.ray.blendMode = 'add'
@@ -112,45 +100,33 @@ export class Lights {
   }
 
   async load() {
-    this.bulb.src = bulbArt
     const logo = document.querySelector<HTMLImageElement>('.logo')!
     const rim = new Image()
     rim.src = rimArt
-    await Promise.all([this.bulb.decode(), logo.decode(), rim.decode()])
+    await Promise.all([logo.decode(), rim.decode()])
     this.rim = rimTexture(rim)
     this.reflection.canvas.width = this.rim.width
     this.reflection.canvas.height = this.rim.height
   }
 
-  // Keep the original brass socket and specular highlights. Recolor only
-  // the glass, once per palette color, and share it across the entire row.
-  private lens(color: number) {
-    const cached = this.lenses.get(color)
-    if (cached) return cached
-    const canvas = document.createElement('canvas')
-    const size = this.bulb.naturalWidth
-    canvas.width = canvas.height = size
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(this.bulb, 0, 0)
-    if (color !== gold) {
-      ctx.globalCompositeOperation = 'color'
-      ctx.fillStyle = '#' + color.toString(16).padStart(6, '0')
-      ctx.arc(size / 2, size / 2, size * 0.404, 0, 2 * Math.PI)
-      ctx.fill()
-    }
-    const texture = Texture.from(canvas)
-    texture.source.autoGenerateMipmaps = true
-    texture.source.mipmapFilter = 'linear'
-    this.lenses.set(color, texture)
-    return texture
+  resize(frame: Box, logo: Box, boardWidth: number) {
+    this.sunset.resize()
+    this.frame = frame
+    this.logo = logo
+    this.boardWidth = boardWidth
+    this.stillTint = -1
+    for (const rail of this.rails) rail.width = rail.lens.getBoundingClientRect().width
   }
 
-  resize(frame: Box, logo: Box) {
-    this.sunset.resize()
-    this.logo = logo
-    for (const layer of [this.glass, this.glow])
-      for (const s of layer.removeChildren()) s.destroy()
-    this.rows = [false, true].map((inner) => row(frame, inner, this.lens(gold), this.fx, this.glass, this.glow))
+  land(wheel: number) {
+    this.focus = wheel
+    this.landed = this.clock
+  }
+
+  pour(duration: number, wheel: number, color: string) {
+    this.play('pour', duration)
+    this.focus = wheel
+    this.pourColor = parseInt(color.slice(1), 16)
   }
 
   get active() {
@@ -163,6 +139,8 @@ export class Lights {
       this.panel.style.removeProperty('--drum-glow')
     }
     if (cue === 'challenge') this.panel.classList.add('drums')
+    this.pourColor = undefined
+    this.landed = -Infinity
     this.drumClock = clock
     this.beat = beat
     this.cue = cue
@@ -174,37 +152,19 @@ export class Lights {
     this.titleClock = clock
   }
 
-  private reflectLamps(reduced: boolean, warmth: number) {
-    if (!this.logo.width) return
-    if (reduced && this.rows.every((row) => row.stillTint === row.beam.color)) return
+  private reflect(reduced: boolean, warmth: number, color: number, x: number, power: number) {
+    if (!this.logo.width || (reduced && this.stillTint === color)) return
+    this.stillTint = reduced ? color : -1
     const ctx = this.reflection
     const { width, height } = ctx.canvas
-    const scale = width / this.logo.width
     ctx.clearRect(0, 0, width, height)
     ctx.globalCompositeOperation = 'lighter'
-    // Share the scenery's amber fade, including its release after a win.
     ctx.globalAlpha = warmth * 0.5
     ctx.fillStyle = '#ffae38'
     ctx.fillRect(0, 0, width, height)
-    for (const row of this.rows) {
-      const { beam, frame } = row
-      row.stillTint = reduced ? beam.color : -1
-      const spot = this.highlight(beam.color)
-      const radius = 4 * row.size * scale
-      // Spread the current frame's light across adjacent letters without
-      // delaying it. Reserve some brightness for the leading spark.
-      for (const { halo } of row.top) {
-        const x = (halo.x - this.logo.x) * scale
-        if (x < -radius || x > width + radius) continue
-        ctx.globalAlpha = Math.min(0.35, 3.8 * halo.alpha ** 2) * (1 - 0.64 * beam.power)
-        ctx.drawImage(spot, x - radius, -0.32 * height, 2 * radius, 2.2 * height)
-      }
-      if (beam.power > 0) {
-        const x = (frame.x + beam.x * frame.width - this.logo.x) * scale
-        ctx.globalAlpha = beam.power * (1 - beam.y) ** 2
-        ctx.drawImage(spot, x - width * 0.33, -0.32 * height, width * 0.66, 2.2 * height)
-      }
-    }
+    const center = width * (0.08 + 0.84 * x)
+    ctx.globalAlpha = 0.28 + 0.72 * power
+    ctx.drawImage(this.highlight(color), center - width * 0.44, -height * 0.32, width * 0.88, height * 2.2)
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'destination-in'
     ctx.drawImage(this.rim, 0, 0)
@@ -244,7 +204,7 @@ export class Lights {
       s.style.backgroundPositionX = (100 * (1.1 - center)) / 1.2 + '%'
       // The light moves, but each glint stays on the edge that caught it.
       for (const [u, v] of reflections[i]) {
-        const tilt = (v - 0.5) * height / width * Math.tan(Math.PI / 9)
+        const tilt = (((v - 0.5) * height) / width) * Math.tan(Math.PI / 9)
         const distance = (center - u - tilt) / 0.065
         if (Math.abs(distance) >= 1) continue
         const flash = light * (1 - distance * distance) ** 2
@@ -278,117 +238,88 @@ export class Lights {
     const fade = Math.max(0, Math.min(1, (this.duration - this.age) / 0.25))
     const strength = 0.25 + 0.75 * this.tension
     // Scale only the beat-driven effects, keeping the reel clock in real seconds.
-    const drumTime = (this.age - challengeDuration) * victoryBeat / this.beat
+    const drumTime = ((this.age - challengeDuration) * victoryBeat) / this.beat
     const pulse = this.cue === 'challenge' ? drumPulse(challengeDuration + drumTime) * strength : 0
     const waveTime = this.victoryTime ?? (this.cue === 'challenge' ? drumTime : undefined)
-    const front = !reduced && waveTime !== undefined && this.rows.length
-      ? lightWave(this.rows[0].frame, waveTime, this.victoryTime === undefined ? strength : 1, waveTime >= 0)
-      : undefined
+    const winning = this.victoryTime !== undefined && !reduced
+    const front =
+      !reduced && waveTime !== undefined
+        ? lightWave(this.frame, waveTime, winning ? 1 : strength, waveTime >= 0)
+        : undefined
     if (this.cue === 'challenge') this.panel.style.setProperty('--drum-glow', String(0.35 + 0.65 * pulse))
-    for (const row of this.rows) {
-      const { inner, lamps, path, frame, trail, star, size } = row
-      if (!inner) {
-        const bloom = front ? front.intensity * Math.max(0, 1 - front.radius / (size * 15)) : 0
-        const diameter = size * (2.8 + 2.4 * bloom)
-        if (lamps[0].halo.width !== diameter)
-          for (const { halo } of lamps) halo.width = halo.height = diameter
-      }
-      if (this.victoryTime !== undefined && !reduced) {
-        const time = this.victoryTime
-        const swap = Math.floor(time / beatPeriod) % 2 === Number(inner)
-        const warm = swap ? 0xffdb55 : 0xff527e
-        const cool = swap ? ice : 0xffdb55
-        const a = this.lens(warm), b = this.lens(cool)
-        star.visible = false
-        for (const s of trail) s.visible = false
-        for (const { turn, lens, halo } of lamps) {
-          const pulse = lampBeat(time, turn, inner)
-          const alternate = Math.round(turn * 32) % 2
-          lens.texture = alternate ? a : b
-          halo.tint = alternate ? warm : cool
-          lens.alpha = Math.min(1, 0.33 + pulse * 1.05)
-          halo.alpha = 0.04 + pulse * 0.96
-        }
-        continue
-      }
-      let direction = inner ? -1 : 1
-      let color = inner ? (legendary ? 0xff7134 : ice) : overflow ? 0xff394a : gold
-      let head = direction * this.clock * (inner ? 0.048 : 0.069)
-      let power = 0
-      let repeats = inner ? 4 : 3
+
+    const royal = this.cabinet.classList.contains('royal') || this.cabinet.dataset.show === 'royal'
+    const challenge = legendary || this.cue === 'challenge' || winning
+    const world = Number(this.level.dataset.level) || 1
+    const base = palette[world <= 9 ? world - 1 : 5 + ((world - 10) % 4)]
+    let color = base
+    if (this.pourColor !== undefined) color = this.pourColor
+    else if (overflow) color = 0xff4056
+    else if (challenge) color = royal ? 0xab54ff : 0xff801a
+    else if (this.cue === 'win' || this.cabinet.dataset.show === 'jackpot') color = gold
+    else if (this.cabinet.dataset.show === 'upgrade') color = 0x58ffbc
+    let cycles = this.clock * (challenge ? 0.39 : 0.092)
+    let power = challenge ? 0.53 : 0
+    if (winning) {
+      cycles = this.victoryTime! / (victoryBeat * 2)
+      power = 0.45 + 0.55 * heartbeat(this.victoryTime!)
+    } else if (this.cue !== 'idle') {
       switch (this.cue) {
         case 'intro':
-          head = direction * progress * (inner ? 1.5 : 2)
-          power = Math.min(1, this.age * 3) * fade
+          cycles = progress * 2
           break
         case 'spin':
-          head = direction * this.age * (inner ? 0.35 : 0.49) * (1 + progress * 0.6)
-          power = (0.46 + 0.54 * progress) * fade
+          cycles = this.age * (0.68 + 0.27 * progress)
           break
-        case 'challenge': {
-          // Keep the chase identical until the extra bar actually starts.
-          const t = Math.min(1, this.age / challengeDuration)
-          head = direction * (inner ? 0.56 : 0.78) * (this.age - 0.44 * challengeDuration * t ** 2
-            - 0.88 * Math.max(0, this.age - challengeDuration))
-          power = (0.46 + 0.54 * t) * fade
+        case 'challenge':
+          cycles = this.age * (0.86 - 0.34 * progress)
           break
-        }
         case 'pour':
-          head = 0.75 + direction * progress ** 1.6 * (inner ? 1.5 : 2.5)
-          color = inner ? 0x56ffae : ice
-          power = (0.5 + 0.5 * progress) * fade
+          cycles = Math.min(1, progress / 0.27) * 0.25
           break
         case 'win':
-          color = inner ? 0xff7c28 : 0xffdf6c
-          head = direction * this.age * (inner ? 0.5 : 0.75)
-          power = fade
-          repeats = inner ? 5 : 6
+          cycles = this.age * 0.76
+          break
       }
-      const texture = this.lens(color)
-      const p = path.point(head)
-      row.beam = { x: p.x / frame.width, y: p.y / frame.height, color, power }
-      if (!reduced) {
-        // Keep the scenery moving between Legendary cues without adding reel trails.
-        const reflection = legendary && power < 0.54 ? { ...row.beam, power: 0.54 } : row.beam
-        this.sunset.reflect(inner, reflection)
-        effectPower = Math.max(effectPower, reflection.power, this.cue === 'spin' || this.cue === 'challenge' ? 0.85 : 0)
-      }
-      for (const { turn, lens, halo } of lamps) {
-        const distance = (head - turn) * direction
-        const wave = 0.5 + 0.5 * Math.cos(distance * repeats * Math.PI * 2)
-        const tail = Math.max(0, 1 - wrap(distance + 0.008) * 7) ** 2
-        const level = reduced ? 0.65 : 0.23 + 0.55 * wave + power * (0.25 * wave + tail) + 0.5 * pulse
-        lens.texture = texture
-        halo.tint = color
-        lens.alpha = Math.min(1, 0.36 + level)
-        halo.alpha = Math.min(0.62, level ** 2 * 0.48)
-      }
-      // Sample behind the moving head so the tapered streak hugs the bend.
-      star.visible = power > 0
-      trail.forEach((s, i) => {
-        s.visible = power > 0
-        if (!s.visible) return
-        const remaining = 1 - i / trail.length
-        const p = path.point(head - (direction * i * size * 0.42) / path.length)
-        s.position.set(frame.x + p.x, frame.y + p.y)
-        s.rotation = p.angle
-        s.width = size * 2.1
-        s.height = size * (0.32 + remaining * 0.53)
-        s.tint = i < 6 ? 0xffffff : color
-        s.alpha = power * remaining ** 1.5
-      })
-      star.position.copyFrom(trail[0].position)
-      star.alpha = power
+      power = Math.min(1, 0.62 + 0.38 * progress + pulse) * fade
     }
-    for (const { glints } of this.rows) {
-      for (const { halo, image } of glints) {
-        image.tint = halo.tint
-        image.alpha = .045 + halo.alpha * .45
+    const pouring = this.pourColor !== undefined
+    const flash = reduced
+      ? 0
+      : pouring
+        ? Math.min(1, progress * 5) * fade
+        : Math.max(0, 1 - (this.clock - this.landed) / 0.32) ** 2
+    for (const rail of this.rails) {
+      const { lower, lens, sweep } = rail
+      if (rail.width <= 0) continue
+      const target = railFocus(this.focus, this.boardWidth, rail.width)
+      const phase = reduced ? 0.25 : cycles
+      const center =
+        pouring && !reduced
+          ? target + (Number(lower) - target) * (1 - Math.sin(phase * 2 * Math.PI))
+          : railSweep(phase, lower)
+      const tint = challenge && royal && lower && !overflow && !pouring ? 0x438bff : color
+      if (rail.color !== tint) {
+        lens.style.color = hex(tint)
+        rail.color = tint
       }
+      lens.style.setProperty('--intensity', String(reduced ? 0.58 : 0.56 + power * 0.34))
+      sweep.style.transform = 'translateX(' + (center - 0.5) * 100 + '%)'
+      sweep.style.opacity = String(reduced ? 0.28 : 0.42 + power * 0.58)
+      rail.flash.style.opacity = String(flash)
+      if (flash > 0) rail.flash.style.transform = 'translateX(' + (target - 0.5) * 100 + '%)'
+      if (!reduced) this.sunset.reflect(lower, { x: center, y: lower ? 1 : 0, color: tint, power })
     }
+    effectPower = Math.max(effectPower, power, this.cue === 'spin' || this.cue === 'challenge' ? 0.85 : 0)
     const warmth = this.sunset.update(
-      delta, reduced, effectPower, legendary, this.victoryTime, this.cue === 'challenge' ? pulse : undefined, front,
+      delta,
+      reduced,
+      effectPower,
+      legendary,
+      this.victoryTime,
+      this.cue === 'challenge' ? pulse : undefined,
+      front,
     )
-    if (this.victoryTime === undefined) this.reflectLamps(reduced, warmth)
+    if (!winning) this.reflect(reduced, warmth, color, railSweep(reduced ? 0.25 : cycles, false), power)
   }
 }

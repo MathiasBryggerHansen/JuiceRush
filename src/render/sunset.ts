@@ -71,7 +71,7 @@ export class Sunset {
     this.still = false
   }
 
-  // Project each moving lamp head from its rounded track onto the scenery.
+  // Track the two edge highlights in the background reflections.
   reflect(inner: boolean, { x, y, color, power }: { x: number; y: number; color: number; power: number }) {
     const beam = this.beams[Number(inner)]
     beam.style.opacity = String(power)
@@ -85,7 +85,7 @@ export class Sunset {
     const target = winning ? 1 : Math.min(1, power)
     const step = 1 - Math.exp(-delta * (target > this.energy ? 12 : 4))
     this.energy = reduced ? 0 : this.energy + (target - this.energy) * step
-    // Let the sky settle after a cue. Idle bulbs still light the title.
+    // Let the sky settle after a cue. The idle sweep still lights the title.
     if (!target && this.energy < 0.001) this.energy = 0
     this.time += delta * 2.15 * this.energy
     // Let the same beat drive the sky and gold particles without speeding up the weather.

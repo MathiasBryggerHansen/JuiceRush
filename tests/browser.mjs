@@ -289,9 +289,10 @@ try {
   await noPreview()
   assert.deepEqual(await read(), g)
   const zigzag = page.getByRole('button', { name: 'Zigzag payline', exact: true })
-  // Isolate the painted sky and palms from the independently drifting particles.
+  // The full-width cabinet covers the old 30px sample, including the animated pump.
+  // Keep the entire sky, palms and reflections visible for the pixel comparison.
   await page.waitForSelector('#sunset .reflections[hidden]', { state: 'attached' })
-  const scenery = () => page.screenshot({ style: '#weather{visibility:hidden}',clip: { x: 0, y: 0, width: 30, height: 800 } })
+  const scenery = () => page.screenshot({ style: '#weather, #game { opacity: 0 !important }' })
   const idle = await scenery()
   await zigzag.hover()
   const lit = await boardColors()

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { beatPeriod, heartbeat, introDuration, lampRow, lampBeat, lightWave, titleSweep, wave } from './marquee'
+import { beatPeriod, heartbeat, introDuration, railFocus, railSweep, lightWave, titleSweep, wave } from './marquee'
 
 it('carries each beat from the cabinet to nearby stars, then the distant scenery', () => {
   const frame = { x: 200, y: 200, width: 600, height: 350 }
@@ -24,38 +24,26 @@ it('answers each strong Legendary beat with a softer beat, then rests', () => {
   expect(heartbeat(beatPeriod)).toBeCloseTo(1)
 })
 
-it('flashes mirrored banks on all four sides and alternates the rows', () => {
-  for (const turn of [0, 0.25, 0.5, 0.75]) {
-    expect(lampBeat(0, turn, false)).toBeCloseTo(1)
-    expect(lampBeat(0, turn, true)).toBeLessThan(0.25)
-    expect(lampBeat(beatPeriod / 4, turn, true)).toBeCloseTo(1)
-    expect(lampBeat(beatPeriod, turn, true)).toBeCloseTo(1)
-    expect(lampBeat(0, turn + 1 / 32, false)).toBeLessThan(0.25)
-    expect(lampBeat(0, turn - 1 / 32, true)).toBeCloseTo(1)
+it('mirrors the light sweep without jumping at either end of the strips', () => {
+  for (const lower of [false, true]) {
+    expect(railSweep(0, lower)).toBe(Number(lower))
+    expect(railSweep(0.5, lower)).toBe(Number(!lower))
+    expect(railSweep(1, lower)).toBe(railSweep(0, lower))
+    for (let i = 0; i <= 100; i++) {
+      const t = i / 100
+      expect(railSweep(t, lower) + railSweep(t, !lower)).toBeCloseTo(1)
+      expect(Math.abs(railSweep(t, lower) - railSweep(t - 0.01, lower))).toBeLessThan(0.032)
+    }
   }
 })
 
-it('keeps both lamp rows evenly spaced through corners and the closing seam', () => {
-  for (const [width, height] of [[727, 412], [362, 221]]) {
-    const outer = lampRow(width, height, false)
-    const innerGap = lampRow(width, height, true).inset - outer.inset - outer.size
-    expect(innerGap).toBeGreaterThan(0)
-    expect(innerGap).toBeLessThan(outer.size * 0.15)
-    for (const inner of [false, true]) {
-      const { path: { point }, size, count, inset } = lampRow(width, height, inner)
-      expect(size).toBeCloseTo(width * 0.01375)
-      expect(inset + size / 2).toBeLessThan(width * 0.04)
-      for (let i = 0; i < count; i++) {
-        const a = point(i / count)
-        const b = point((i + 1) / count)
-        const spacing = Math.hypot(a.x - b.x, a.y - b.y)
-        expect(spacing).toBeGreaterThan(size)
-        expect(spacing).toBeLessThan(size * 1.15)
-      }
-      expect(point(0).y).toBeCloseTo(inset)
-      expect(point(-0.25).x).toBeCloseTo(inset)
-      expect(point(0.5).y).toBeCloseTo(height - inset)
-      expect(point(0.75)).toEqual(point(-0.25))
+it('aims a pump or reel-stop flash at the actual column center on both cabinet shapes', () => {
+  for (const [board, rail] of [[650, 596], [370, 352]]) {
+    for (let i = 0; i < 7; i++) {
+      const x = railFocus(i, board, rail)
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(1)
+      expect((board - rail) / 2 + rail * x).toBeCloseTo((i + 0.5) * board / 7)
     }
   }
 })

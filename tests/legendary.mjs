@@ -5,7 +5,6 @@ import { preview, runnerImport } from 'vite'
 const {
   module: { createGame, spin, betQuote, hold, juiceWheel },
 } = await runnerImport('./src/engine/game.ts')
-const { module: { lampRow } } = await runnerImport('./src/fx/marquee.ts')
 await mkdir('.artifacts', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
@@ -61,9 +60,13 @@ const warmth = () => page.locator('#sunset .amber').evaluate((el) => Number(el.s
 async function lampChanges() {
   const { x, y, width, height } = await page.locator('#machine').boundingBox()
   const board = await page.locator('#board').boundingBox()
-  const clip = { x: x + width * 0.1, y: Math.floor(y), width: width * 0.8, height: Math.ceil(board.y - y) }
-  // Sample the middle of each lens row, excluding the gap between them.
-  const rows = [false, true].map((inner) => Math.floor(y - clip.y + lampRow(width, height, inner).inset))
+  const locks = await page.locator('#holds').boundingBox()
+  const top = await page.locator('.reel-rail.upper').boundingBox()
+  const bottom = await page.locator('.reel-rail.lower').boundingBox()
+  assert(top.y >= y && top.y + top.height <= board.y)
+  assert(bottom.y >= locks.y + locks.height && bottom.y + bottom.height <= y + height)
+  const clip = { x: x + width * 0.1, y: Math.floor(y), width: width * 0.8, height: Math.ceil(height) }
+  const rows = [top, bottom].map((rail) => Math.floor(rail.y - clip.y + rail.height / 2))
   const capture = async () => (await page.screenshot({ clip })).toString('base64')
   const before = await capture()
   await page.waitForTimeout(430)
@@ -82,7 +85,7 @@ async function lampChanges() {
     return a.map((pixels, row) => {
       let change = 0
       for (let i = 0; i < pixels.length; i += 4)
-        change += Math.abs(pixels[i] - b[row][i])
+        change += Math.max(...[0, 1, 2].map(channel => Math.abs(pixels[i+channel] - b[row][i+channel])))
       return change / (pixels.length / 4)
     })
   }, { images: [before, await capture()], rows })
@@ -114,7 +117,7 @@ try {
   assert(stars !== (await sky()), 'Expected twinkling stars')
   assert(amber > 0.25 && amber !== (await warmth()), 'Expected pulsing amber light during the Legendary offer')
   assert(await beam.isVisible() && position !== await beam.evaluate((el) => el.style.transform), 'Expected moving reflections')
-  assert(animated.every((difference) => difference > 5), 'Expected two animated rows, got ' + animated)
+  assert(animated.every((difference) => difference > 5), 'Expected both light strips to animate, got ' + animated)
   assert.match(await page.locator('#legend-bonus').innerText(), /Win bonus\s*\+38/)
   assert.match(await page.locator('#accept').innerText(), /Stake 80%\s+110 Grape juice/i)
   assert.equal(await page.locator('#decline').innerText(), 'Decline')
@@ -227,7 +230,7 @@ try {
   await page.waitForTimeout(360)
   await shot('result')
   const beats = await lampChanges()
-  assert(beats.every((difference) => difference > 5), 'Expected both rows to pulse, got ' + beats)
+  assert(beats.every((difference) => difference > 5), 'Expected both light strips to pulse, got ' + beats)
   const steps = await page.evaluate(() => window.steps)
   assert.deepEqual(steps[0], [1, 2])
   assert(new Set(steps.map((s) => s.join(','))).size >= 3, 'Counters should advance as wheels land')

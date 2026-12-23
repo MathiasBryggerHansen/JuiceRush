@@ -42,12 +42,25 @@ async function check(mode) {
   for (const [width, height] of [
     [1280, 800],
     [844, 390],
+    [384, 658],
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(140)
     const fit = await page.evaluate(() => {
       const box = (q) => document.querySelector(q).getBoundingClientRect()
+      const frame = box('#machine')
+      const top = box('.reel-rail.upper')
+      const bottom = box('.reel-rail.lower')
+      if (
+        top.y < frame.y ||
+        top.bottom > box('#board').y ||
+        bottom.y < box('#holds').bottom ||
+        bottom.bottom > frame.bottom ||
+        top.height < 3 ||
+        bottom.height < 3
+      )
+        return false
       const buttons = [box('#spin'), box('#juice')]
       const logo = box('.logo')
       if (logo.width && Math.abs(logo.x + logo.width / 2 - innerWidth / 2) > 1) return false

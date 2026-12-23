@@ -57,44 +57,15 @@ export function heartbeat(seconds: number) {
   return beatPulse(seconds) * (Math.round(seconds / victoryBeat) % 2 ? 0.78 : 1)
 }
 
-export function lampBeat(seconds: number, turn: number, inner: boolean) {
-  // Split each side into opposing banks. Swap the lead row every heartbeat.
-  const bank = Math.round(wrap(turn) * 32)
-  const lead = (bank + Math.floor(seconds / beatPeriod)) % 2 === Number(inner)
-  return heartbeat(seconds - (lead ? 0 : victoryBeat / 2))
+// Smoothly reverse at the ends of the diffuser. A full cycle visits both ends.
+export function railSweep(cycles: number, lower: boolean) {
+  return 0.5 + (lower ? 0.5 : -0.5) * Math.cos(cycles * Math.PI * 2)
 }
 
-// Match the spacing between rows to the pitch along each rounded edge.
-export function lampRow(width: number, height: number, inner: boolean) {
-  const size = width * 0.01375
-  const pitch = size * 1.12
-  const inset = size * 0.85 + (inner ? pitch : 0)
-  const path = track(width, height, inset, width * 0.046 - inset)
-  const count = Math.round(path.length / pitch)
-  return { path, size, count, inset }
-}
-
-// Travel at constant speed around a rounded rectangle. Mirror the top-right
-// quarter for the other three so neither the corners nor the seam need gaps.
-export function track(width: number, height: number, inset: number, radius: number) {
-  const x = width / 2 - inset
-  const y = height / 2 - inset
-  const straight = x - radius
-  const arc = radius * Math.PI / 2
-  const quarter = straight + arc + y - radius
-  function point(turn: number) {
-    const t = wrap(turn)
-    const d = Math.min(t, Math.abs(t - 0.5), 1 - t) * 4 * quarter
-    const a = Math.min(Math.PI / 2, Math.max(0, d - straight) / radius)
-    const right = Math.min(straight, d) + radius * Math.sin(a)
-    const up = y - radius * (1 - Math.cos(a)) - Math.max(0, d - straight - arc)
-    return {
-      x: width / 2 + (t < 0.5 ? right : -right),
-      y: height / 2 + (t < 0.25 || t > 0.75 ? -up : up),
-      angle: (t < 0.25 ? a : t < 0.5 ? Math.PI - a : t < 0.75 ? Math.PI + a : -a),
-    }
-  }
-  return { length: 4 * quarter, point }
+// Both channels are centered, but the glass extends past their end caps.
+export function railFocus(wheel: number, boardWidth: number, railWidth: number) {
+  const x = 0.5 + (wheel - 3) * boardWidth / (7 * railWidth)
+  return Math.max(0, Math.min(1, x))
 }
 
 export function wave(time: number, column: number, row: number) {

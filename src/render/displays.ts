@@ -165,8 +165,7 @@ export class Displays {
       phone = this.portrait.matches
     const head = box('header'),
       left = box('#tanks'),
-      board = box('#board'),
-      machine = box('#machine')
+      board = box('#board')
     this.protectedTargets = !document.querySelector<HTMLElement>('#legendary')!.hidden
     const right = box(this.protectedTargets ? '#legendary' : '#tasks')
     const keys = box('#deck'),
@@ -185,14 +184,15 @@ export class Displays {
       this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : j === 4 && !phone ? r * 1.65 : r),
     )
     // Pixi also carries legacy ticket particles and win trails between displays.
-    // The mask excludes the metal, allowing just the two installed lamp rails.
-    const path = [head, left, machine, right, deck]
+    // Clip the central effects to the glass and lock area. Leave the light strips clear.
+    const glass = new DOMRect(board.x, board.y, board.width, box('#holds').bottom - board.top)
+    const path = [head, left, glass, right, deck]
       .map((p, j) => {
         const x = p.left - origin.left,
           y = p.top - origin.top,
           w = p.width,
           h = p.height
-        const k = Math.min(r * (j === 4 && !phone ? 1.65 : 1), h / 2, w / 2)
+        const k = Math.min(j === 2 ? board.width * 0.018 : r * (j === 4 && !phone ? 1.65 : 1), h / 2, w / 2)
         return (
           'M' +
           (x + k) +

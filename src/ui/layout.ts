@@ -114,6 +114,8 @@ export function layout() {
         <div id="board">${columns.map((i) => `<div class="reel">${[0, 1, 2].map((r) => `<button data-i="${i}" data-r="${r}" class="cell"></button>`).join('')}</div>`).join('')}</div>
         <div id="perks">${columns.map(i => `<button data-perk="${i}" aria-haspopup="dialog"></button>`).join('')}</div>
         <div id="holds">${columns.map((i) => `<button class="hold" data-i="${i}"></button>`).join('')}</div>
+        <div class="reel-rail upper" aria-hidden="true"><i></i><b></b></div>
+        <div class="reel-rail lower" aria-hidden="true"><i></i><b></b></div>
         <div class="bezel" aria-hidden="true"></div>
       </section>
       <section class="panel" id="tasks">

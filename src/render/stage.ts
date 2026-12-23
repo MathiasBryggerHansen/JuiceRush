@@ -276,7 +276,7 @@ export class Stage {
     this.sky.width = w
     this.sky.height = h
     const box = this.bounds(this.board)
-    this.lights.resize(this.bounds(this.board.parentElement!), this.bounds(document.querySelector('.logo')!))
+    this.lights.resize(this.bounds(this.board.parentElement!), this.bounds(document.querySelector('.logo')!), box.width)
     document.querySelectorAll<HTMLElement>('#markers, #gauges, #reel-glass').forEach((layer) =>
       Object.assign(layer.style, {
         left: box.x + 'px',
@@ -412,7 +412,7 @@ export class Stage {
     const end = Math.max(...flows.map((f) => f.end))
     const reveal = Math.max(...flows.map((f) => f.reveal))
     const duration = end + (saved ? 0.94 : 0.49)
-    this.lights.play('pour', duration)
+    this.lights.pour(duration, index, colors[moves[0].fruit])
     const clock = { age: 0 }
     let nextBubble = 0,
       finale = false
@@ -1112,6 +1112,7 @@ export class Stage {
               reel.d = 0
               this.paint(i, destination)
               this.audio.stop(i)
+              this.lights.land(i)
               if (stops?.[rank + 1]) this.lights.tension = stops[rank + 1].tension
               onLand(i)
               if (baskets?.last === i) baskets.show()
