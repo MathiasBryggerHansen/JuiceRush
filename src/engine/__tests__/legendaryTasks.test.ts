@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advanceBoosts, durations, turnsLeft } from '../effects'
 import {
-  collectionCounts, createGame, decline, empty, hold, LINES, regularCollection, scoreBoard, spin,
+  collectionCounts, combinations, createGame, createRun, decline, empty, hold, LINES, regularCollection, scoreBoard, spin,
   spinLevel, type Task,
 } from '../game'
 import { newTask } from '../tasks'
@@ -54,40 +54,43 @@ describe('Legendary tasks', () => {
     expect(newTask(g, 'include', 1, true).left).toBeLessThan(newTask(g, 'include', 1, false).left)
   })
 
-  it('requires the marked line to progress, still spends a spin and preserves old saves', () => {
-    const g = createGame(12)
-    g.lines = [0, 1, 2]
-    const t = newTask(g, 'collect', 0, true)
-    t.line = 4
-    t.progress = 1
-    t.goal = 99
-    g.tasks[0] = t
-    g.wheels.forEach(w => w.strip.fill(0))
-    const loaded = restore(serialize(g))!
-    expect(loaded.tasks[0].line).toBe(4)
-    spin(loaded)
-    expect(loaded.tasks[0]).toMatchObject({ progress: 1, left: 3 })
-    g.lines = [0, 1, 4]
-    spin(g)
-    expect(t.progress).toBe(22)
-    const old = createGame(12)
-    old.tasks[0].special = true
-    expect(restore(serialize(old))).toEqual(old)
-    old.tasks[0].line = 5
-    expect(restore(serialize(old))).toBeNull()
+  it('leaves every line open for the starting task and all replacement types', () => {
+    const g = createRun(4)
+    expect(g.tasks[0]).toMatchObject({ special: true, goal: 13 })
+    expect(g.tasks[0]).not.toHaveProperty('line')
+    for (const kind of ['collect', 'include', 'match'] as const) {
+      const task = newTask(g, kind, 0, true)
+      expect(task.special).toBe(true)
+      expect(task).not.toHaveProperty('line')
+    }
   })
 
-  it('clears the previous one-spin count when the required line is missing', () => {
+  it('credits the fruit on each of the ten tickets for both Legendary collection types', () => {
+    for (const lines of combinations) {
+      const g = createGame(12)
+      g.lines = [...lines]
+      const total = newTask(g, 'collect', 3, true)
+      const single = newTask(g, 'include', 0, true)
+      total.progress = 1
+      single.progress = 2
+      g.tasks = [total, single]
+      const result = spin(g)!
+      expect(total.progress).toBe(1 + result.collected![3])
+      expect(single.progress).toBe(result.collected![0])
+    }
+  })
+
+  it('retires old line requirements without losing progress or changing the ticket', () => {
     const g = createGame(12)
-    g.lines = [0, 1, 2]
-    const t = newTask(g, 'include', 0, true)
-    Object.assign(t, { line: 4, progress: 2, goal: 3 })
-    g.tasks = [t]
-    g.wheels.forEach(w => w.strip.fill(0))
-    const result = spin(g)!
-    expect(result.collected![0]).toBe(21)
-    expect(result.completed).toHaveLength(0)
-    expect(t).toMatchObject({ progress: 0, left: 2 })
+    Object.assign(g.tasks[0], { special: true, line: 4, progress: 9 })
+    const loaded = restore(serialize(g))!
+    expect(loaded.tasks[0]).not.toHaveProperty('line')
+    expect(loaded.tasks[0]).toMatchObject({ progress: 9, left: 4, special: true })
+    expect(loaded.lines).toEqual([0, 1, 2])
+    expect(spin(loaded)!.completed[0]).toMatchObject({ fruit: 3, special: true })
+    expect(turnsLeft(loaded, 3)).toBe(durations[3])
+    Object.assign(g.tasks[0], { line: 5 })
+    expect(restore(serialize(g))).toBeNull()
   })
 
   it('stacks distinct powers, extends repeats and resumes after reload', () => {
@@ -181,16 +184,12 @@ describe('Legendary tasks', () => {
     // Only one Orange is collected. Two wilds complete its match beside a Blueberry.
     g.juice.fill(100)
     g.juice[1] = 0
-    const t = newTask(g, 'match', f, false)
+    const t = newTask(g, 'match', f, true)
     g.tasks = [t]
     t.goal = f === 3 ? 3 : 2
     expect(spinOdds(g)).toBe(0)
-    t.goal--
-    t.special = true
-    t.line = 3
-    expect(spinOdds(g)).toBe(0)
     expect(spin(structuredClone(g))!.completed).toHaveLength(0)
-    t.line = 0
+    t.goal--
     expect(spinOdds(g)).toBeCloseTo(.04, 12)
     expect(spin(g)!.completed[0].bonus?.[1]).toBeGreaterThan(0)
   })

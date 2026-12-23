@@ -21,7 +21,6 @@ import {
   juicePercent,
   type Game,
 } from '../src/engine/game'
-import { taskEnabled } from '../src/engine/tasks'
 import { bestCollectionPlan, type Offer } from '../src/engine/legendary'
 import { levelLength, taskTarget, levelTarget, rulesFor } from '../src/engine/levels'
 import { fruitTier } from '../src/engine/modules'
@@ -100,11 +99,7 @@ function taskScore(g: Game, focus?: Priorities) {
   const { sources, collected } = regularTicket(g)
   let score = 0
   for (const t of g.tasks) {
-    if (!taskEnabled(g, t)) continue
-    if (t.kind === 'match') {
-      if (t.line !== undefined) score += t.reward / t.left * (focus?.tasks ?? 1)
-      continue
-    }
+    if (t.kind === 'match') continue
     const f = t.fruit
     const amount = t.kind === 'include' ? sources[f].length : collected[f] + t.progress
     const reward = t.reward * (g.juice[f] < reserve(f) ? 1.5 : 1)
@@ -126,7 +121,6 @@ function setupBonus(g: Game, masks: number[], focus: NonNullable<Priorities>) {
     const expected = 3 * frequency[t.fruit]
     let ready = false
     for (const lines of combinations) {
-      if (t.line !== undefined && !lines.includes(t.line)) continue
       const cells = regularTicket({ ...g, lines }).sources[t.fruit]
       if (cells.length >= t.goal) {
         ready = true

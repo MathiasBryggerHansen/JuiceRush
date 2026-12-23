@@ -236,11 +236,14 @@ nav button {
 #score {
   gap: 0;
   padding: 0;
-  max-width: 28cqw;
+  align-self: flex-end;
+  margin-bottom: .65cqw;
+  width: 28cqw;
+  justify-content: space-evenly;
 }
 #score > * {
   gap: 0.56cqw;
-  padding: 0 1.12cqw;
+  padding: 0 .72cqw;
   white-space: nowrap;
   line-height: 1;
   height: 58%;

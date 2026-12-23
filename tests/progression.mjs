@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { checkDialog } from './dialog.mjs'
 const {
-  module: { createGame, spin, regularCollection },
+  module: { createGame, createRun, spin, regularCollection },
 } = await runnerImport('./src/engine/game.ts')
 const {
   module: { offeredCards },
@@ -67,12 +67,28 @@ async function checkWalletAndRecovery() {
   assert.match(await page.innerText('#spin'), /New run/i)
 }
 async function checkScore() {
+  await load(createRun(1))
+  const hud = page.locator('#run-level')
+  assert.match(await hud.innerText(), /level score\s+0 \/ 300/i)
+  assert.match(await hud.innerText(), /Tasks 0\/4\s+20 spins left/)
+  await page.click('#run-level')
+  const goals = page.locator('.level-goal')
+  assert.match(await page.innerText('.world-banner'), /3 free \+ 17 paid/)
+  assert.match(await goals.innerText(), /average of 18 points per paid spin/)
+  assert.match(await goals.innerText(), /Optional upgrade bonus[\s\S]*600 total points/)
+  for (const [width, height] of [[320,568], [568,320], [390,844], [1280,800]]) {
+    await page.setViewportSize({ width, height })
+    await checkDialog(page)
+    assert.equal(await goals.locator('progress:visible').count(), 2)
+  }
+  await page.click('#close')
   const g = setup(1, 3, 19)
   g.levelScore = 1799
   await load(g)
   assert.match(await page.innerText('#run-level'), /1,799 \/ 1,800/)
   await page.click('#run-level')
-  assert.match(await page.innerText('.level-goal'), /1 per paid spin needed/)
+  assert.match(await goals.innerText(), /1 more point on your last spin/)
+  assert.equal(await goals.locator('.done strong').innerText(), 'Tasks')
   await page.click('#close')
   await page.click('#spin')
   await page.click('#skip')
@@ -89,14 +105,30 @@ async function checkScore() {
   assert.equal((await save()).levelScore, 0)
   const late = setup(5, 10, 13)
   late.hard = true
-  late.levelScore = 145000
+  late.levelScore = 149999
   await load(late)
-  for (const [width, height] of [[320,568], [390,844], [844,390], [1280,800]]) {
+  for (const [width, height] of [[320,568], [390,844], [568,320], [844,390], [1280,800]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(100)
-    assert.match(await page.getAttribute('#run-level', 'aria-label'), /145,000 of 150,000/)
-    assert(await page.locator('#run-level span').evaluate(s => s.clientWidth >= s.scrollWidth), String(width))
+    assert.match(await hud.getAttribute('aria-label'), /149,999 of 150,000/)
+    assert.equal(await hud.locator('span').innerText(), '149,999 / 150,000')
+    assert(await hud.evaluate(button => {
+      const score = button.querySelector('span').getBoundingClientRect()
+      const title = button.querySelector('em').getBoundingClientRect()
+      return !button.classList.contains('met') && title.bottom > score.top &&
+        button.clientWidth >= button.scrollWidth && button.clientHeight + 1 >= button.scrollHeight
+    }), String(width))
   }
+  await page.click('#run-level')
+  assert.match(await goals.innerText(), /149,999 \/ 150,000/)
+  assert.equal(await goals.locator('.goal-bonus').count(), 0)
+  await page.click('#close')
+  late.levelScore = 150001
+  late.levelTasks = 3
+  await load(late)
+  assert.equal(await hud.locator('.check').isVisible(), true)
+  assert.equal(await hud.locator('span').innerText(), '150,001 / 150,000')
+  assert.equal(await hud.locator('small').innerText(), 'Tasks 3/6')
 }
 async function upgrade() {
   assert.equal(await page.locator('[data-stake]').count(), 0)

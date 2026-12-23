@@ -54,7 +54,7 @@ Both types of Collect task count fruit in Grape baskets before the reels move. A
 
 New task targets reflect the reel strips at level entry, including upgrades and basket contents. Cherry Match counts distinct Cherries in paid streaks each spin, including wilds. Blueberry Match counts winning spins with a Blueberry streak or a paid streak next to a live Blueberry.
 
-The opening Cherry task and around one in five replacements are **Legendary**. Look for the gold bolt. Select the numbered payline to make progress. All three lines contribute while it is selected. Tap **Use Line** on the task to add it. Skipping it still uses a spin. Legendary tasks have a higher target or a shorter deadline and grant a power starting on the next regular spin. The banner shows each effect and its remaining spins. Different powers combine. Repeating one extends it. Challenge and upgrade spins pause the countdown.
+The opening Cherry task and around one in five replacements are **Legendary**. Look for the gold bolt. Choose any three paylines and change them between spins. Legendary tasks have a higher target or a shorter deadline and grant a power starting on the next regular spin. The banner shows each effect and its remaining spins. Different powers combine. Repeating one extends it. Challenge and upgrade spins pause the countdown.
 
 | Fruit | Legendary power | Regular spins |
 | --- | --- | ---: |
@@ -255,7 +255,7 @@ Edit `RULES` at the top of `src/engine/levels.ts`. Arrays follow Lemon, Orange, 
 | `bonusTypes` / `taskBonus` | 1, 1, 1, 2, 2, 3 other tanks by primary fruit. Task bonuses start at 20, 15, 15, 10, 10, 5 by receiving fruit. |
 | `zest`, `concentrate`, `flavor`, `royal` | Upgrade coefficients used by the engine and the in-game effect descriptions. |
 
-Consecutive runs can start anywhere. A fully locked streak already visible on the previous board pays nothing, even on a newly selected line or a shorter section of the streak. A streak containing a Cherry needs a freshly rolled fruit to pay again, even if the Cherry gains a new Wild ability. Other streaks can also pay again after upgrading a matched fruit. Currency amounts saturate at JavaScript's maximum safe integer. The opening tasks award 28 Cherry, 24 Lemon and 70 Grape. Tune level growth with `RULES.taskGrowth` in `src/engine/levels.ts`.
+Consecutive runs can start anywhere. A fully locked streak already visible on the previous board pays nothing, even on a newly selected line or a shorter section of the streak. The match needs a freshly rolled fruit to pay again, even after a tier upgrade or a new Wild Cherry ability. Currency amounts saturate at JavaScript's maximum safe integer. The opening tasks award 28 Cherry, 24 Lemon and 70 Grape. Tune level growth with `RULES.taskGrowth` in `src/engine/levels.ts`.
 
 ### Reel upgrade comparison
 

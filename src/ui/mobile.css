@@ -13,11 +13,23 @@
     left: 50%;
     translate: -50% 0;
   }
-  #run-level,
-  footer {
-    top: calc(var(--header-height) / 2 + 0.45cqw);
+  #run-level {
+    top: .35cqw;
+    height: calc(var(--header-height) - 4.7cqw);
+    max-height: 6.35cqw;
+    font-size: 1cqw;
+  }
+  #score {
+    position: absolute;
+    left: 0;
+    top: min(7.05cqw, var(--header-height) - 4cqw);
+    height: 3.2cqw;
+  }
+  header nav {
+    margin-left: auto;
   }
   footer {
+    top: calc(var(--header-height) / 2 + 0.45cqw);
     position: absolute;
     right: 0;
     height: 3.05cqw;
@@ -75,11 +87,30 @@
   header .title-art {
     width: 21cqw;
   }
-  #score,
   nav button {
     height: 2.5cqw;
   }
-  #run-level,
+  #run-level {
+    top: 0;
+    height: 3.35cqw;
+    font-size: .99cqw;
+  }
+  #run-level span {
+    font-size: 1.15em;
+  }
+  #level-score {
+    font-size: 1.25em;
+  }
+  .level-meter {
+    height: .27em;
+  }
+  #run-level .info {
+    display: none;
+  }
+  #score {
+    top: 3.55cqw;
+    height: 2cqw;
+  }
   footer {
     top: 3.2cqw;
     height: 2.15cqw;
@@ -176,38 +207,48 @@
   #paytable {
     padding: 0 2cqw;
   }
-  #run-level,
-  #score {
-    height: 8.6cqw;
-    flex: auto;
-    min-width: 0;
-  }
   #run-level {
     position: relative;
     top: auto;
-    order: 2;
-    width: auto;
-    font-size: 2.85cqw;
-    gap: 1.45cqw;
-    padding: 0 1.7cqw;
+    flex: none;
+    width: 57cqw;
+    height: 9.4cqw;
+    border-radius: 2cqw;
+    font-size: 2.35cqw;
+    column-gap: .4em;
+    padding: 0 1.5cqw;
+  }
+  #run-level span {
+    font-size: 1.14em;
+  }
+  #run-level.long-score em i {
+    display: none;
+  }
+  #level-score {
+    font-size: 1.45em;
+  }
+  .level-meter {
+    height: .34em;
   }
   #score {
-    justify-content: space-evenly;
+    height: 9.4cqw;
+    flex: auto;
+    min-width: 0;
+    align-self: auto;
+    margin-bottom: 0;
+    width: auto;
     max-width: 51cqw;
   }
-  #score span {
-    font-size: 2.3cqw;
+  #wallet .treasure {
+    width: 5.3cqw;
   }
   #score strong {
-    font-size: 3.4cqw;
+    font-size: 3.1cqw;
   }
   /* Keep the labels accessible when only the icons and values fit. */
-  #score.compact span {
+  #score span {
     position: absolute;
     clip-path: inset(50%);
-  }
-  #score.compact strong {
-    font-size: 3.1cqw;
   }
   /* An active warning takes the logo slot, keeping every reel in place. */
   .risk-slot {
@@ -454,17 +495,29 @@
   #score {
     flex: 0 1 auto;
     height: 10cqw;
-  }
-  #score.compact {
     min-width: 43cqw;
   }
   #run-level {
     position: absolute;
     width: 100%;
     top: 13.5cqw;
-    height: 7cqw;
-    font-size: 3cqw;
-    gap: 2.5cqw;
+    height: 8.5cqw;
+    font-size: 2.55cqw;
+    padding-inline: 2.2cqw;
+    column-gap: .45em;
+  }
+  #run-level.long-score {
+    font-size: 2.35cqw;
+  }
+  #run-level em i, #run-level .info {
+    display: none;
+  }
+  #run-level b {
+    order: -1;
+  }
+  #run-level .level-meter {
+    order: 1;
+    height: .48em;
   }
   #console {
     grid-template-rows: 22cqw 61cqw 33cqw 21cqw 18cqw;

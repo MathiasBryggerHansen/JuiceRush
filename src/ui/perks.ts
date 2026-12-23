@@ -1,4 +1,4 @@
-import { NAMES, FRUITS, type Game, type Wheel } from '../engine/game'
+import { FRUITS, type Game, type Wheel } from '../engine/game'
 import { levelLength, pending } from '../engine/levels'
 import { boosts, durations, turnsLeft } from '../engine/effects'
 import { modules, moduleIds, rarities, type Module } from '../engine/modules'
@@ -23,14 +23,12 @@ export function wheelDetails(g: Game, index: number) {
 export const durationText = (f: number) => durations[f] + ' regular spin' + (durations[f] === 1 ? '' : 's')
 
 export function boostDetails(g: Game, reward?: number) {
-  const line = g.tasks.find(t => t.fruit === reward)?.line
-  const requirement = line === undefined ? '' : '<p>Select Line ' + (line + 1) + ' (' + NAMES[line] + ') to make progress. All three paylines count. Skipping it still uses a spin.</p>'
   const active = g.boosts?.map(f => {
     const n = turnsLeft(g, f)
     return '<p class="perk-row">' + pic(f) + boosts[f] + ' · ' + (n === 1 ? 'Last spin' : n + ' spins left') + '</p>'
   }).join('')
   const row = (f: number) => '<p class="perk-row">' + pic(f) + FRUITS[f] + ' · ' + boosts[f] + ' · ' + durationText(f) + '</p>'
-  return (reward === undefined ? '' : '<div class="notice"><b>Complete this Legendary task to earn</b>' + row(reward) + requirement + '</div>') +
+  return (reward === undefined ? '' : '<div class="notice"><b>Complete this Legendary task to earn</b>' + row(reward) + '</div>') +
     (active ? '<div class="notice"><b>' + (g.last?.offer || pending(g) ? 'Paused' : 'Active') + '</b>' + active + '</div>' : '') +
     '<p>About one in five new tasks is Legendary. Finish the tougher goal before time runs out to earn juice and a power. Different powers stack. Earning the same power again adds time.</p>' +
     boosts.map((_, f) => row(f)).join('') +

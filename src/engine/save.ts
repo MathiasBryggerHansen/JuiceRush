@@ -63,7 +63,7 @@ function validBonus(f: number, bonus: number[] | undefined, amount: number | num
 const validBoosts = (xs?: number[]) =>
   xs === undefined ||
   (Array.isArray(xs) && xs.length <= 6 && xs.every(fruit) && new Set(xs).size === xs.length)
-const task = (t: Task) =>
+const task = (t: Task & { line?: number }) =>
   (t.objective === undefined || (t.kind === 'match' &&
     ((t.objective === 'cherries' && t.fruit === 3) || (t.objective === 'blueberries' && t.fruit === 5)))) &&
   (t.special === undefined || t.special === true) &&
@@ -456,8 +456,9 @@ export function restore(raw: string | null): Game | null {
     }
     if (g.levelRoll) g.levelRoll.options = g.levelRoll.options.map(migrateModule)
     syncOrchard(g)
-    // Older runs stored Collect progress in tenths, including the last spin's tasks.
+    // Older tasks could require a specific line and store Collect progress in tenths.
     for (const t of [...g.tasks, ...(r?.completed ?? []), ...(r?.expired ?? [])]) {
+      if ('line' in t) delete t.line
       if (t.kind === 'collect') t.progress = Math.round(t.progress)
     }
     if (r?.offer) {
@@ -468,8 +469,8 @@ export function restore(raw: string | null): Game | null {
       if (!o.overflow && !g.wager && !stakeAmount(g.juice[o.fruit], percent)) delete r.offer
       else o.coinStake ??= Math.floor(g.coins * coinPercent(g, o) / 100)
     }
-    // Older saves only recorded wins on selected lines. Undo pending upgrades
-    // on a copy so they can still improve a held match after reloading.
+    // Older saves only recorded wins on selected lines. Reconstruct the
+    // full landing as it was before any pending upgrades.
     if (r && !r.landed) {
       const wheels = g.wheels.map((w) => ({ ...w, tiers: [...w.tiers] }))
       for (const t of g.pours) {

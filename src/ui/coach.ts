@@ -138,7 +138,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       tips.push([
         'special',
         '#tasks',
-        'Tap Use Line to select the required payline. Tap the gold bolt to see the reward.',
+        'Any three lines count toward Legendary tasks. Tap the gold bolt to see the reward.',
       ])
     if (g.wheels.some((w) => w.module))
       tips.push([
@@ -149,7 +149,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
     tips.push([
       'level',
       '#run-level',
-      'Tap Level for your upgrade target. Beat both targets. Higher scores improve your free upgrade spin.',
+      'Tap your level score to see both goals and how to improve your free upgrade spin.',
     ])
   }
   return tips.find(([id]) => !learned.has(id))

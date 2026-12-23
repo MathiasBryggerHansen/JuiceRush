@@ -84,7 +84,7 @@ describe('next spin Legendary trigger', () => {
     g.last!.landed = landedBoard(g.wheels)
     expect(spinOdds(g)).toBe(0)
     g.wheels[0].tiers[1] = 1
-    expect(spinOdds(g)).toBeCloseTo(.88 * .2, 12)
+    expect(spinOdds(g)).toBe(0)
   })
 
   it('includes a one-spin basket reward when checking whether a stake is possible', () => {

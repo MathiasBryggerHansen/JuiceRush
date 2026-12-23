@@ -164,7 +164,7 @@ describe('streaks and holds', () => {
     expect(h.fee).toBe(6)
     expect(h.paid).toBe(18)
   })
-  it('suppresses repeat held wins, allows better tiers and extensions', () => {
+  it('blocks repeat held wins even after upgrades, but allows a changed streak', () => {
     for (const change of ['same', 'tier', 'longer']) {
       const g = fixed()
       spin(g)
@@ -177,32 +177,34 @@ describe('streaks and holds', () => {
       }
       for (let i = 1; i < 4; i++) hold(g, i)
       const r = spin(g)!
-      expect(r.hits.map((h) => h.blocked)).toEqual([
-        change === 'same',
-        change !== 'longer',
-        change !== 'longer',
-      ])
-      expect(r.hits[0].paid).toBe(change === 'same' ? 0 : change === 'tier' ? 9 : 54)
+      expect(r.hits.map((h) => h.blocked)).toEqual(Array(3).fill(change !== 'longer'))
+      expect(r.hits[0].paid).toBe(change === 'longer' ? 54 : 0)
     }
   })
   it.each([
+    [1, 1, 1],
     [3, 3, 3],
     [0, 3, 0],
   ])('requires a new symbol after upgrading a locked %i-%i-%i streak', (a, b, c) => {
-    const g = fixed([a, b, c, 1, 2, 4, 5])
+    const g = fixed([a, b, c, 2, 4, 5, 1])
     g.juice.fill(40)
     spin(g)
     decline(g)
     g.juice = cost(g)
-    g.juice[3] += RULES.firstTier
+    g.juice[b] += RULES.firstTier
     for (const i of [0, 1, 2]) hold(g, i)
-    expect(juiceWheel(g, 1)).toMatchObject([{ row: 0, fruit: 3, gained: 1 }])
-    const replay = spin(restore(serialize(g))!)!
-    expect(replay.hits[0]).toMatchObject({ line: 0, held: true, blocked: true, paid: 0 })
+    expect(juiceWheel(g, 1)).toMatchObject([{ row: 0, fruit: b, gained: 1 }])
+    const loaded = restore(serialize(g))!
+    const score = loaded.levelScore
+    const replay = spin(loaded)!
+    expect(replay.hits[0]).toMatchObject({ line: 0, length: 3, held: true, blocked: true, paid: 0 })
+    expect(loaded.levelScore).toBe(score)
     expect(replay.offer).toBeUndefined()
     g.wheels[3].strip.fill(a)
     g.juice = cost(g)
-    expect(spin(g)!.hits[0]).toMatchObject({ line: 0, held: false, blocked: false, length: 4 })
+    const extended = spin(g)!.hits[0]
+    expect(extended).toMatchObject({ line: 0, held: false, blocked: false, length: 4 })
+    expect(extended.paid).toBeGreaterThan(0)
   })
   it('counts runs starting anywhere and multiple runs per line once for combo', () => {
     const g = fixed([2, 2, 2, 1, 4, 4, 4])
@@ -236,7 +238,7 @@ describe('streaks and holds', () => {
     expect(r.coinWin).toBe(0)
     expect(r.offer).toBeUndefined()
   })
-  it('only credits upgrades to the matched lemon, including after loading an older save', () => {
+  it('blocks held lemons after on-line or off-line upgrades in older saves', () => {
     // Seed 215 lands two Lemons on wheel 1. Inverted Zigzag uses the lower
     // one, while Pump Up upgrades the upper one. Wheel 2 upgrades on the line.
     for (const wheel of [1, 2]) {
@@ -254,7 +256,7 @@ describe('streaks and holds', () => {
       const migrated = restore(serialize(g))!
       expect(migrated).toEqual(current)
       expect(spin(migrated)!.hits).toMatchObject([
-        { line: 4, fruit: 0, held: true, blocked: wheel === 1, paid: wheel === 1 ? 0 : 14 },
+        { line: 4, fruit: 0, held: true, blocked: true, paid: 0 },
       ])
     }
   })

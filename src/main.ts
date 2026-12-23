@@ -347,7 +347,7 @@ async function commit() {
     audio.music.play('legendary')
   }
   if (big) el('#paytable').classList.add('hot')
-  showResult(r)
+  showResult(r, game, before.levelScore)
   if (r.completed.some(t => t.special)) audio.chord(3)
   const expired = r.boosts?.filter(f => !game.boosts?.includes(f))
   if (expired?.length) {
@@ -551,11 +551,6 @@ document.addEventListener('click', (e) => {
         return levelPanel(game)
       }
     }
-  }
-  if (node.dataset.useLine !== undefined && ready && !busy) {
-    const i = Number(node.dataset.useLine)
-    if (!game.lines.includes(i)) lines[i].click()
-    return
   }
   if (node.dataset.reward !== undefined)
     openDialog('Task reward', boostDetails(game, Number(node.dataset.reward)), 'details')

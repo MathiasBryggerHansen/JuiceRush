@@ -1,4 +1,3 @@
-import { taskEnabled } from './tasks'
 import { boost } from './effects'
 import {
   FRUITS, LINES, MAX_TIER, WILD_ORDER, activeSymbol, lineHits, overflowRisks, slot,
@@ -126,7 +125,6 @@ function availableStakes(g: Game) {
   const amounts = bank.map((n, f) => n + collected[f])
   const matches: { f: number; goal: number; bonus: number[]; objective?: Task["objective"] }[] = []
   for (const t of g.tasks) {
-    if (!taskEnabled(g, t)) continue
     const f = t.fruit
     const bonus = completionBonus(bank, f, rulesFor(g).taskBonus)
     bonus[f] = t.reward
@@ -148,7 +146,7 @@ export function spinOdds(g: Game) {
   const lengths = FRUITS.map(() => 0)
   const rates = FRUITS.map((_, f) => triggerRates(f, risks).rates)
   const stops = g.wheels.map((w, i) => g.locks.includes(i) ? [w.stop] : stopsFor(w))
-  const objective = eligible ? g.tasks.find(t => t.objective && taskEnabled(g, t))?.objective : undefined
+  const objective = eligible ? g.tasks.find(t => t.objective)?.objective : undefined
   const [a, b, c] = g.lines.map(l => lineTable(g, l, stops, objective))
   // Advance all three lines with the SAME physical stop. Independent line
   // probabilities would double count shared cells and correlated reel stops.

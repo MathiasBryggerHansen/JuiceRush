@@ -26,9 +26,8 @@ try {
   g.boosts = [0,1,2,3,4,5]
   g.boostTurns = [2,2,2,2,3,1]
   g.lines = [0, 1, 2]
-  g.tasks.forEach((t, i) => {
+  g.tasks.forEach(t => {
     t.special = true
-    t.line = [4, 1, 3][i]
   })
   g.wheels[0].cooldown = true
   await load(g)
@@ -53,30 +52,32 @@ try {
     assert(box.y + box.height <= (await page.locator('#console').boundingBox()).y + 1)
     assert(await banner.evaluate(b => b.scrollWidth <= b.clientWidth + 2))
   }
-  assert.equal(await page.locator('.line[data-required]').count(), 3)
-  await page.click('[data-use-line="4"]')
-  assert.equal(await page.locator('[data-line="4"]').getAttribute('aria-pressed'), 'true')
-  assert.match(await page.locator('.task .next').first().innerText(), /Line 5/)
+  assert.equal(await page.locator('.line[data-required], [data-use-line]').count(), 0)
+  const cherryPreview = page.locator('.legendary-task .next').first()
+  assert.equal(await cherryPreview.textContent(), 'Next +12')
+  await page.click('[data-line="3"]')
+  assert.equal(await cherryPreview.textContent(), 'Next +15')
   await page.reload()
   await page.waitForSelector('#spin:enabled')
-  assert.equal(await page.locator('[data-line="4"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('[data-line="3"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await cherryPreview.textContent(), 'Next +15')
   await banner.click()
   assert.match(await page.innerText('#modal'), /No lock cooldown/)
   await page.click('#close')
-  // A spin still pays ordinary juice when a Legendary collection is inactive.
-  const unselected = createGame(12)
-  unselected.lines = [0, 1, 2]
-  Object.assign(unselected.tasks[0], { special: true, line: 4, goal: 1 })
-  unselected.boosts = [1]
-  await load(unselected)
+  // An old save can finish its Legendary task without selecting the former line.
+  const legacy = createGame(12)
+  Object.assign(legacy.tasks[0], { special: true, line: 4, goal: 4 })
+  legacy.boosts = [1]
+  await load(legacy)
+  assert.equal(await cherryPreview.textContent(), 'Next +4')
   await page.click('#spin')
   await page.click('#skip')
   await page.waitForSelector('#spin:enabled')
   const result = await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')))
-  assert(result.last.collected[3] > 0)
-  assert.equal(result.tasks[0].progress, 0)
-  assert.equal(result.tasks[0].left, 3)
-  assert.equal(await phoenixVisible(), false)
+  assert.deepEqual(result.lines, [0, 1, 2])
+  assert.equal(result.last.completed[0].fruit, 3)
+  assert.deepEqual(result.boosts, [3])
+  assert.equal(await phoenixVisible(), true)
   const paused = createGame(52)
   assert(spin(paused).offer)
   paused.boosts = [1,5]

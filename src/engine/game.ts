@@ -9,7 +9,7 @@ import {
   type LevelRoll,
   type Module,
 } from './modules'
-import { newTask, taskEnabled } from './tasks'
+import { newTask } from './tasks'
 import { advanceBoosts, boost, specialTask } from './effects'
 import { FRUITS, RULES, levelLength, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor } from './levels'
 export { FRUITS, RULES } from './levels'
@@ -46,7 +46,6 @@ export interface Wheel {
 }
 export interface Task {
   special?: true
-  line?: number
   objective?: 'cherries' | 'blueberries'
   kind: 'collect' | 'include' | 'match'
   fruit: number
@@ -202,7 +201,6 @@ export function createRun(seed: number) {
   g.freeSpins = 3
   g.tasks[0].special = true
   g.tasks[0].goal = 13
-  g.tasks[0].line = (seed >>> 0) % LINES.length
   return g
 }
 
@@ -630,7 +628,6 @@ export function lineHits(g: Game, line: number) {
         amplified = false
       let tier = 0,
         held = true,
-        previousTier = 0,
         existed = true
       for (let i = start; i < path.length; i++) {
         if (path[i] === fruit) tier = cap(tier + tiers[i])
@@ -641,9 +638,7 @@ export function lineHits(g: Game, line: number) {
         if (m === 'jackpot') bonus *= 5
         if (m === 'amplify') amplified = true
         held &&= g.locks.includes(i)
-        const previous = g.last?.landed?.[i][rows[i]]
-        if (previous?.fruit !== path[i]) existed = false
-        else if (previous.fruit === fruit) previousTier += previous.tier
+        existed &&= g.last?.landed?.[i][rows[i]].fruit === path[i]
         const length = i - start + 1
         if (
           length < 3 ||
@@ -651,8 +646,8 @@ export function lineHits(g: Game, line: number) {
           (fruit !== 3 && path[i] === fruit && path[i + 1] === fruit)
         )
           continue
-        // A Cherry gaining tiers or a new Wild role isn't a new symbol.
-        const blocked = held && existed && (fruit === 3 || wilds.length > 0 || previousTier >= tier)
+        // Upgrading a locked fruit or unlocking a Wild role keeps the same symbol.
+        const blocked = held && existed
         const h: Hit = {
           line,
           fruit,
@@ -750,9 +745,7 @@ export function cellCount(bits: number) {
 function advance(g: Game, res: Result, ticket: ReturnType<typeof regularTicket>, special: number[]) {
   g.tasks.forEach((t, index) => {
     const f = t.fruit
-    if (!taskEnabled(g, t)) {
-      if (t.kind === 'include') t.progress = 0
-    } else if (t.kind === 'collect') t.progress += ticket.collected[f]
+    if (t.kind === 'collect') t.progress += ticket.collected[f]
     else if (t.kind === 'include') t.progress = ticket.sources[f].length
     else if (t.objective)
       t.progress += cellCount(res.hits.reduce((bits, h) => bits | taskCells(g, h, t.objective), 0))

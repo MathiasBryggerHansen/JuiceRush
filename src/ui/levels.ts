@@ -6,6 +6,7 @@ import {
   levelLength,
   levelOf,
   levelTarget,
+  milestones,
   payoutTarget,
   targetMissed, taskTarget, taskTargets, upgradeSteps, nextMilestone, wonRun, lastLevel,
   ticketFor,
@@ -55,9 +56,9 @@ export function renderLevel(g: Game, disabled: boolean) {
   const level = levelOf(g)
   const target = levelTarget(g)
   const met = target > 0 && g.levelScore >= target
-  const scoreText = !met && amount(g.levelScore) === amount(target)
-    ? amount(target - g.levelScore) + ' short'
-    : (met ? '✓ ' : '') + amount(g.levelScore) + ' / ' + amount(target)
+  const points = exact(g.levelScore)
+  const goal = exact(target)
+  const score = g.levelScore < 1_000_000 ? points : amount(g.levelScore)
   const button = el<HTMLButtonElement>('#run-level')
   button.disabled = disabled
   const progress = el<HTMLButtonElement>('#level-progress')
@@ -68,29 +69,32 @@ export function renderLevel(g: Game, disabled: boolean) {
   const hint = level >= lastLevel ? 'Final level' : next ? '↑ ' + amount(next) : target ? 'Max odds' : 'Saved level'
   progress.innerHTML = '<b class="' + (done ? 'done' : '') + '">Tasks</b><b>' + (tasks ? g.levelTasks + ' / ' + tasks : '—') + '</b><span>' + hint + '</span>'
   progress.title = g.levelTasks + ' tasks completed · ' + (next ? 'Next upgrade odds at ' + next.toLocaleString('en-US') + ' points' : hint)
+  const left = levelLength - g.levelSpins
   const label = wonRun(g) ? 'Victory' : targetMissed(g) ? 'Missed' : pending(g)
     ? g.levelRoll
       ? 'Choose'
       : 'Upgrade spin'
     : g.levelSpins === levelLength
       ? 'After bet'
-      : target ? (levelLength - g.levelSpins) + ' left' : g.levelSpins + ' / ' + levelLength
+      : target ? `${left} spin${left === 1 ? '' : 's'} left` : g.levelSpins + ' / ' + levelLength
   button.title = (g.hard ? 'Hard · ' : '') + 'Level ' + level + ' · ' + scene(level).name + ' · Upgrade target ' + FRUITS[levelFruit(g)] +
-    (target ? ' · Score ' + g.levelScore.toLocaleString('en-US') + ' of ' + target.toLocaleString('en-US') : '')
+    (target ? ` · Level score ${points} of ${goal} · Tasks ${g.levelTasks} of ${tasks}` : '')
   button.setAttribute('aria-label', button.title + ' · ' + label)
   button.classList.toggle('earned', pending(g))
   button.classList.toggle('scoring', !!target)
-  button.classList.toggle('met', met && done)
+  button.classList.toggle('long-score', score.length + goal.length > 11)
+  button.classList.toggle('met', met)
   button.style.setProperty('--progress', 100 * (target ? Math.min(1, g.levelScore / target) : g.levelSpins / levelLength) + '%')
-  button.innerHTML =
-    '<b>' + (g.hard ? 'Hard ' : target ? 'Lv ' : 'Level ') +
-    level +
-    '</b><span>' +
-    (target ? scoreText : scene(level).name + ' ' + pic(levelFruit(g))) +
-    '</span><strong>' +
-    label +
-    '</strong>' +
-    icon('info')
+  button.innerHTML = `
+    ${target ? `
+      <em>${icon(met ? 'check' : 'trophy')} <i>Level </i>score</em>
+      <span><strong id="level-score">${score}</strong> / ${goal}</span>
+    ` : `<span>${scene(level).name} ${pic(levelFruit(g))}</span>`}
+    <i class="level-meter"></i>
+    <b>${g.hard ? 'Hard' : 'Lv'} ${level}</b>
+    ${tasks ? `<small class="${done ? 'done' : ''}">Tasks ${g.levelTasks}/${tasks}</small>` : ''}
+    <strong>${label}</strong>
+    ${icon('info')}`
   setWorld(level)
 }
 function history(g: Game) {
@@ -111,20 +115,54 @@ function history(g: Game) {
         : '<p>No active cards yet.</p>'
     }`
 }
+const exact = (n: number) => n.toLocaleString('en-US')
+
+function goalRow(label: string, value: number, target: number) {
+  const done = value >= target
+  return `<div class="goal-row${done ? ' done' : ''}">
+    <strong>${label}</strong>
+    <progress aria-label="${label}" value="${Math.min(value, target)}" max="${target}"></progress>
+    <b>${done ? '✓ ' : ''}${exact(value)} / ${exact(target)}</b>
+  </div>`
+}
+
+function levelGoals(g: Game, paid: number) {
+  const target = levelTarget(g)
+  if (!target) return '<div class="level-goal">Finish this saved level. Goals start next level.</div>'
+  const tasks = taskTarget(g)
+  const remaining = target - g.levelScore
+  const complete = remaining <= 0 && g.levelTasks >= tasks
+  const heading = complete ? 'Both goals reached' : targetMissed(g) ? 'Level goals missed' : `Reach both goals by spin ${levelLength}`
+  const next = nextMilestone(g)
+  let pace = ''
+  if (remaining > 0 && paid > 0) {
+    pace = paid === 1 || remaining <= paid
+      ? `Earn ${exact(remaining)} more ${remaining === 1 ? 'point' : 'points'}${paid === 1 ? ' on your last spin' : ''}.`
+      : `Aim for an average of ${exact(Math.ceil(remaining / paid))} points per paid spin.`
+  }
+  return `<div class="level-goal">
+    <strong>${heading}</strong>
+    <div class="goal-meters">
+      ${goalRow('Score', g.levelScore, target)}
+      ${goalRow('Tasks', g.levelTasks, tasks)}
+    </div>
+    ${g.freeSpins ? '<span>Free spins use a turn but don’t advance either goal.</span>' : ''}
+    ${pace ? `<span>${pace}</span>` : ''}
+    ${levelOf(g) < lastLevel && !targetMissed(g) ? `<div class="goal-bonus">
+      <strong>Optional upgrade bonus</strong>
+      <b>${upgradeSteps(g)} / ${milestones.length} boosts</b>
+      <span>${next ? `Reach <b>${exact(next)} total points</b> for better odds of a rarer reel upgrade.` : 'You’ve earned every boost for this level.'}</span>
+    </div>` : ''}
+  </div>`
+}
+
 export function levelPanel(g: Game) {
   const choosing = pending(g)
   if (choosing && g.levelRoll?.installed === undefined) return upgradePanel(g)
   const level = levelOf(g) + Number(choosing)
-  const target = choosing ? payoutTarget(level, g.hard) : levelTarget(g)
-  const score = choosing ? 0 : g.levelScore
-  const left = choosing ? levelLength : levelLength - g.levelSpins
-  const remaining = Math.max(0, target - score)
-  const tasks = choosing ? taskTargets[level - 1] : taskTarget(g)
-  const completed = choosing ? 0 : g.levelTasks
-  const status = !target ? 'Saved level · goals start next level' :
-    !remaining ? 'Score reached' : !left ? 'Score missed' :
-    Math.ceil(remaining / Math.max(1, left - (g.freeSpins ?? 0))).toLocaleString('en-US') + ' per paid spin needed'
-  const next = choosing ? target * 2 : nextMilestone(g)
+  const left = levelLength - g.levelSpins
+  const paid = left - (g.freeSpins ?? 0)
+  const spins = `${left} ${left === 1 ? 'spin' : 'spins'} left` + (g.freeSpins ? ` · ${g.freeSpins} free + ${paid} paid` : '')
   const world = scene(level)
   const cards = offeredCards(g)
     .map(([a, b], i) => {
@@ -141,13 +179,10 @@ export function levelPanel(g: Game) {
     choosing ? 'Level up!' : 'Level rules',
     `
     <div class="world-banner" style="background-image:linear-gradient(90deg,#0b052bdd,transparent),url('${world.url}')">
-      <b>Level ${level}</b><strong>${world.name}</strong>
-      <span>${choosing ? 'Base ticket rises to ' + ticketFor(level) + ' coins' : g.levelSpins + ' of ' + levelLength + ' regular spins'}</span>
+      <b>Level ${level} · ${g.hard ? 'Hard' : 'Normal'}</b><strong>${world.name}</strong>
+      <span>${choosing ? 'Base ticket rises to ' + ticketFor(level) + ' coins' : spins}</span>
     </div>
-    <div class="level-goal"><b>${g.hard ? 'Hard' : 'Normal'}${target ? ' · Score ' + score.toLocaleString('en-US') + ' / ' + target.toLocaleString('en-US') : ''}</b> · ${status}
-      <br><b>Tasks · ${completed} / ${tasks}</b> · ${Math.max(0, tasks - completed)} left
-      ${level < lastLevel && target ? '<br>Upgrade odds · ' + (choosing ? 0 : upgradeSteps(g)) + '/4 boosts' +
-        (next ? ' · ' + (next - score).toLocaleString('en-US') + ' more points for the next boost' : ' · Maximum') : ''}</div>
+    ${choosing ? `<div class="level-goal"><strong>Score ${exact(payoutTarget(level, g.hard))} points and complete ${taskTargets[level - 1]} tasks in ${levelLength} spins.</strong></div>` : levelGoals(g, paid)}
     ${
       choosing
         ? `<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card.</p>
@@ -156,7 +191,7 @@ export function levelPanel(g: Game) {
       <button id="review-board">Inspect the machine first</button>`
         : (wonRun(g) ? '<p>All ten levels cleared!</p>' : targetMissed(g) ? '<p>This run has ended. Select New run to play again.</p>' : g.levelSpins === levelLength
             ? `<p>${g.last?.offer?.overflow ? 'Finish the Overflow' : 'Play or decline the challenge'} to finish this level.</p>`
-            : '<p>Meet both targets by spin 20. Paid match coins and net profits from voluntary challenges score points. Both counters reset each level.</p>') + history(g)
+            : levelTarget(g) ? '<p>Each match coin on a paid spin earns 1 point. Profits from optional challenges also count. Both goals reset each level.</p>' : '') + history(g)
     }
     `,
     'world-panel' + (choosing ? ' draft' : ''),
@@ -165,7 +200,6 @@ export function levelPanel(g: Game) {
 }
 
 export function upgradePanel(g: Game, stake = 0, selected?: Module, focus?: number) {
-  const exact = (n: number) => n.toLocaleString('en-US')
   const roll = g.levelRoll
   const fruit = levelFruit(g)
   const world = scene(levelOf(g) + 1)

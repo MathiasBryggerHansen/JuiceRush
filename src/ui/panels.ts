@@ -60,8 +60,7 @@ export function tankAmounts(xs: number[]) {
 
 const hitName = (h: Hit) =>
   `${NAMES[h.line]} · Wheels ${h.start + 1}–${h.start + h.length} · ${h.length} ${plural[h.fruit]}`
-export const heldMessage = (h: Hit) =>
-  h.fruit === 3 || h.wilds?.length ? 'HELD — NEED NEW FRUIT' : 'HELD — MUST IMPROVE'
+export const heldMessage = 'HELD — NEED NEW FRUIT'
 export function paytable(g: Game, fruit = 4, tier = 2) {
   const r = rulesFor(g)
   const lives = livesLeft(g)
@@ -145,7 +144,7 @@ export function breakdown(g: Game) {
     ${h.multiplier ? `<p>Wheel and task effects ×${h.multiplier} included</p>` : ''}
     ${h.royal ? `<p>Royal Fortune ×${h.royal} included</p>` : ''}
     ${h.echo ? `<p>${amount(h.gross - h.echo)} base + ${amount(h.echo)} from grape retriggers</p>` : ''}
-    <p>${h.blocked ? heldMessage(h) : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${amount(h.paid)} ${r.coinWin===undefined?FRUITS[h.fruit]:'coins'}`}</p>
+    <p>${h.blocked ? heldMessage : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${amount(h.paid)} ${r.coinWin===undefined?FRUITS[h.fruit]:'coins'}`}</p>
     ${h.bonus.some(Boolean) ? `<p>${h.fruit === 1 ? 'Refund' : 'Juice Splash'} ${tankAmounts(h.bonus)}</p>` : ''}
     ${h.rescue ? `<p>Includes ${amount(h.rescue.amount)} extra ${FRUITS[h.rescue.fruit]} juice for the lowest tank.</p>` : ''}</article>`,
       )

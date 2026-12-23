@@ -1,11 +1,6 @@
 import type { Game, Task } from './game'
 import { taskSupply } from './collection'
-import { LINES } from './lines'
 import { modifier, RULES, taskReward } from './levels'
-
-export function taskEnabled(g: Game, t: Task) {
-  return t.line === undefined || g.lines.includes(t.line)
-}
 
 export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean): Task {
   const supply = g.supply ??= taskSupply(g)
@@ -39,10 +34,7 @@ export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean
   goal = Math.max(1, goal)
   const t: Task = { kind, fruit: f, goal, left, progress: 0, reward: 0 }
   if (objective) t.objective = objective
-  if (special) {
-    t.special = true
-    t.line = g.rng % LINES.length
-  }
+  if (special) t.special = true
   t.reward = taskReward(t, g)
   return t
 }

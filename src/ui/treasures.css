@@ -13,14 +13,15 @@
   color: var(--gold);
 }
 #wallet .treasure {
-  width: 1.62em;
+  width: 1.9cqw;
 }
 #run-level span .fruit {
   width: 1.3em;
   vertical-align: middle;
 }
 #score.compact > * {
-  padding-inline: 0.72cqw;
+  padding-inline: .35cqw;
+  gap: .35cqw;
 }
 #cost h3 {
   display: flex;
