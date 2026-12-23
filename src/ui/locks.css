@@ -1,15 +1,9 @@
 #juice {
-  --edge: #41baff;
-  --light: #8affff;
-  --base: #062585;
-  --spill: #009bffbd;
   container-type: size;
-  position: relative;
-  border-color: #93f6ff;
-  background: var(--acrylic), linear-gradient(#00dbff, #007ce9 34%, #0046b7 65%, #077fff 90%, #4affff);
+  --cap: url('../assets/cabinet/pump.webp');
 }
 #juice > span {
-  font-size: min(17.5cqw, 70cqh);
+  font-size: min(15cqw, 43cqh);
   gap: 0.18em;
   text-shadow: 0 0.085em 0.02em #003795;
 }
@@ -17,7 +11,7 @@
   font-weight: inherit;
 }
 #juice .pressure {
-  width: min(1.62em, 76cqh);
+  width: min(1.55em, 62cqh);
   aspect-ratio: 1;
   filter: drop-shadow(0 0.075em 0.035em #002d86);
 }
@@ -194,7 +188,6 @@
     inset 0 0 1.6cqw #47cdff59;
 }
 .hold[aria-pressed='true'] {
-  background: linear-gradient(#281539, #543047 75%, #a6632c);
   color: #ffdf71;
   border-color: #ffcf61;
   box-shadow: inset 0 .2em .5em #090322, 0 0 .4em #ff990058;
@@ -203,7 +196,6 @@
 }
 .hold[aria-pressed='true'] .icon { color: inherit; }
 .hold.can-juice {
-  background: linear-gradient(#3484a4, #215980 56%, #194670 57%, #234378);
   color: #eeffff;
   border-color: #71dcea;
   font-size: 1.08cqw;
@@ -219,23 +211,13 @@
   grid-template: repeat(3, 1fr) / repeat(7, 1fr);
   container-type: inline-size;
 }
-/* This layer already follows the WebGL reel mask through resizes. Keep the
-   reflections above the fruit but below the price and tier labels. */
-#gauges::before {
-  content: '';
+/* Screen the painted reflections over the moving reels, under live labels. */
+#reel-glass {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 1.55cqw;
-  background:
-    radial-gradient(ellipse 35% 1.3% at 31% .7%, #ffffffe0, transparent),
-    radial-gradient(ellipse 26% 1% at 74% 99.3%, #ffd698b0, transparent),
-    radial-gradient(ellipse 1.8% 38% at .6% 34%, #ffbaaa87, transparent),
-    radial-gradient(ellipse 1.6% 34% at 99.5% 62%, #b9f1ff94, transparent),
-    linear-gradient(117deg, transparent 8%, #fff1 8.2%, transparent 20%, #fff1 20.2%, transparent 22%),
-    radial-gradient(ellipse 93% 63% at 28% -23%, #b7efff38, #aecaff08 96%, #e9faff13 99%, transparent);
-  box-shadow: inset 0 0 0 1px #d4dfff88, inset 0 .48cqw .45cqw #a4efff35,
-    inset 0 -.5cqw .55cqw #ffb77131, inset 0 0 1.4cqw .45cqw #0601289c;
+  pointer-events: none;
+  background: url('../assets/cabinet/glass.webp') center / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+  opacity: .8;
 }
 @media (prefers-reduced-motion: no-preference) {
   main:has(#spin.busy, .juicing) ~ #gauges::after {

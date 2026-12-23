@@ -1,0 +1,204 @@
+/* The cabinet art floats outside the hit boxes. Slicing keeps corners round
+   while the center stretches to fit the phone and desktop panel layouts. */
+:root {
+  --violet: url('../assets/cabinet/purple.webp');
+  --azure: url('../assets/cabinet/blue.webp');
+  --emerald: url('../assets/cabinet/green.webp');
+  --plaque: url('../assets/cabinet/plaque.webp');
+  --porthole: url('../assets/cabinet/globe.webp');
+}
+
+.title-art::before {
+  content: '';
+  position: absolute;
+  inset: 3% -10% -30%;
+  z-index: -1;
+  background: url('../assets/cabinet/splash.webp') center / 100% 100% no-repeat;
+}
+header nav, #run-level, #score {
+  z-index: 1;
+}
+#run-level, #score, nav button, #close {
+  border-color: transparent;
+  background: var(--violet) center / 100% 100% no-repeat;
+  box-shadow: none;
+  text-shadow: 0 .1em .12em #17052f;
+}
+#run-level, #score {
+  background: none;
+  border-image: var(--plaque) 85 105 fill / 24% 5%;
+}
+#run-level {
+  padding-block: .34em;
+}
+#sound, #restart, #close {
+  background-image: url('../assets/cabinet/violet-key.webp');
+}
+#restart, #close {
+  background-image: url('../assets/cabinet/ruby-key.webp');
+}
+nav .icon {
+  width: 1.48em;
+  height: 1.48em;
+}
+#score .treasure { width: 1.45em; }
+
+#machine::after, .panel::before, .action::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+}
+#machine::after {
+  inset: -.83cqw;
+  border-image: url('../assets/cabinet/housing.webp') 285 355 / 6.05cqw 7.5cqw;
+}
+#machine {
+  box-shadow: 0 .6cqw .15cqw .55cqw #1d0c20, 0 1.2cqw 1.6cqw #12041de6;
+}
+#board {
+  box-shadow: 0 0 .16cqw .15cqw #090219, 0 0 .12cqw .28cqw #54faff;
+}
+#perks button:not(:has(.prize))::before {
+  background: #100526 var(--porthole) center / contain no-repeat;
+}
+.panel {
+  isolation: isolate;
+}
+.panel::before {
+  inset: -.38cqw;
+  z-index: -1;
+  border-image: url('../assets/cabinet/panel.webp') 132 fill / 2.45cqw;
+}
+#legendary::before {
+  filter: hue-rotate(38deg);
+}
+#deck::before {
+  border-image: var(--plaque) 84 120 fill / 1.42cqw 2.1cqw;
+}
+#tasks h2, #tanks h2, #lives {
+  background-color: transparent;
+  background-image: var(--violet);
+  background-repeat: no-repeat;
+  background-size: 105% 135%;
+  background-position: center;
+}
+#tanks h2 { background-image: var(--azure); }
+#lives { background-image: url('../assets/cabinet/ruby-key.webp'); }
+#tasks h2, #tanks h2, #lives {
+  margin-inline: .5cqw;
+}
+#task-help { gap: .3em; }
+@media (orientation: landscape) {
+  #lives { font-size: .99cqw; white-space: nowrap; }
+  #lives .berries { font-size: 2.45cqw; }
+  #lives .berries:has(:nth-child(4)) { font-size: 1.83cqw; }
+}
+#console .hold {
+  background: var(--violet) center / 100% 100% no-repeat;
+  box-shadow: none;
+  padding-bottom: .12em;
+  gap: .22em;
+}
+#console .hold[aria-pressed='true'], #console .hold.can-juice {
+  background-image: var(--azure);
+}
+#console .hold.confirm-pump {
+  background-image: var(--emerald);
+  color: white;
+}
+#console .hold:disabled:not([aria-pressed='true'],.can-juice) {
+  filter: saturate(.35) brightness(.77);
+}
+#lines .line {
+  background: url('../assets/cabinet/violet-key.webp') center / 100% 100% no-repeat;
+}
+#lines .line[aria-pressed='true'] {
+  background-image: url('../assets/cabinet/cyan-key.webp');
+  color: #b8ffff;
+}
+#lines .line.juice-line[aria-pressed='true'] {
+  background-image: url('../assets/cabinet/lime-key.webp');
+}
+.line-map {
+  width: 69%;
+}
+.action::before {
+  inset: -5% -3% -8%;
+  z-index: -1;
+  background: var(--cap) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 .24cqw .14cqw #110534);
+}
+.betting #spin::before, #spin.pump-preview::before { content: none; }
+#console #spin.pump-preview {
+  background: var(--azure) center / 100% 100% no-repeat;
+  border: none;
+}
+#spin:not(.alt,.pump-preview) > span {
+  font-size: 2.92cqw;
+  gap: .19em;
+}
+#spin .icon.spin {
+  width: 1.15em;
+  height: 1.15em;
+}
+#spin small {
+  font-size: .99cqw;
+}
+
+/* The SVG elements keep their intrinsic boxes for moving/rotating states. */
+.icon:is(.spin, .drop, .tasks, .unlock, .lock, .trophy, .book, .sound, .restart, .muted) {
+  background-image: url('../assets/cabinet/icons.webp');
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+  & path { display: none; }
+}
+.icon.drop { background-position: 50% 0; }
+.icon.tasks { background-position: 100% 0; }
+.icon.unlock { background-position: 0 50%; }
+.icon.lock { background-position: 50% 50%; }
+.icon.trophy { background-position: 100% 50%; }
+.icon.book { background-position: 0 100%; }
+.icon.sound, .icon.muted { background-position: 50% 100%; }
+.icon.muted { filter: grayscale(1); }
+.icon.restart { background-position: 100% 100%; }
+
+dialog {
+  border-color: #ffcb55;
+  background: #150f31 url('../assets/cabinet/panel.webp') center / 130% 135% no-repeat;
+}
+.window-head {
+  background: var(--violet) center / 110% 138% no-repeat;
+  border-bottom-color: #e2a2ff;
+}
+@media (orientation: landscape) and (height > 570px) {
+  #machine::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset: -6.1cqw -4cqw auto;
+    height: 7.6cqw;
+    background: url('../assets/cabinet/flare.webp') left / contain no-repeat,
+      url('../assets/cabinet/berry.webp') right / contain no-repeat;
+    z-index: -1;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #run-level { padding-block: 0; }
+  #spin:not(.alt,.pump-preview) > span { font-size: 2.05cqw; }
+  #spin small { font-size: .92cqw; }
+}
+@media (orientation: portrait) {
+  #machine::after {
+    inset: -1.32cqw;
+    border-image-width: 9.9cqw 12.35cqw;
+  }
+  .panel::before { inset: -.8cqw; border-image-width: 4.8cqw; }
+  #deck::before { border-image-width: 3.35cqw 3.9cqw; }
+  #tasks h2, #lives { margin-inline: 0; }
+  #spin:not(.alt,.pump-preview) > span { font-size: 6.92cqw; }
+  #spin small { font-size: 2.35cqw; }
+  .title-art::before { inset: 0 -7% -9%; }
+}
+@container phone (max-aspect-ratio: 1/2) {
+  .title-art::before { inset: 0 -16% -13%; }
+}

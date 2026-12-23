@@ -50,15 +50,20 @@ function row(frame: Box, inner: boolean, bulb: Texture, fx: Effects['textures'],
   const lamps = Array.from({ length: count }, (_, i) => {
     const turn = (i + (inner ? 0.5 : 0)) / count
     const p = path.point(turn)
-    const lens = sprite(glass, bulb, size)
+    const lens = sprite(glass, bulb, size * .82)
     const halo = sprite(glow, fx.flare, size * 2.8)
+    // Leave the palm-shaped corners and the two glass pipes uncovered.
+    const dx = Math.min(p.x, frame.width - p.x)
+    const dy = Math.min(p.y, frame.height - p.y)
+    lens.visible = halo.visible = dx > frame.width * .102 ||
+      (dy > frame.width * .092 && (inner || Math.abs(p.y - frame.height / 2) > frame.height * .18))
     lens.position.set(frame.x + p.x, frame.y + p.y)
     halo.position.copyFrom(lens.position)
     return { turn, lens, halo }
   })
   const trail = Array.from({ length: 28 }, () => sprite(glow, fx.flare, size))
   const star = sprite(glow, fx.spark, size * 2.45)
-  const top = lamps.filter(({ halo }) => halo.y <= frame.y + inset + 0.5)
+  const top = lamps.filter(({ halo }) => halo.visible && halo.y <= frame.y + inset + 0.5)
   // Reflect the top bank into the curved lip of the glass. Both the board
   // inset and the lamp pitch scale with the width of the machine.
   const glints = top.map(({ halo }) => {

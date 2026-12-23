@@ -147,6 +147,7 @@ export function layout() {
     </footer>
   </main>
   <div id="stage" aria-hidden="true"></div>
+  <div id="reel-glass" aria-hidden="true"></div>
   <div id="gauges"></div>
   <div id="popups" aria-hidden="true"></div>
   <button id="skip" hidden>Skip</button>`

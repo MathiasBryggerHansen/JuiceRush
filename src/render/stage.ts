@@ -264,7 +264,7 @@ export class Stage {
     this.sky.height = h
     const box = this.bounds(this.board)
     this.lights.resize(this.bounds(this.board.parentElement!), this.bounds(document.querySelector('.logo')!))
-    document.querySelectorAll<HTMLElement>('#markers, #gauges').forEach((layer) =>
+    document.querySelectorAll<HTMLElement>('#markers, #gauges, #reel-glass').forEach((layer) =>
       Object.assign(layer.style, {
         left: box.x + 'px',
         top: box.y + 'px',
