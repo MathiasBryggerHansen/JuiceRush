@@ -6,7 +6,7 @@ export const RULES = {
   cost: [1, 1, 1, 1, 1, 1],
   start: [45, 43, 38, 40, 33, 28],
   strip,
-  base: [12, 21, 36, 50, 70, 100],
+  base: [12, 21, 36, 50, 70, 500],
   streak: [0, 0, 0, 1, 3, 8, 24, 80],
   extraLine: 0.5,
   fee: 0.25,
@@ -26,14 +26,14 @@ export const RULES = {
   royal: [1, 1.25, 1.5, 2, 3, 6],
 }
 export const levelLength = 20
-export const scores = [300, 750, 1800, 3500, 6500, 11000, 18000, 32000, 56000, 100000]
+export const scores = [300, 619, 1170, 2275, 4225, 7150, 11700, 20800, 36400, 65000]
 export const taskTargets = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
 export const lastLevel = scores.length
 export function ticketFor(level: number) {
   return Math.round(21 * 1.25 ** (Math.min(level, lastLevel) - 1))
 }
 export function payoutTarget(level: number, hard = false) {
-  return scores[Math.min(level, lastLevel) - 1] * (hard ? 1.5 : 1)
+  return Math.round(scores[Math.min(level, lastLevel) - 1] * (hard ? 1.5 : 1))
 }
 export const levelTarget = (g: Game) => g.legacyLevel ? 0 : payoutTarget(levelOf(g), g.hard)
 export const taskTarget = (g: Game) => g.legacyLevel ? 0 : taskTargets[Math.min(levelOf(g), lastLevel) - 1]

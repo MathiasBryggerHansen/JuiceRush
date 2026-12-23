@@ -3,6 +3,16 @@ import { Music } from './music'
 import type { ReelMotion } from '../fx/reel'
 import starToken from '../assets/coins/star-token.wav'
 import starburst from '../assets/coins/starburst.wav'
+import spin from '../assets/controls/spin.wav'
+import pump from '../assets/controls/pump.wav'
+import latch from '../assets/controls/latch.wav'
+import release from '../assets/controls/release.wav'
+import line from '../assets/controls/line.wav'
+import menu from '../assets/controls/menu.wav'
+import rebound from '../assets/controls/return.wav'
+import pressure from '../assets/controls/pressure.wav'
+
+const controls = { spin, pump, latch, release, line, menu, rebound, pressure }
 
 // Short enveloped voices, with a compressor so dense cascades stay comfortable.
 export class Synth {
@@ -12,7 +22,7 @@ export class Synth {
   private master?: GainNode
   private noise?: AudioBuffer
   private mechanism?: AudioBuffer
-  private coins = new Map<string, AudioBuffer>()
+  private samples = new Map<string, AudioBuffer>()
   private wheels = new Map<number, () => void>()
   constructor(public enabled: boolean, private onStateChange: () => void) {}
 
@@ -24,12 +34,12 @@ export class Synth {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
-      for (const url of [starToken, starburst]) {
+      for (const url of [starToken, starburst, ...Object.values(controls)]) {
         fetch(url)
           .then((response) => response.arrayBuffer())
           .then((bytes) => ctx.decodeAudioData(bytes))
-          .then((buffer) => this.coins.set(url, buffer))
-          .catch(() => console.warn('Coin sound unavailable', url))
+          .then((buffer) => this.samples.set(url, buffer))
+          .catch(() => console.warn('Game sound unavailable', url))
       }
       ctx.addEventListener('statechange', this.onStateChange)
       this.bus = ctx.createGain()
@@ -110,10 +120,40 @@ export class Synth {
     src.start(this.ctx.currentTime + delay)
     this.tone(650, 180, 0.055, level * 0.36, 'triangle', delay)
   }
-  click(up = true) {
-    this.tick(0.082, 3100)
-    this.tone(up ? 740 : 554, up ? 784 : 523, 0.12, 0.13)
-    this.tone(up ? 1175 : 784, up ? 1175 : 784, 0.14, 0.048, 'sine', 0.019)
+  private control(name: keyof typeof controls, level: number, rate = 1, delay = 0) {
+    if (!this.enabled || !this.ctx) return
+    const sample = this.samples.get(controls[name])
+    if (!sample) {
+      // The first user gesture may arrive before the samples decode.
+      if (!delay) this.tick(level * .45, 1700 * rate)
+      return
+    }
+    const source = this.ctx.createBufferSource()
+    const gain = this.ctx.createGain()
+    source.buffer = sample
+    source.playbackRate.value = rate * (.97 + Math.random() * .06)
+    gain.gain.value = level * (.95 + Math.random() * .1)
+    source.connect(gain).connect(this.bus!)
+    source.start(this.ctx.currentTime + delay)
+  }
+  button(kind: 'spin' | 'pump' | 'cancel' | 'rebound' | 'lock' | 'unlock' | 'line' | 'unline' | 'menu' | 'disabled' | 'confirm') {
+    switch (kind) {
+      case 'spin': return this.control('spin', .67, .85)
+      case 'pump':
+        this.control('spin', .61, .68)
+        return this.control('pump', .17, 1.14, .035)
+      case 'cancel': return this.control('release', .41, .85)
+      case 'rebound': return this.control('rebound', .31, .87)
+      case 'lock': return this.control('latch', .49, .88)
+      case 'unlock': return this.control('release', .53, 1.1)
+      case 'line': return this.control('line', .45, 1.15)
+      case 'unline': return this.control('line', .37, .82)
+      case 'menu': return this.control('menu', .35)
+      case 'disabled': return this.control('menu', .19, .62)
+      case 'confirm':
+        this.control('latch', .55, .72)
+        return this.control('pressure', .37, .95, .035)
+    }
   }
   lever() {
     this.tick(0.45, 1150)
@@ -182,7 +222,7 @@ export class Synth {
   payout(power: number, large: boolean) {
     if (!this.enabled || !this.ctx) return
     this.chord(power)
-    const buffer = this.coins.get(large ? starburst : starToken)
+    const buffer = this.samples.get(large ? starburst : starToken)
     if (!buffer) return
     const source = this.ctx.createBufferSource()
     const gain = this.ctx.createGain()

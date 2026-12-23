@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advanceBoosts, durations, turnsLeft } from '../effects'
 import {
-  collectionCounts, combinations, createGame, createRun, decline, empty, hold, LINES, regularCollection, scoreBoard, spin,
+  collectionCounts, combinations, createGame, createRun, decline, empty, hold, LINES, regularTicket, regularCollection, scoreBoard, spin,
   spinLevel, type Task,
 } from '../game'
 import { newTask } from '../tasks'
@@ -11,7 +11,7 @@ import { spinOdds } from '../spinOdds'
 
 describe('Intrinsic fruit values', () => {
   it('counts all real tiers on the winning streak and only the strongest Zest', () => {
-    const g = createGame(87)
+    const g = createGame(2)
     g.lines = [3]
     g.wheels.forEach((w, i) => {
       w.strip.fill(i < 3 ? 0 : i % 2 + 1)
@@ -25,18 +25,20 @@ describe('Intrinsic fruit values', () => {
   })
 
   it('uses the physical tier for basket value and the effective tier for contents', () => {
-    const g = createGame(19)
+    const g = createGame(4)
     g.lines = [1, 3, 4]
     for (const w of g.wheels) w.strip.fill(0)
     const w = g.wheels[1]
     w.strip[1] = 2
     w.tiers[1] = 2
     w.module = 'overclock'
-    expect(regularCollection(g)).toEqual([21, 3, 9, 3, 0, 0])
+    expect(regularCollection(g)).toEqual([7, 1, 3, 1, 0, 0])
+    expect(regularTicket(g).collected).toEqual([21, 3, 9, 3, 0, 0])
     expect(collectionCounts(g)).toEqual([21, 3, 3, 3, 0, 0])
     w.module = 'harvest'
     g.boosts = [2]
-    expect(regularCollection(g)).toEqual([72, 18, 54, 0, 0, 0])
+    expect(regularCollection(g)).toEqual([24, 6, 18, 0, 0, 0])
+    expect(regularTicket(g).collected).toEqual([72, 18, 54, 0, 0, 0])
     expect(collectionCounts(g)[2]).toBe(3)
   })
 })
@@ -74,9 +76,10 @@ describe('Legendary tasks', () => {
       total.progress = 1
       single.progress = 2
       g.tasks = [total, single]
-      const result = spin(g)!
-      expect(total.progress).toBe(1 + result.collected![3])
-      expect(single.progress).toBe(result.collected![0])
+      const { collected } = regularTicket(g)
+      spin(g)
+      expect(total.progress).toBe(1 + collected[3])
+      expect(single.progress).toBe(collected[0])
     }
   })
 
@@ -163,7 +166,8 @@ describe('Legendary tasks', () => {
     g.tasks = [t]
     g.juice = empty()
     const r = spin(structuredClone(g))!
-    expect(r.hits.filter(h => h.fruit === 1)).toHaveLength(3)
+    expect(r.hits.filter(h => h.fruit === 1)).toHaveLength(2)
+    expect(r.juiceHits?.[0].fruit).toBe(1)
     spin(g)
     expect(t.progress).toBe(1)
   })

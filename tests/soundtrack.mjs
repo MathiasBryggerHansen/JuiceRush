@@ -51,7 +51,7 @@ async function playing(duration) {
 try {
   await page.goto(server.resolvedUrls.local[0])
   // Six payouts outlast the normal handoff to waiting music.
-  const combo = createGame(12)
+  const combo = createGame(10)
   combo.lines = [0, 1, 2]
   combo.wheels.forEach((wheel, i) => {
     wheel.strip.fill(i === 3 ? 5 : 0)

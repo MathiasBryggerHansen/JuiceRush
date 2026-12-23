@@ -325,7 +325,7 @@ describe('Fruit powers', () => {
     w.module = 'harvest'
     expect(counts(g)[0]).toBe(5)
     const result = spin(g)!
-    expect(result.collected![0]).toBe(8)
+    expect(result.collected![0]).toBe(1)
     expect(result.completed).toContainEqual(expect.objectContaining({ kind: 'include', fruit: 0, progress: 6 }))
   })
   it.each(WILD_ORDER.map((f, i) => [f, i + 1]))(
@@ -343,7 +343,7 @@ describe('Fruit powers', () => {
   it('chooses the best non-overlapping wins and never invents a fruit from pure Cherries', () => {
     const g = board([0, 0, 3, 5, 5, 1, 2])
     g.wheels[2].tiers[1] = 5
-    expect(scoreBoard(g, empty()).hits).toMatchObject([{ start: 2, fruit: 5, paid: 100 }])
+    expect(scoreBoard(g, empty()).hits).toMatchObject([{ start: 2, fruit: 5, paid: 500 }])
     g.wheels[0].strip[1] = 3
     g.wheels[1].strip[1] = 3
     g.wheels[0].tiers[1] = g.wheels[1].tiers[1] = 5
@@ -366,7 +366,7 @@ describe('Fruit powers', () => {
     g.wheels[1].tiers[0] = 3
     expect(scoreBoard(g, empty()).hits).toMatchObject([
       { fruit: 0, royal: 2, paid: 24 },
-      { fruit: 5, paid: 110 },
+      { fruit: 5, paid: 550 },
     ])
     g.wheels[2].strip[2] = 5
     g.wheels[2].tiers[2] = 3

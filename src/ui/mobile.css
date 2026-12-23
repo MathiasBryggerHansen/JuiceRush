@@ -1,8 +1,19 @@
 /* Short windows pair the footer with navigation and reserve the logo space for warnings. */
 @media (orientation: landscape) and (max-height: 570px) {
+  #game {
+    --usable-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1fr);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
   main {
     position: relative;
-    --header-height: clamp(9.4cqw, 100svh - 46cqw, 12.3cqw);
+    max-width: min(96%, var(--usable-height) * 1.82);
+    --header-height: clamp(9.4cqw, var(--usable-height) - 46cqw, 12.3cqw);
+  }
+  #skip {
+    bottom: calc(env(safe-area-inset-bottom) + 4px);
+    right: max(4vw, env(safe-area-inset-right));
   }
   header {
     height: var(--header-height);
@@ -80,6 +91,10 @@
 }
 
 @media (orientation: landscape) and (max-height: 460px) {
+  main {
+    /* The compact header frees room for the full-depth action buttons. */
+    max-width: min(96%, var(--usable-height) * 2.08);
+  }
   header {
     height: 6cqw;
     padding-bottom: 2.7cqw;
@@ -123,19 +138,19 @@
     padding-block: 0.1cqw;
   }
   #console {
-    grid-template-rows: var(--machine-height, 34.6cqw) clamp(3.95cqw, 100svh - var(--machine-height, 34.6cqw) - 7.35cqw, 6cqw);
+    grid-template-rows: var(--machine-height, 34.6cqw) clamp(3.95cqw, var(--usable-height) - var(--machine-height, 34.6cqw) - 8.5cqw, 6cqw);
     row-gap: 1.2cqw;
   }
   #deck {
     padding: 0.25cqw 1cqw;
   }
-  #deck > div,
-  #soak button {
+  #deck > div {
     flex-direction: row;
     align-items: center;
   }
   #deck h3 {
     font-size: 0.95cqw;
+    line-height: 1.25;
     flex-direction: column;
     gap: 0;
   }

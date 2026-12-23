@@ -50,8 +50,8 @@ export function renderSpinOdds(game: Game | null, mode: JuiceMode, wheel?: numbe
 export function spinDetails(g: Game) {
   return `<div class="notice">★ Legendary trigger <b id="next-chance">${el('#spin-odds strong').textContent}</b><br>
     Forced Overflow <b>${odds(overflowRisks(g).chance)}</b></div>
-    <p>The gold number above Spin counts all possible reel stops with your selected lines and locks. It includes the chance that Overflow goes first and blocks Legendary.</p>
-    <p>Each fruit rolls once for its longest paid match. The gold stars on the tanks show the rate for a match of three if no tank overflows. Tap a tank to compare juice levels.</p>
+    <p>The gold Legendary percentage counts all possible reel stops with your selected lines and locks. It includes the chance that Overflow goes first and blocks Legendary.</p>
+    <p>Each fruit rolls once for its longest paid coin match. Juice Line wins can fund a stake but never trigger an offer. The gold stars on the tanks show the rate for a match of three if no tank overflows. Tap a tank to compare juice levels.</p>
     <p>A successful roll needs playable targets to become an offer. Any paid Blueberry match can turn it into a Royal Challenge.</p>
     <button class="breakdown-link" data-open="legendary">See all match odds →</button>`
 }

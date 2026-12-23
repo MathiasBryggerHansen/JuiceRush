@@ -18,7 +18,7 @@ import {
 
 import { challengeReturn, bonusAmounts, MAX_COLLECTION } from './legendary'
 import { activeModules, modules, type Module, moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
-import { draft, effects, levelLength, modifier, rulesFor, targetMissed, taskWindow } from './levels'
+import { draft, effects, levelLength, milestones, modifier, rulesFor, targetMissed, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
 const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
 const flag = (x: boolean) => typeof x === 'boolean'
@@ -366,6 +366,9 @@ export function restore(raw: string | null): Game | null {
           validBoosts(r.boosts) &&
           (r.free === undefined || r.free === true) &&
           r.hits.every(hit) &&
+          (r.juiceLine === undefined ? r.juiceHits === undefined :
+            !r.gamble && !!r.collected && uint(r.juiceLine) && r.juiceLine < 5 && Array.isArray(r.juiceHits) &&
+            r.juiceHits.every(h => hit(h) && h.line === r.juiceLine) && r.hits.every(h => h.line !== r.juiceLine)) &&
           (r.landed === undefined ||
             (Array.isArray(r.landed) &&
               r.landed.length === g.wheels.length &&
@@ -409,7 +412,9 @@ export function restore(raw: string | null): Game | null {
     if (new Set(installed).size !== installed.length) return null
     if (g.levelRoll !== undefined) {
       const l = g.levelRoll
-      // Already-paid rolls keep their original price and rarity across the pricing change.
+      // An already-drawn upgrade keeps its rarity across score and pricing changes.
+      const oldTarget = [300,750,1800,3500,6500,11000,18000,32000,56000,100000][g.cards.length] * (g.hard ? 1.5 : 1)
+      const oldSteps = milestones.filter(n => g.levelScore >= n * oldTarget).length
       const current = stakesFor(g)
       const old = 30 + 5 * g.cards.length * (g.cards.length + 1)
       const prior = Math.round(([21,30,45,65,95,140,210,315,470,700][g.cards.length] ?? 700) * 30 / 21)
@@ -419,7 +424,8 @@ export function restore(raw: string | null): Game | null {
         r?.offer ||
         !(g.legacyLevel ? prices.some(p => p.includes(l.stake) &&
           l.rank === thresholdsFor(g, l.stake, p).filter(t => l.count >= t).length - 1)
-          : l.stake === 0 && l.rank === thresholdsFor(g).filter(t => l.count >= t).length - 1) ||
+          : l.stake === 0 && [thresholdsFor(g), thresholdsFor(g, oldSteps, [0,1,2,3,4])]
+            .some(goals => l.rank === goals.filter(t => l.count >= t).length - 1)) ||
         !uint(l.credit) ||
         l.credit > l.stake ||
         !uint(l.count) ||

@@ -26,7 +26,7 @@ try {
     await checkDialog(page)
     await reveal(page, dialog.locator('[data-step="1"]'))
     await page.click('[data-step="1"]')
-    assert.match(await dialog.locator('.rule-caption').innerText(), /Collect 2 Kiwi juice/)
+    assert.match(await dialog.locator('.rule-caption').innerText(), /1 Kiwi juice/)
     await page.click('[data-step="2"]')
     assert.equal(await dialog.locator('.focus-fruit').count(), 3)
     const links = await dialog.locator('.rule-index a').evaluateAll(nodes => nodes.map(n => n.hash))

@@ -34,11 +34,11 @@ function fixed(rows = [0, 0, 0, 1, 2, 3, 4]) {
 }
 
 describe('visible prices and actions', () => {
-  it('collects one juice per live crossing and keeps prizes independent of ticket prices', () => {
+  it('counts one ticket unit per live crossing and keeps prizes independent of ticket prices', () => {
     const g = createGame(1)
     expect(g.juice).toEqual([45, 43, 38, 40, 33, 28])
     expect(g.tasks.map((t) => t.reward)).toEqual([28, 24, 70])
-    expect(RULES.base).toEqual([12, 21, 36, 50, 70, 100])
+    expect(RULES.base).toEqual([12, 21, 36, 50, 70, 500])
     for (const lines of combinations) {
       expect(cost(g, lines)).toEqual(counts(g, lines))
       expect(cost(g, lines).reduce((a, b) => a + b)).toBe(21)
@@ -47,7 +47,7 @@ describe('visible prices and actions', () => {
     expect(press(g)).toBe(true)
     expect(g.coins).toBe(pressValue(g))
   })
-  it('collects each chosen path, including intersections, from the old board', () => {
+  it('counts all paths for cost but harvests nothing when skipping the Juice Line', () => {
     const g = createGame(9)
     g.lines = [0, 3, 4]
     const before = [...g.juice]
@@ -55,7 +55,7 @@ describe('visible prices and actions', () => {
     const bill = [2, 1, 4, 7, 3, 4]
     expect(cost(g)).toEqual(bill)
     const r = spin(g)!
-    expect(r.collected).toEqual(bill)
+    expect(r.collected).toEqual([0,0,0,0,0,0])
     expect(g.juice).toEqual(before.map((x, i) => x + r.rewards[i]))
     expect(cost(g)).not.toEqual(bill)
   })
@@ -132,7 +132,8 @@ describe('streaks and holds', () => {
     { line: 4, rows: [2, 1, 0, 1, 2, 1, 0] },
   ])('pays a full streak along zigzag $line', ({ line, rows }) => {
     const g = fixed([1, 2, 1, 2, 1, 2, 1])
-    g.lines = [0, 3, 4]
+    g.lines = [0, 1, line]
+    g.seed = 1 // Bottom is green
     rows.forEach((row, i) => {
       g.wheels[i].strip[row] = 0
       hold(g, i)
@@ -167,6 +168,7 @@ describe('streaks and holds', () => {
   it('blocks repeat held wins even after upgrades, but allows a changed streak', () => {
     for (const change of ['same', 'tier', 'longer']) {
       const g = fixed()
+      g.seed = 10 // Both turns keep the three straight lines on coins
       spin(g)
       if (change === 'longer') g.wheels[3].strip.fill(0)
       hold(g, 0)
@@ -187,6 +189,7 @@ describe('streaks and holds', () => {
     [0, 3, 0],
   ])('requires a new symbol after upgrading a locked %i-%i-%i streak', (a, b, c) => {
     const g = fixed([a, b, c, 2, 4, 5, 1])
+    g.seed = 10
     g.juice.fill(40)
     spin(g)
     decline(g)
@@ -272,6 +275,7 @@ describe('streaks and holds', () => {
   })
   it('blocks zigzags assembled from held cells on different straight lines', () => {
     const g = fixed([1, 2, 0, 0, 0, 3, 4])
+    g.seed = 1
     spin(g)
     g.lines = [0, 3, 4]
     g.juice = cost(g)
@@ -334,7 +338,7 @@ describe('progression', () => {
     Object.assign(g.tasks[1], { fruit: 2, goal: 6, reward: 32 })
     const expected = [0, 0, 32, 0, 0, 0]
     expected[tank] = amount
-    expect(spin(g)!.rewards).toEqual(expected.map((n,f)=>n+3+(f===2?3:0)))
+    expect(spin(g)!.rewards).toEqual(expected)
   })
   it('stacks bonuses from the same paid ticket, excludes expired tasks and saves the receipt', () => {
     const g = createGame(1)
@@ -348,9 +352,9 @@ describe('progression', () => {
     expect(r.hits).toHaveLength(0)
     expect(r.completed.map((t) => t.bonus)).toEqual([[0, 15, 15, 10, 0, 0], [0, 15, 0, 0, 0, 0]])
     expect(r.expired).toHaveLength(1)
-    expect(r.rewards).toEqual([28, 34, 18, 14, 3, 37])
-    expect(r.total).toBe(134)
-    expect(g.stats.earned).toBe(134)
+    expect(r.rewards).toEqual([26, 31, 16, 11, 1, 35])
+    expect(r.total).toBe(120)
+    expect(g.stats.earned).toBe(120)
     expect(g.juice).toEqual(bank.map((n, i) => n + r.rewards[i]))
     expect(restore(serialize(g))).toEqual(g)
     r.completed[0].bonus![5] = 10
@@ -489,7 +493,7 @@ describe('progression', () => {
     expect(g.stats.presses).toBe(used)
   })
   it('only auto-refills a stranded lock and never closes a Legendary offer', () => {
-    const g = createGame(78)
+    const g = createGame(2)
     hold(g, 0)
     juiceWheel(g, 0)
     const r = spin(g)!

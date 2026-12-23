@@ -108,7 +108,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
     tips.push([
       'cost',
       '#cost',
-      'This spin costs ' + coinCost(g) + ' coins. Lines collect juice. Matches pay coins.',
+      'This spin costs ' + coinCost(g) + ' coins. Green pays juice. Other lines pay coins.',
     ])
     if (g.boosts?.length)
       tips.push(['boost', '#active-powers', 'Tap the Legendary banner to see each power and its remaining spins.'])
@@ -193,5 +193,5 @@ export function house(spins: number) {
   return `<div class="house"><strong>On the house</strong>
     <div aria-hidden="true">${[0, 1, 2].map((n) => '<i class="' + (n < spins ? 'full' : '') + '"></i>').join('')}</div>
     <b>${spins} free spin${spins === 1 ? '' : 's'} left</b>
-    <span>Lines collect juice. Matches pay coins. Tasks start on spin four.</span><span class="mobile-tip"></span></div>`
+    <span>Green pays juice. Other lines pay coins. Tasks start on spin four.</span><span class="mobile-tip"></span></div>`
 }

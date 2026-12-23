@@ -59,8 +59,17 @@ function row(frame: Box, inner: boolean, bulb: Texture, fx: Effects['textures'],
   const trail = Array.from({ length: 28 }, () => sprite(glow, fx.flare, size))
   const star = sprite(glow, fx.spark, size * 2.45)
   const top = lamps.filter(({ halo }) => halo.y <= frame.y + inset + 0.5)
+  // Reflect the top bank into the curved lip of the glass. Both the board
+  // inset and the lamp pitch scale with the width of the machine.
+  const glints = top.map(({ halo }) => {
+    const image = sprite(glow, fx.flare, size * 1.55)
+    const x = (halo.x - frame.x) / frame.width - .5
+    image.height = size * .72
+    image.position.set(halo.x, frame.y + frame.width * .04 + size * ((inner ? .55 : 1.05) - 1.5 * x * x))
+    return { halo, image }
+  })
   const beam = { x: 0, y: 0, color: gold, power: 0 }
-  return { inner, lamps, top, path, frame, trail, star, size, beam, stillTint: -1 }
+  return { inner, lamps, top, glints, path, frame, trail, star, size, beam, stillTint: -1 }
 }
 
 export class Lights {
@@ -366,6 +375,12 @@ export class Lights {
       })
       star.position.copyFrom(trail[0].position)
       star.alpha = power
+    }
+    for (const { glints } of this.rows) {
+      for (const { halo, image } of glints) {
+        image.tint = halo.tint
+        image.alpha = .045 + halo.alpha * .45
+      }
     }
     const warmth = this.sunset.update(
       delta, reduced, effectPower, legendary, this.victoryTime, this.cue === 'challenge' ? pulse : undefined, front,

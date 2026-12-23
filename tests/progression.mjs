@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { checkDialog } from './dialog.mjs'
 const {
-  module: { createGame, createRun, spin, regularCollection },
+  module: { createGame, createRun, spin, juiceLine, regularCollection },
 } = await runnerImport('./src/engine/game.ts')
 const {
   module: { offeredCards },
@@ -78,14 +78,16 @@ async function checkScore() {
   assert.match(await goals.innerText(), /Optional upgrade bonus[\s\S]*600 total points/)
   for (const [width, height] of [[320,568], [568,320], [390,844], [1280,800]]) {
     await page.setViewportSize({ width, height })
+    // Wait for the responsive dialog to repaginate after a rotation.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     await checkDialog(page)
     assert.equal(await goals.locator('progress:visible').count(), 2)
   }
   await page.click('#close')
   const g = setup(1, 3, 19)
-  g.levelScore = 1799
+  g.levelScore = 1169
   await load(g)
-  assert.match(await page.innerText('#run-level'), /1,799 \/ 1,800/)
+  assert.match(await page.innerText('#run-level'), /1,169 \/ 1,170/)
   await page.click('#run-level')
   assert.match(await goals.innerText(), /1 more point on your last spin/)
   assert.equal(await goals.locator('.done strong').innerText(), 'Tasks')
@@ -94,7 +96,7 @@ async function checkScore() {
   await page.click('#skip')
   await page.waitForSelector('#confirm-hard')
   assert.match(await page.innerText('#modal'), /Target missed/i)
-  assert.equal((await save()).levelScore, 1799)
+  assert.equal((await save()).levelScore, 1169)
   await page.reload()
   await page.waitForSelector('#confirm-hard')
   await page.click('#cancel')
@@ -105,13 +107,13 @@ async function checkScore() {
   assert.equal((await save()).levelScore, 0)
   const late = setup(5, 10, 13)
   late.hard = true
-  late.levelScore = 149999
+  late.levelScore = 97499
   await load(late)
   for (const [width, height] of [[320,568], [390,844], [568,320], [844,390], [1280,800]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(100)
-    assert.match(await hud.getAttribute('aria-label'), /149,999 of 150,000/)
-    assert.equal(await hud.locator('span').innerText(), '149,999 / 150,000')
+    assert.match(await hud.getAttribute('aria-label'), /97,499 of 97,500/)
+    assert.equal(await hud.locator('span').innerText(), '97,499 / 97,500')
     assert(await hud.evaluate(button => {
       const score = button.querySelector('span').getBoundingClientRect()
       const title = button.querySelector('em').getBoundingClientRect()
@@ -120,14 +122,14 @@ async function checkScore() {
     }), String(width))
   }
   await page.click('#run-level')
-  assert.match(await goals.innerText(), /149,999 \/ 150,000/)
+  assert.match(await goals.innerText(), /97,499 \/ 97,500/)
   assert.equal(await goals.locator('.goal-bonus').count(), 0)
   await page.click('#close')
-  late.levelScore = 150001
+  late.levelScore = 97501
   late.levelTasks = 3
   await load(late)
   assert.equal(await hud.locator('.check').isVisible(), true)
-  assert.equal(await hud.locator('span').innerText(), '150,001 / 150,000')
+  assert.equal(await hud.locator('span').innerText(), '97,501 / 97,500')
   assert.equal(await hud.locator('small').innerText(), 'Tasks 3/6')
 }
 async function upgrade() {
@@ -225,7 +227,7 @@ try {
   assert.deepEqual(next.tasks.map(t => t.reward), [28, 24, 70])
   const prizes = await page.locator('#tasks .task-rewards small:last-child').allTextContents()
   assert.deepEqual(prizes.map(text => parseInt(text, 10)), [28, 24, 70])
-  assert.deepEqual(await page.locator('#cost>div span').allTextContents(), regularCollection(next).map(n=>'+'+n))
+  assert.deepEqual(await page.locator('#cost>div span').allTextContents(), regularCollection({...next, lines:[juiceLine(next)]}).map(n=>'+'+n))
   await checkBackdrop('world-2')
   await shot('falls')
   await page.click('#run-level')
@@ -253,7 +255,7 @@ try {
   assert(await page.locator('#tasks .large-prize').evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth)))
   await shot('prizes-phone')
   // Sample the weather canvas during an offer and after it fades out.
-  const jungle = setup(21, 2, 1)
+  const jungle = setup(37, 2, 1)
   assert(spin(jungle).offer)
   await load(jungle)
   assert(await page.locator('#weather').isHidden())
@@ -300,7 +302,7 @@ try {
       return stroke.apply(this, args)
     }
   })
-  await load(setup(134, 3, 0))
+  await load(setup(407, 3, 0))
   await checkBackdrop('world-phone-3')
   assert(await page.locator('#sunset canvas').isHidden())
   await page.waitForSelector('#weather', { state: 'hidden' })

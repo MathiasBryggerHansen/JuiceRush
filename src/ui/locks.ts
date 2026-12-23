@@ -111,7 +111,7 @@ export function renderLocks(
     const text = `${FRUITS[f]} on wheel ${i + 1}, ${['top', 'middle', 'bottom'][row]}`
     const status = tier ? 'tier ' + tier : 'fresh'
     let details = tier > base ? `power tier ${tier}, base tier ${base}` : status
-    details += ', ' + (base + 1) + ' juice per crossing, +' + (base * 5) + '% when matched'
+    details += ', ' + (base + 1) + ' juice on the Juice Line, +' + (base * 5) + '% when matched'
     if (f === 2 && tier)
       details +=
         ', basket extras · ' +

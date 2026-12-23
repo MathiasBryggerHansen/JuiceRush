@@ -33,7 +33,7 @@ function board(phase: number, crossings = 2) {
   const rows = won ? after : before
   const marks = lines.map((id, i) => {
     const points = LINES[id].map((row, col) => `${col * 10 + 5},${row * 10 + 5}`).join(' ')
-    return `<polyline points="${points}" stroke="${['#49eeff', '#ffcc43', '#ff63d4'][i]}" />`
+    return `<polyline points="${points}" stroke="${['#49eeff', '#ffcc43', '#54ff89'][i]}" />`
   })
   const cells = rows.map((row, y) => row.map((f, x) => {
     const focus = phase === 1 ? f === 4 : won && y === 1 && f === 2
@@ -47,14 +47,14 @@ function board(phase: number, crossings = 2) {
 }
 const steps = [
   ['Pick 3 lines', 'Choose three of five paths. Each crosses one fruit on every wheel.'],
-  ['Pay & collect', 'Press Spin. Pay coins. Each live crossing adds juice and counts for tasks.'],
+  ['Pay & collect', 'Press Spin. Pay coins. All lines count for Collect tasks. Green also fills tanks.'],
   ['Match & win', 'When the wheels stop, look for three or more of the same fruit in a row on a chosen line.'],
 ]
 function spinExample(g: Game, step: number) {
   const r = rulesFor(g)
   const captions = [
-    'Top, Middle and Zigzag are selected.',
-    `Two lines cross one Kiwi. Collect 2 Kiwi juice.`,
+    'Top and Middle pay coins. The green Zigzag pays juice.',
+    `Two crossings give +2 task progress and 1 Kiwi juice.`,
     `Three Grapes on the middle line win ${Math.round(r.base[2] * r.streak[3])} coins.`,
   ]
   return `<p class="rule-mobile">${steps[step][1]}</p>${board(step)}<div class="rule-caption">${captions[step]}</div>`
@@ -62,7 +62,7 @@ function spinExample(g: Game, step: number) {
 
 function overview(g: Game) {
   const s = g.stats
-  return `<p class="rule-lead">Start with three free spins. Then spend coins to spin. Lines collect juice before the reels move. Matches win coins when they stop.</p>
+  return `<p class="rule-lead">Start with three free spins. Then spend coins to spin. Choose three lines. The green Juice Line pays juice. The others pay coins.</p>
     <div class="rule-tour">
       <div class="rule-steps" role="group" aria-label="Example spin">${steps.map(([title, text], i) =>
         `<button data-step="${i}" aria-pressed="${i === 0}"><b>${i + 1}</b><span><strong>${title}</strong><span>${text}</span></span></button>`
@@ -89,7 +89,7 @@ function kiwiExample(g: Game, n: number) {
 function taskRules(g: Game) {
   const r = rulesFor(g)
   return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump still costs coins and juice. Tasks and challenges start on spin four.</p>' : ''}
-    <p class="rule-lead"><b>Collect</b> tasks count fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks where they stop.</p>
+    <p class="rule-lead"><b>Collect</b> tasks count fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks only coin lines when they stop.</p>
     <div class="rule-split">
       <div class="rule-example">
         <h4>${pic(4)} Collect 8 Kiwis</h4>
@@ -99,9 +99,9 @@ function taskRules(g: Game) {
         <div class="rule-result" aria-live="polite">${kiwiExample(g, 2)}</div>
       </div>
       <div class="rule-list">
-        <h4>Collect · across spins</h4><p>Each crossing earns one juice plus the fruit’s own tier. Two lines through a fresh Kiwi give +2, or +6 at Tier 2. Extra basket fruit gives one each. You keep that progress even without a match.</p>
+        <h4>Collect · across spins</h4><p>Each crossing adds one point plus the fruit’s own tier. Two lines through a fresh Kiwi give +2, or +6 at Tier 2. Extra basket fruit gives one each. You keep that progress even without a match.</p>
         <h4>Collect · in one spin</h4><p>Five Lemons plus one Lemon from a Grape basket make six. Count each crossing once, before bonuses. <b>Last</b> shows the previous count. It doesn’t carry over.</p>
-        <h4>Match · after the spin</h4><p>Land a winning streak on one chosen line. <b>Best</b> shows your longest streak for this task. Separate pairs can’t add up to four. Cherry tasks count each real Cherry in paid wins once per spin, including wilds. Blueberry tasks count separate spins with a Blueberry win or a paid match beside a live Blueberry, even a fresh one.</p>
+        <h4>Match · after the spin</h4><p>Land a winning streak on a coin line. <b>Best</b> shows your longest streak for this task. Separate pairs can’t add up to four. Cherry tasks count each real Cherry in paid wins once per spin, including wilds. Blueberry tasks count separate spins with a Blueberry win or a paid match beside a live Blueberry, even a fresh one.</p>
       </div>
     </div>
     <h4>How new prizes work</h4><p>Each task also pays ${taskCoins(g)} coins.</p>
@@ -125,7 +125,7 @@ function topicBody(g: Game, page: Topic) {
     case 'tasks': return taskRules(g)
     case 'lines': return `<p class="rule-lead">Pick three paths. The base ticket costs ${baseTicket(g)} coins. Tap your coin balance for scoring details.</p>
       <div class="rule-split"><div class="rule-example">${spinExample(g,0)}</div>
-      <div class="rule-list"><h4>Trace your lines</h4><p>Tap or hover to trace a line. Choosing a fourth line replaces the oldest. Each live crossing gives one juice plus the fruit’s own tier, even when paths overlap.</p>
+      <div class="rule-list"><h4>Trace your lines</h4><p>Tap or hover to trace a line. Choosing a fourth line replaces the oldest. One random path turns green before you lock. Skip it for three coin lines, or pick it to harvest the visible fruit before spinning. Each gives one juice plus its tier, with one more per extra basket fruit.</p><h4>Juice Line</h4><p>After the spin, green matches pay their full value in matching juice. They give no coins, score, Match progress or challenge offers. Challenges and upgrade spins have no green line.</p>
       <h4>Level score</h4><p>Each direct match coin on a paid spin earns one point. Free spins, challenges, Echo, tasks and refunds add no points.</p></div></div>
       <h4>Extra coins per crossing · Level ${levelOf(g)}</h4>${fruitValues(r.cost.map(x=>x-levelOf(g)),'+')}
       ${question('How do I spin or skip?', '<p>Press Spin or the space bar. Press Skip or Space during the animation to see the result immediately. Skipping has no effect on payouts.</p>')}
@@ -133,9 +133,9 @@ function topicBody(g: Game, page: Topic) {
     case 'wins': return `<p class="rule-lead">Follow one selected line after the wheels stop. A streak can start anywhere, including in the middle of a zigzag.</p>
       <div class="rule-split"><div class="rule-example">${spinExample(g, 2)}</div>
       <div class="rule-list"><h4>Look for 3 to 7 in a row</h4>
-      <p>Consecutive matching fruit pay coins. Longer streaks pay more. Dry fruit breaks the streak.</p>
+      <p>Matching fruit pay coins or, on green, the same amount in juice. Longer streaks pay more. Dry fruit breaks the streak.</p>
       <h4>Win on more lines</h4>
-      <p>Two winning lines multiply each match by <b>${1 + r.extraLine}×</b>. Three pay <b>${1 + 2 * r.extraLine}×</b>. Two wins on a single line still count as one winning line.</p></div></div>
+      <p>Two winning coin lines multiply every match, including juice, by <b>${1 + r.extraLine}×</b>. Three pay <b>${1 + 2 * r.extraLine}×</b>. Two wins on a single line still count as one winning line.</p></div></div>
       ${question('How do upgrades change a win?', `<p>Add 5% per matching base tier to the whole streak. A Tier 5 and a Tier 2 together add 35%. Wild substitutes fill gaps without adding tiers. Lemons boost zigzag wins and nearby Blueberries boost other fruit. Each streak uses the strongest Zest and the strongest Royal Fortune. Multiply the base prize by both applicable powers and the line combo, then round to whole coins.</p>${link('powers', 'See each power in action')}`)}
       ${question('Why did a locked match pay less or nothing?', `<p>A streak you lock in place needs a freshly rolled fruit in the match to pay again. Switching lines, upgrading a fruit or unlocking a Wild Cherry power won’t make it pay again. A qualifying streak made entirely of locked wheels pays a ${Math.round(100 * r.fee)}% fee, rounded up.</p>`)}
       <div class="rule-links">${open('payouts', 'Payout table')}${open('last', 'Last spin breakdown')}${link('challenges')}</div>`
@@ -175,14 +175,14 @@ function topicBody(g: Game, page: Topic) {
       <p>Pick from three upgrades. Two match your earned rarity and one can be a lower rarity. Fill all seven reels before replacing an upgrade. Tap a badge to inspect it.</p><h4>Choose one of three cards</h4><p>Read both effects. The perk and the penalty last for the rest of the run. A fruit surcharge adds to the level price. Inspect the machine first to compare your next ticket before you choose.</p>
       ${question('When does my next level start?', '<p>Challenge spins pause the counter. If a challenge appears on the final spin, play it or decline an optional offer before choosing a card. You can reopen your choices from the Level button.</p>')}
       <div class="rule-links">${open('level', 'Level & cards')}${link('lines')}${link('challenges')}</div>`
-    case 'challenges': return `<p class="rule-lead">A winning match can offer an optional Legendary Challenge. The original win is already yours. Decline for free or stake juice, coins and one tier of the matched fruit if available.</p>
+    case 'challenges': return `<p class="rule-lead">A winning coin match can offer an optional Legendary Challenge. The original win is already yours. Decline for free or stake juice, coins and one tier of the matched fruit if available.</p>
       ${question('How does juice affect my odds?', `<p>Overflow gets the first chance. If no tank overflows, the game checks each fruit’s longest paid match once. A tank with a 12% Overflow rate before the spin adds 12 percentage points to that fruit’s chance. Only one challenge can appear.</p>`)}
       <div class="rule-example"><h4>Example · ${r.stakePercent}% stake on a tank holding 100</h4>
       <div class="rule-count"><span>Stake <b>${r.stakePercent} juice</b></span><span>Return at 2× <b>${2*r.stakePercent} juice</b></span></div></div>
       <h4>Before you commit</h4><p>Choose <b>Stake</b> to see the amount at risk, rounded down from the winning tank. Pump protects that amount. Adjust locks and lines to review the odds. Cancel the bet for free or press <b>Gamble</b> to play.</p>
       <h4>Land both targets in one spin</h4><p>Locked fruit already counts. Other fruit counts when its wheel stops, once per selected line. Look for the orange glow. Grape baskets can help both targets.</p>
       ${question('What do I win or lose?', `<p>The stake replaces the ticket. Legendary risks 80% of its tank and 50% of your coins, rising by 5 percentage points per level to 95%. Royal risks 50% of both. Coin returns include your stake plus half the juice profit multiplier. A 3× juice return pays 2× coins. Win up to one fruit tier on Legendary or three on Royal. A miss removes one tier from the strongest copy if available. A win returns the displayed amount including the stake, plus 25% of your stake and 10× each marked tank’s level price in that tank. Royal pays 50% plus 20× price. Overflow pays 2% plus 3× price. A miss loses the stake. Regular matches still pay either way. Tasks and levels pause, and challenges can’t trigger more challenges.</p>`)}
-      ${question('What is a Royal Challenge?', `<p>Any Blueberry match can offer tougher targets with an 8× minimum return. Like a Legendary offer, it’s optional.</p>`)}
+      ${question('What is a Royal Challenge?', `<p>A Blueberry coin match can offer tougher targets with an 8× minimum return. Like a Legendary offer, it’s optional.</p>`)}
       <div class="rule-links">${open('legendary', 'Challenge odds')}${link('overflow', 'Mandatory Overflow')}${link('wheels')}</div>`
     case 'overflow': return `<p class="rule-lead">At ${amount(threshold)} juice or more, a tank can trigger a mandatory challenge on a regular spin. The warning above the wheels shows your risk.</p>
       <div class="rule-example"><h4>Chance per tank before payment</h4>

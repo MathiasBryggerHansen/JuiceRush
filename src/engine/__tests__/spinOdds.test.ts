@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createGame, landedBoard, overflowRisks, scoreBoard, spin, type Game } from '../game'
+import { createGame, juiceLine, landedBoard, overflowRisks, scoreBoard, spin, type Game } from '../game'
 import { stopsFor } from '../modules'
 import { triggerRates } from '../legendary'
 import { spinOdds } from '../spinOdds'
@@ -20,7 +20,7 @@ function exhaustive(game: Game) {
     }
     const longest = new Map<number, number>()
     for (const h of scoreBoard(g).hits)
-      if (h.paid) longest.set(h.fruit, Math.max(h.length, longest.get(h.fruit) ?? 0))
+      if (h.paid && h.line !== juiceLine(g)) longest.set(h.fruit, Math.max(h.length, longest.get(h.fruit) ?? 0))
     let miss = 1
     for (const [fruit, len] of longest) miss *= 1 - triggerRates(fruit, risks).rates[len - 3] / 100
     return (1 - chance) * (1 - miss)
@@ -88,7 +88,7 @@ describe('next spin Legendary trigger', () => {
   })
 
   it('includes a one-spin basket reward when checking whether a stake is possible', () => {
-    const g = createGame(52)
+    const g = createGame(2)
     // One Blueberry and two wilds make a match. One juice alone cannot fund a stake.
     g.juice[5] = 0
     g.tasks[0].goal = 100 // The extra Cherry juice would also complete this task.
@@ -111,7 +111,7 @@ describe('next spin Legendary trigger', () => {
 
   it('skips special spins and accounts for guaranteed Overflow', () => {
     const g = createGame(52)
-    expect(spinOdds(g)).toBeCloseTo(.0338487870447, 11)
+    expect(spinOdds(g)).toBeCloseTo(.02283606806376, 11)
     expect(spinOdds({ ...g, freeSpins: 1 })).toBe(0)
     expect(spinOdds({ ...g, levelSpins: 20 })).toBe(0)
     expect(spinOdds({ ...g, lines: [1, 3] })).toBe(0)

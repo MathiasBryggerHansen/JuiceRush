@@ -1,7 +1,7 @@
 import { boost } from './effects'
 import {
   FRUITS, LINES, MAX_TIER, WILD_ORDER, activeSymbol, lineHits, overflowRisks, slot,
-  completionBonus, regularTicket, spinBalances, stakeAmount,
+  completionBonus, juiceLine, regularCollection, regularTicket, spinBalances, stakeAmount,
   cellCount, taskCells, type Task, type Game, type Wheel,
 } from './game'
 import { triggerRates } from './legendary'
@@ -122,7 +122,8 @@ function lineTable(g: Game, line: number, stops: number[][], objective?: Task['o
 function availableStakes(g: Game) {
   const bank = spinBalances(g)
   const { sources, collected } = regularTicket(g)
-  const amounts = bank.map((n, f) => n + collected[f])
+  const harvest = regularCollection(g)
+  const amounts = bank.map((n, f) => n + harvest[f])
   const matches: { f: number; goal: number; bonus: number[]; objective?: Task["objective"] }[] = []
   for (const t of g.tasks) {
     const f = t.fruit
@@ -147,7 +148,11 @@ export function spinOdds(g: Game) {
   const rates = FRUITS.map((_, f) => triggerRates(f, risks).rates)
   const stops = g.wheels.map((w, i) => g.locks.includes(i) ? [w.stop] : stopsFor(w))
   const objective = eligible ? g.tasks.find(t => t.objective)?.objective : undefined
-  const [a, b, c] = g.lines.map(l => lineTable(g, l, stops, objective))
+  // Evaluate the Juice Line last. It can fund a stake but never trigger one.
+  const juice = juiceLine(g)
+  const plays = g.lines.includes(juice)
+  const [a, b, c] = [...g.lines].sort((a, b) => Number(a === juice) - Number(b === juice))
+    .map(l => lineTable(g, l, stops, l === juice ? undefined : objective))
   // Advance all three lines with the SAME physical stop. Independent line
   // probabilities would double count shared cells and correlated reel stops.
   let states = new Map([[0, 1]])
@@ -168,7 +173,7 @@ export function spinOdds(g: Game) {
           let miss = 1
           for (let f = 0; f < 6; f++) {
             const shift = 3 * f
-            const length = Math.max((x[j] >> shift) & 7, (y[j] >> shift) & 7, (z[j] >> shift) & 7)
+            const length = Math.max((x[j] >> shift) & 7, (y[j] >> shift) & 7, plays ? 0 : (z[j] >> shift) & 7)
             if (eligible) lengths[f] = length
             else if (length) miss *= 1 - rates[f][length - 3] / 100
           }
@@ -181,7 +186,7 @@ export function spinOdds(g: Game) {
               for (let f = 5; f >= 0; f--) {
                 if (lengths[f] !== len) continue
                 const p = rates[f][len - 3] / 100
-                if (eligible(f, lengths, cells)) sum += count * miss * p
+                if (eligible(f, lengths, cells) || (plays && ((z[j] >> (3 * f)) & 7))) sum += count * miss * p
                 miss *= 1 - p
               }
             }

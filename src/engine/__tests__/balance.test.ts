@@ -4,7 +4,7 @@ import { nextMilestone, offeredCards, pending, upgradeSteps, wonRun } from '../l
 import { restore, serialize } from '../save'
 
 it.each([false, true])('credits only optional coin profit to score, Royal=%s', royal => {
-  const g = createGame(royal ? 37 : 134)
+  const g = createGame(royal ? 70 : 407)
   if (royal) for (let i = 0; i < 3; i++) {
     g.wheels[i].strip[1] = 5
     hold(g, i)

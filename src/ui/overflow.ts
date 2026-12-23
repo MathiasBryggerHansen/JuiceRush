@@ -185,7 +185,7 @@ export function tankDetails(g: Game, f: number) {
       <tr><th></th><th></th>${match.map((_, i) => `<th>${i+3}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
     <p>Risk is this tank’s own Overflow check. Fullest tanks go first, so its actual chance is <b>${odds(current?.chance ?? 0)}</b>. All tanks together have a <b>${odds(chance)}</b> chance of forcing Overflow.</p>
     ${current && current.rate !== current.boost ? '<p>Pressure Valve halves this tank’s risk and keeps the full Legendary boost.</p>' : ''}
-    <p>The number above Spin also accounts for landing a match. Free spins, challenges and upgrade spins skip both checks.</p>
+    <p>The gold Legendary percentage also accounts for landing a match. Free spins, challenges and upgrade spins skip both checks.</p>
     <button class="breakdown-link" data-open="legendary">Compare all fruit →</button>`
 }
 

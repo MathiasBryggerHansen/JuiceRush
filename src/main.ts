@@ -100,7 +100,7 @@ function chooseJuice(mode: JuiceMode) {
   pumpWheel = undefined
   choosing = mode === choosing ? null : mode
   stage.preview(-1)
-  audio.click(!!choosing)
+  if (!choosing) audio.button('cancel')
   renderIdle()
 }
 el('#juice').onclick = () => chooseJuice('invest')
@@ -116,7 +116,7 @@ document.addEventListener('click', (event) => {
 function changeHold(i: number) {
   if (busy || !hold(game, i)) return
   choosing = null
-  audio.click(game.locks.includes(i))
+  audio.button(game.locks.includes(i) ? 'lock' : 'unlock')
   act()
 }
 async function showGuide(page: string) {
@@ -130,7 +130,7 @@ function panel(name: string) {
       'Coin balance',
       `
     <div class="notice">${coin} <b>${game.coins.toLocaleString('en-US')} coins</b> · ${game.stats.spins} spins</div>
-    <p>Matches pay coins. Your selected lines collect juice for Pump and challenges. Pump also costs coins for each upgraded fruit.</p>
+    <p>Select the green Juice Line to harvest fruit and win juice. Other lines pay coins. Pump also costs coins for each upgraded fruit.</p>
     <h3>Level score · ${game.levelScore.toLocaleString('en-US')}</h3>
     <p>Each coin from a direct match on a paid spin adds one point. Winning a voluntary challenge adds your net coin profit. Spending coins keeps your score intact. Score resets each level.</p>
     <p>Meet both targets by spin 20. Surplus score improves your free reel upgrade odds.</p>`,
@@ -171,7 +171,7 @@ async function pour(i: number) {
   if (busy || !ready || !choosing) return
   if (choosing === 'invest' && pumpWheel !== i) {
     pumpWheel = i
-    audio.click()
+    audio.button('line')
     renderIdle()
     return
   }
@@ -179,6 +179,7 @@ async function pour(i: number) {
   const before = structuredClone(game)
   const transfers = juiceWheel(game, i, percent)
   if (!transfers.length) return
+  audio.button('confirm')
   if (audio.music.fadeIntro() || (before.last?.offer && !game.last?.offer)) audio.music.play('waiting')
   const mode = choosing
   choosing = null
@@ -307,7 +308,6 @@ async function commit() {
       )[0],
     ]
     act()
-    audio.click()
     highlightLines()
     el('#spin-result').textContent = 'Affordable paylines selected. Review the cost before spinning.'
     return
@@ -373,7 +373,6 @@ async function commit() {
 el('#accept').onclick = () => {
   if (busy || !game.last?.offer || game.last.offer.overflow) return
   percent = juicePercent(game.last.offer)
-  audio.click()
   act()
 }
 el('#decline').onclick = () => {
@@ -381,7 +380,6 @@ el('#decline').onclick = () => {
   percent = 0
   decline(game)
   audio.music.play('waiting')
-  audio.click(false)
   act()
   if (ready && pending(game)) panel('level')
   if (ready && wonRun(game)) panel('win')
@@ -392,16 +390,48 @@ function resumeMusic(event: Event) {
   if (!audio.enabled || audio.playing || event.composedPath().includes(soundButton)) return
   audio.unlock()
 }
-// Mouse presses activate the page on down, touch and pen on release.
+// The two large switches physically bottom out on press and spring back on
+// release. A touch may have to wait for pointerup to unlock the audio clock.
+let pressedPointer: number | undefined
+function pressAction(button: HTMLButtonElement) {
+  if (button === spinButton) audio.button('spin')
+  else if (!choosing) audio.button('pump')
+}
 document.addEventListener(
   'pointerdown',
   (e) => {
     if (e.pointerType === 'mouse') resumeMusic(e)
+    if (e.button !== 0 || !e.isPrimary || pumpWheel !== undefined) return
+    const button = (e.target as Element).closest('button')
+    if (!button) return
+    if (button.disabled) return audio.button('disabled')
+    if (button.matches('#spin, #juice') && !choosing && audio.playing) {
+      pressedPointer = e.pointerId
+      pressAction(button)
+    }
   },
   true,
 )
-document.addEventListener('pointerup', resumeMusic, true)
-document.addEventListener('click', resumeMusic, true)
+document.addEventListener('pointercancel', () => { pressedPointer = undefined }, true)
+document.addEventListener('pointerup', (e) => {
+  resumeMusic(e)
+  if (pressedPointer === e.pointerId) {
+    audio.button('rebound')
+    pressedPointer = undefined
+  } else if (e.button === 0 && e.isPrimary && pumpWheel === undefined) {
+    const button = (e.target as Element).closest<HTMLButtonElement>('#spin:enabled, #juice:enabled')
+    if (button) pressAction(button)
+  }
+}, true)
+document.addEventListener('click', (e) => {
+  resumeMusic(e)
+  const button = (e.target as Element).closest('button')
+  // Internal tab changes use .click() and must not echo the original press.
+  if (!button || !e.isTrusted || button.matches('#sound, .hold, .line, #cancel-pump')) return
+  if (button.matches('#spin, #juice')) {
+    if (!e.detail) pressAction(button)
+  } else audio.button('menu')
+}, true)
 document.addEventListener('keydown', (e) => {
   if (!e.repeat) resumeMusic(e)
   if (e.target === soundButton && (e.code === 'Enter' || e.code === 'Space')) return
@@ -426,7 +456,10 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault()
     if (e.repeat) return
     if (busy) stage.skip()
-    else void commit()
+    else {
+      audio.button(spinButton.disabled ? 'disabled' : 'spin')
+      void commit()
+    }
   }
 })
 cells.forEach(
@@ -434,7 +467,6 @@ cells.forEach(
     (b.onclick = () => {
       const i = Number(b.dataset.i),
         r = Number(b.dataset.r)
-      audio.click()
       openDialog('Fruit inspector', inspect(game, i, r, percent, choosing), 'inspector', b)
     }),
 )
@@ -447,7 +479,7 @@ function previewControl(action: 'lock' | 'line', i: number) {
   }
   if (action === 'line') {
     clearTimeout(touchPreview)
-    stage.preview(i)
+    stage.preview(i, 0, 7, lines[i]?.classList.contains('juice-line'))
   }
   if (action === 'lock')
     previewFlavor(percent || game.last?.offer?.overflow ? { ...game, boosts: undefined } : game, i)
@@ -487,10 +519,10 @@ lines.forEach((b, i) => {
   b.onclick = (e) => {
     if (busy) return
     toggleLine(game, i)
-    audio.click(game.lines.includes(i))
+    audio.button(game.lines.includes(i) ? 'line' : 'unline')
     if ((e as PointerEvent).pointerType === 'touch') {
       clearTimeout(touchPreview)
-      stage.preview(i)
+      stage.preview(i, 0, 7, lines[i]?.classList.contains('juice-line'))
       touchPreview = window.setTimeout(() => {
         if (!busy) stage.preview(-1)
       }, 950)
@@ -504,15 +536,12 @@ skipButton.onclick = () => stage.skip()
 soundButton.onclick = () => {
   game.sound = audio.enabled = !audio.playing
   audio.unlock()
-  audio.click()
+  audio.button('menu')
   save()
   renderSound(audio.playing)
 }
 for (const name of ['last', 'paytable', 'help', 'reels', 'restart'])
-  el('#' + name).onclick = () => {
-    audio.click()
-    panel(name)
-  }
+  el('#' + name).onclick = () => panel(name)
 document.addEventListener('click', (e) => {
   const node = (e.target as Element).closest<HTMLElement>('button')
   if (e.target === modal()) {

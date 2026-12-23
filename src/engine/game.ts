@@ -79,6 +79,8 @@ export interface Result {
   coinWin?: number
   echoCoins?: number
   collected?: number[]
+  juiceLine?: number
+  juiceHits?: Hit[]
   free?: true
   boosts?: number[]
   // The previous spin's receipt stays in the units used when it was played.
@@ -286,8 +288,20 @@ export function regularTicket(g: Game) {
   if (boost(g, 2)) out.forEach((value, f) => out[f] = cap(value * 3))
   return { sources, collected: out }
 }
+// Hash the regular turn independently of reel stops, locks and challenge draws.
+export function juiceLine(g: Game) {
+  if (g.levelSpins >= levelLength || g.last?.offer?.overflow || g.wager) return -1
+  const turn = g.cards.length * levelLength + g.levelSpins
+  let x = Math.imul(g.seed, 0x9e3779b1) + Math.imul(turn, 0x6d2b79f5)
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d)
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b)
+  return Math.floor(((x ^ (x >>> 16)) >>> 0) * LINES.length / 2 ** 32)
+}
+// All selected crossings advance collection tasks. Only the marked line
+// harvests fruit, while independent effects such as Fountain still work.
 export function regularCollection(g: Game) {
-  return regularTicket(g).collected
+  const line = juiceLine(g)
+  return regularTicket({ ...g, lines: g.lines.includes(line) ? [line] : [] }).collected
 }
 export function affordable(g: Game, lines = g.lines) {
   return lines.length === 3 && coinCost(g, lines) <= g.coins
@@ -687,11 +701,11 @@ export function isBigWin(result: Result) {
 }
 
 // Evaluate the visible board without advancing the run or consuming randomness.
-export function scoreBoard(g: Game, _ticket?: number[]) {
+export function scoreBoard(g: Game, _ticket?: number[], juice = -1) {
   const hits = g.lines.flatMap((line) => lineHits(g, line))
   const rewards = empty()
   const live = hits.filter((h) => !h.blocked)
-  const extra = Math.max(0, new Set(live.map((h) => h.line)).size - 1)
+  const extra = Math.max(0, new Set(live.filter(h => h.line !== juice).map(h => h.line)).size - 1)
   const r = rulesFor(g)
   const combo = 1 + extra * r.extraLine
   for (const hit of live) {
@@ -889,6 +903,8 @@ export function spin(g: Game, percent?: number): Result | null {
   const risks = betting ? [] : overflowRisks(g).risks
   const free = g.freeSpins ?? 0
   const collection = regularTicket(g)
+  const harvest = bet ? undefined : regularCollection(g)
+  const juice = bet ? -1 : juiceLine(g)
   const price = bet ? bet.coinStake : coinCost(g)
   const master = g.wheels.find((w) => w.module === 'master')
   const special = master ? visibleRows.map((r) => activeSymbol(master, r)) : []
@@ -916,15 +932,20 @@ export function spin(g: Game, percent?: number): Result | null {
   g.pours = []
   delete g.wager
   rollWheels(g, !bet && boost(g, 4))
-  const scored = scoreBoard(playing, res.cost)
+  const scored = scoreBoard(playing, res.cost, juice)
   res.combo = scored.combo
-  res.hits = scored.hits
+  res.hits = scored.hits.filter(h => h.line !== juice)
+  if (g.lines.includes(juice)) {
+    res.juiceLine = juice
+    res.juiceHits = scored.hits.filter(h => h.line === juice)
+  }
   let coins = sum(res.hits.map(h => h.paid))
   // Score only direct matches, before Echo, task coins and reel refunds.
   if (!bet && !free) g.levelScore = cap(g.levelScore + coins)
-  if (!bet) {
-    res.collected = collection.collected
-    res.rewards = [...collection.collected]
+  if (harvest) {
+    res.collected = harvest
+    res.rewards = [...harvest]
+    for (const h of res.juiceHits ?? []) res.rewards[h.fruit] = cap(res.rewards[h.fruit] + h.paid)
     res.echoCoins = g.echoCoins ?? 0
     coins += res.echoCoins
     delete g.echoCoins

@@ -37,11 +37,11 @@ describe('coin economy', () => {
     const before = g.coins
     const result = spin(g)!
     expect(result.coinCost).toBe(21)
-    expect(result.coinWin).toBe(3 * 2 * 21)
+    expect(result.coinWin).toBe(2 * Math.round(1.5 * 21))
     expect(g.coins).toBe(before - 21 + result.coinWin!)
-    expect(g.levelScore).toBe(126)
-    expect(sum(g.juice)).toBe(21)
-    expect(g.juice[1]).toBe(9)
+    expect(g.levelScore).toBe(64)
+    expect(sum(g.juice)).toBe(7 + 32)
+    expect(g.juice[1]).toBe(3 + 32)
   })
   it('migrates a running game to coins without changing its juice, purchases, RNG or tasks', () => {
     const g = createGame(9)

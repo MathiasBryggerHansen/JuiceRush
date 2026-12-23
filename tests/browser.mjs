@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
 const {
-  module: { createGame, spin, hold, cost, regularCollection, juiceWheel,RULES },
+  module: { createGame, spin, hold, cost, regularCollection, regularTicket, juiceWheel,RULES },
 } = await runnerImport('./src/engine/game.ts')
 await mkdir('.artifacts', { recursive: true })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -20,6 +20,7 @@ await page.addInitScript(() => {
   window.rolling = 0
   window.music = []
   window.coinCues = []
+  window.switches = []
   window.announcements = []
   AudioBufferSourceNode.prototype.start = function (...args) {
     if (Math.abs(this.buffer?.duration - 2.256) < 0.001) {
@@ -30,6 +31,11 @@ await page.addInitScript(() => {
       const [when, offset] = args
       window.music.push({ duration: this.buffer.duration, delay: when - this.context.currentTime, offset })
     }
+    // The mono switch samples are distinct from the 50 ms noise envelope
+    // and the looping reel motor. Record their lengths before pitch variation.
+    if (this.buffer?.numberOfChannels === 1 && this.buffer.duration < .5 &&
+      Math.round(this.buffer.duration * 1000) !== 50)
+      window.switches.push(Math.round(this.buffer.duration * 1000))
     if (this.loop && this.buffer.duration === 1) {
       window.rolling++
       this.addEventListener('ended', () => window.rolling--)
@@ -184,6 +190,7 @@ try {
   await page.goto(base)
   await page.waitForSelector('main:not([inert])')
   const g = createGame(78)
+  g.seed = 10 // Keep the Top Cherry win on a coin line with the same reel RNG.
   g.juice[5] = 24 // One short of a Tier 1 Blueberry.
   await load(g, true)
   await page.mouse.click(2, 2)
@@ -221,13 +228,16 @@ try {
     assert.equal(await upgrade.getAttribute('aria-pressed'), 'false')
   }
   assert(await upgrade.isEnabled())
+  await page.evaluate(() => { window.switches.length = 0 })
   await upgrade.click()
+  assert.deepEqual(await page.evaluate(() => window.switches.splice(0)), [115, 355, 52], 'Pump press, hiss and rebound')
   assert.equal(await page.locator('.hold.can-juice').count(), 7)
   assert.equal(await page.locator('.gauge.forecast .tier-path .advance').count(), 18)
   assert(await page.locator('#juice .x').isVisible())
   assert(await page.locator('#skip').isHidden())
   await shot('pump-all')
   await click('#juice .x')
+  assert.deepEqual(await page.evaluate(() => window.switches.splice(0)), [70], 'Cancel without a second press')
   await noPreview()
   assert.deepEqual(await read(), g)
   await page.locator('.hold').nth(4).hover()
@@ -297,7 +307,7 @@ try {
   for (const i of [2, 3, 0, 1, 2]) await page.locator('.line').nth(i).click()
   assert.deepEqual((await read()).lines, [0, 1, 2])
   await click('.cell')
-  assert.match(await text('.inspector'), /1 juice per crossing/)
+  assert.match(await text('.inspector'), /1 juice on the Juice Line/)
   await shot('inspector')
   await click('[data-wheel="0"]')
   hold(g, 0)
@@ -357,7 +367,7 @@ try {
   assert.match(await text('.power-guide h3'), /Wild Cherry/i)
   assert.equal(await page.locator('.power-guide').getAttribute('data-level'), '1')
   await click('#close')
-  const collected = g.tasks[0].progress + regularCollection(g)[3]
+  const collected = g.tasks[0].progress + regularTicket(g).collected[3]
   await click('#spin')
   assert.equal(await page.locator('#spin').isDisabled(), true)
   const result = spin(g)
@@ -397,7 +407,7 @@ try {
   await click('[data-scenario="1"]')
   assert.match(await text('.demo-result'), /No match/)
   await click('[data-level-choice="4"]')
-  assert.match(await text('.demo-result'), /\+100 coins/)
+  assert.match(await text('.demo-result'), /\+500 coins/)
   await click('[data-power="2"]')
   assert.match(await text('.power-guide h3'), /Fruit Basket/i)
   assert.match(await text('.demo-result'), /Lemon, Orange, Cherry, Kiwi, Blueberry/)
@@ -478,7 +488,7 @@ try {
   await page.waitForFunction(() => window.rolling === 0)
   // Start with a paying row that has no prior win. Repeat from an unheld
   // outcome to check the fee and the blocked path independently of cooldown.
-  const kept = createGame(129)
+  const kept = createGame(10)
   kept.juice.fill(2000)
   kept.wheels.forEach((w, i) => w.strip.fill([0, 0, 0, 1, 2, 3, 4][i]))
   const fee = structuredClone(kept)
@@ -575,6 +585,7 @@ try {
   assert.deepEqual(await read(), baskets)
   // This ticket uses six Lemons, then lands a three-Grape match.
   const timed = createGame(67)
+  timed.seed = 1 // Keep the Grape task match on a coin line.
   spin(timed)
   timed.lines = [1, 3, 4]
   await load(timed)
@@ -584,8 +595,8 @@ try {
   assert.equal(await page.evaluate(() => window.rolling), 0)
   await checkReplacement(1)
   await page.waitForFunction(() => window.rolling > 0)
-  assert.equal(await text('.tank strong'), String(timed.juice[0] + 6 + 24))
-  assert.equal(await text('.tank:last-child strong'), String(timed.juice[5] + 4 + RULES.taskBonus[5]))
+  assert.equal(await text('.tank strong'), String(timed.juice[0] + regularCollection(timed)[0] + 24))
+  assert.equal(await text('.tank:last-child strong'), String(timed.juice[5] + regularCollection(timed)[5] + RULES.taskBonus[5]))
   assert.equal(await text('.task:nth-child(3) .counter span'), 'Best 0/3')
   await page.waitForSelector('#popups span')
   assert.equal(await page.evaluate(() => window.rolling), 0)
@@ -617,9 +628,11 @@ try {
   await click('#close')
   await click('#sound')
   assert.equal((await read()).sound, false)
+  await page.evaluate(() => { window.switches.length = 0 })
   await click('#spin')
   await click('#skip')
   await done()
+  assert.deepEqual(await page.evaluate(() => window.switches), [], 'Mute also silences the controls')
   assert.equal((await read()).stats.spins, 1)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(350)
@@ -784,6 +797,7 @@ try {
   // One Lemon on wheel four crosses Middle and both zigzags. The next
   // ticket has none. Line edits must never overwrite the recorded three.
   const crossing = createGame(3980)
+  crossing.seed = 1 // The Middle Grape match must pay coins to earn the bonus.
   spin(crossing)
   crossing.lines = [1, 3, 4]
   await load(crossing)
@@ -820,6 +834,7 @@ try {
   }
   // An expired task and the combo use their own parts of the cabinet, even on a phone.
   const combo = createGame(20)
+  combo.seed = 10 // Both winning paths pay coins.
   combo.tasks[1].left = 1
   await load(combo)
   await click('#spin')

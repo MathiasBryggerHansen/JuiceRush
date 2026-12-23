@@ -107,8 +107,9 @@ main:has(#risk.pouring) .hazard {
   height: 1em;
   padding: 0.075em;
   border-radius: 50%;
-  background: linear-gradient(145deg, #fff, #bba8f1 22%, #59407f 49%, #281751 68%, #bda7f5);
-  box-shadow: 0 0 0 0.045em #090420, 0 0.07em 0.12em #05011e;
+  background: conic-gradient(from 25deg, #b35412, #fff6a6 10%, #a0440e 24%, #ffe483 37%, #ffb527,
+    #a53d0c 55%, #ffc443 70%, #fffbe2 80%, #b35412);
+  box-shadow: inset 0 .035em .025em #fff7, 0 0 0 .045em #090420, 0 .07em .12em #05011e;
 }
 .bulb {
   display: block;
@@ -425,17 +426,6 @@ dialog.overflow-alert {
   }
 }
 
-/* Keep the existing action footprint stable when the next-spin odds are hidden. */
-#spin-area {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
-#spin-area #spin {
-  flex: 1;
-  min-height: 0;
-}
 #spin-odds {
   display: flex;
   justify-content: center;
@@ -447,8 +437,11 @@ dialog.overflow-alert {
   box-shadow: inset 0 0 0 1px #ffbd5b9c;
   text-shadow: 0 1px 2px #14091a;
   border-radius: 1em;
-  flex: 0 0 2cqw;
-  margin-bottom: .35cqw;
+  width: 94%;
+  height: 2cqw;
+  -webkit-text-stroke: 0;
+  text-transform: none;
+  letter-spacing: normal;
   white-space: nowrap;
 }
 #spin-odds strong {
@@ -458,12 +451,6 @@ dialog.overflow-alert {
 }
 #spin-odds:disabled .icon {
   display: none;
-}
-#spin-odds:not([hidden]) + #spin:where(:not(.alt, .pump-preview)) > span {
-  font-size: 2.85cqw;
-}
-#spin-odds:not([hidden]) + #spin {
-  gap: .14cqw;
 }
 .tank-odds {
   position: absolute;
@@ -497,20 +484,11 @@ dialog.overflow-alert {
   .tank .spend {
     bottom: 1.52cqw;
   }
-  #tanks:has(.tank-odds:not([hidden])) h2 {
+  #tanks h2:has(#spin-odds:not([hidden])) {
     flex-wrap: wrap;
     align-content: center;
     row-gap: .12em;
     font-size: 1.32cqw;
-  }
-  #tanks:has(.tank-odds:not([hidden])) h2::after {
-    content: '★ Legendary on 3';
-    width: 100%;
-    color: #ffe478;
-    text-align: center;
-    font: bold .94cqw/1.1 Arial, sans-serif;
-    -webkit-text-stroke: 0;
-    text-transform: none;
   }
 }
 #risk:not(.forced):not(.pouring) span + span {
@@ -550,13 +528,18 @@ dialog.overflow-alert {
   padding-left: .4em;
 }
 @media (orientation: portrait) {
-  #spin-odds {
-    font-size: 2.9cqw;
-    flex-basis: 4.65cqw;
-    margin-bottom: .5cqw;
+  footer:has(#spin-odds:not([hidden])) {
+    gap: 1.65cqw;
+    justify-content: space-between;
   }
-  #spin-odds:not([hidden]) + #spin:where(:not(.alt, .pump-preview)) > span {
-    font-size: 5.4cqw;
+  footer:has(#spin-odds:not([hidden])) :is(#help, #reels) .icon {
+    display: none;
+  }
+  footer #spin-odds {
+    width: auto;
+    padding: 0 .58em;
+    height: 6cqw;
+    font-size: 2.65cqw;
   }
   .tank-odds {
     position: static;
@@ -595,16 +578,12 @@ dialog.overflow-alert {
   }
 }
 @media (orientation: landscape) and (max-height: 460px) {
-  #spin-odds {
-    flex-basis: 1.52cqw;
-    margin-bottom: .18cqw;
-  }
-  #spin-odds:not([hidden]) + #spin {
+  #spin:not(.alt, .pump-preview):has(> small:only-of-type) {
     flex-direction: row;
     gap: .4cqw;
   }
-  #spin-odds:not([hidden]) + #spin:where(:not(.alt, .pump-preview)) > span {
-    font-size: 1.57cqw;
+  #spin:not(.alt, .pump-preview):has(> small:only-of-type) > span {
+    font-size: 2.05cqw;
   }
 }
 @media (max-width: 490px) {

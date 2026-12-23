@@ -9,6 +9,20 @@
   --cyan: #42f9ff;
   --pink: #ff51bf;
   --gold: #ffdf49;
+  --brass: linear-gradient(118deg, #9e4212, #fff4ad 8%, #ffbc37 14%, #a34a15 24%, #ffde72 32%,
+    #fffbea 36%, #d57a19 46%, #ffde77 58%, #9c3a0c 72%, #ffbb27 82%, #fffbc4 91%, #b4501e);
+  --alloy: linear-gradient(122deg, #ebcaff, #7964c2 14%, #493885 27%, #dcd7ff 36%, #7763ca 46%,
+    #392461 58%, #aa85db 74%, #ffcebb 84%, #8668c0 91%, #453179);
+  --enamel:
+    linear-gradient(118deg, #ffdace17, transparent 19% 73%, #b977ff0d 80%, transparent 92%),
+    linear-gradient(#514284, #30225d 29%, #241748 51%, #170f38 52%, #24154a 90%, #473074);
+  --acrylic:
+    radial-gradient(ellipse 29% 6% at 24% 4%, white, transparent 90%),
+    radial-gradient(ellipse 40% 6% at 69% 97%, #fffd, transparent),
+    linear-gradient(118deg, transparent 8%, #fff3 8.5%, transparent 24%, #fff2 25%, transparent 29%),
+    radial-gradient(ellipse 95% 66% at 44% -12%, #fffa, #ffffff15 84%, #fff3 98%, transparent 100%);
+  --bevel: inset 0 1px #fff9, inset 0 -1px #b395f87a, inset 0 0 .45em #b78bff38,
+    0 2px 0 #09051c, 0 4px 7px #080320aa;
 }
 body {
   margin: 0;
@@ -222,13 +236,10 @@ header {
 }
 #score,
 nav button {
-  background: linear-gradient(180deg, #2c2058ed, #130e2ef7);
-  border: 1px solid #7953b9;
+  background: var(--enamel);
+  border: 1px solid #a48ad4;
   border-radius: 0.9cqw;
-  box-shadow:
-    inset 0 2px #caa3ff26,
-    0 0.22cqw #0d0522,
-    0 0.25cqw 0.7cqw #0a031f77;
+  box-shadow: var(--bevel);
   height: 3.64cqw;
   padding: 0 1.05cqw;
   gap: 0.56cqw;
@@ -331,16 +342,31 @@ nav button:not(:first-child) {
 #machine {
   position: relative;
   min-width: 0;
-  background: linear-gradient(155deg, #34215b 0%, #1b1239 20%, #100c2b 62%, #211345);
+  background:
+    linear-gradient(115deg, #9a7aff20, transparent 32%, #96aaff07 56%, transparent 57%),
+    linear-gradient(#241549, #110d2a 64%, #211441);
   border-radius: 1.45cqw;
   box-shadow:
-    0 0 0 0.19cqw #090724,
-    0 0 0 0.29cqw #7853ac,
-    0 0.62cqw 0 0.14cqw #08051c,
-    0 0.7cqw 1.5cqw #090416bd,
-    inset 0 0.15cqw #ba8dff73,
-    inset 0 0 0 0.31cqw #492978,
-    inset 0 0 0 0.5cqw #130930;
+    0 0 0 max(1px, .19cqw) #0b0320, 0 .47cqw .06cqw .18cqw #100729,
+    0 .8cqw 1.25cqw #070019ce, inset 0 0 0 .7cqw #0e0722;
+}
+/* Paint the metal on the existing lip, leaving every panel's hit area intact. */
+.panel::after,
+#machine::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -.12cqw;
+  border-radius: inherit;
+  padding: max(2px, .61cqw);
+  background: linear-gradient(#fff9, transparent 2%, #1b045555 45%, #ffe1ff66 49%, #20033255 51%, transparent 95%, #ffb38788),
+    var(--alloy);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.panel::after {
+  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 2px #1a083b,
+    inset 1px 0 1px #ffcdaa, inset -1px 0 1px #ba97ff;
 }
 .panel {
   display: flex;
@@ -364,7 +390,8 @@ h2 {
   font-size: 1.53cqw;
   flex-shrink: 0;
   text-shadow: 0 0.2cqw 0.12cqw #0e0429;
-  background: linear-gradient(#49327477, #2b1d5566);
+  background: var(--enamel);
+  box-shadow: inset 0 .12em .12em #eacfff47, inset 0 -.16em .28em #0d042770;
   border-radius: 1cqw 1cqw 0 0;
   border-bottom: 1px solid #885ef58a;
 }
@@ -375,13 +402,11 @@ h2 .icon {
 h2 .drop {
   fill: #06c2f6;
 }
-#tasks {
-  box-shadow:
-    0 0 0 0.1cqw #dcb4ff,
-    0 0 0 0.29cqw #a26cf0,
-    0 0 1.1cqw #ab63ff88,
-    inset 0 0 0 0.28cqw #9661dc,
-    inset 0 0 0 0.52cqw #c193ff;
+#tanks h2 {
+  background: linear-gradient(#2766a9, #113967 47%, #10234e 49%, #1b396e);
+}
+#tasks h2 {
+  background: linear-gradient(#8b50ac, #522c7e 47%, #361957 49%, #542681);
 }
 #lives {
   display: flex;
@@ -391,8 +416,10 @@ h2 .drop {
   height: 5.2cqw;
   padding: 0 0.6cqw 0 0.92cqw;
   border-radius: 1cqw 1cqw 0 0;
-  background: linear-gradient(110deg, #442059, #672450);
-  border-bottom: 1px solid #f593ca;
+  background: radial-gradient(ellipse at 86% 32%, #ff588b52, transparent 58%),
+    linear-gradient(#912f61, #561239 52%, #400c30 53%, #752151);
+  box-shadow: inset 0 .15em .24em #ffbfca55, inset 0 -.22em .4em #1d001388;
+  border-bottom: 1px solid #fa8db4;
   text-align: left;
   font: bold 1.03cqw/1.35 'Trebuchet MS', Arial, sans-serif;
 }
@@ -521,13 +548,11 @@ h2 .drop {
   margin-top: 0.43cqw;
   margin-right: calc(var(--diameter) - 0.18cqw);
   height: 1.35cqw;
-  background: linear-gradient(#0b0623, #261d3f 75%, #140d2d);
+  background: linear-gradient(#030318, #332751 25%, #120c2c 46%, #08071d 60%, #30224a);
   border-radius: 2cqw;
   box-shadow:
-    0 0 0 0.13cqw #080616,
-    0 0 0 0.23cqw #645680,
-    0 -0.09cqw 0.3cqw 0.16cqw #0b0328,
-    inset 0 0.2cqw 0.24cqw #0009;
+    0 0 0 max(1px, .12cqw) #050417, 0 .08cqw 0 max(2px, .23cqw) #9b84c0,
+    0 -.06cqw 0 max(2px, .23cqw) #4b396d, inset 0 .2cqw .28cqw #0009;
 }
 .task {
   display: flex;
@@ -652,14 +677,22 @@ h2 .drop {
   flex-direction: column;
   padding: 2.44cqw;
   border-radius: 2.81cqw;
-  background: linear-gradient(165deg, #46265f, #241446 36%, #190e35 70%, #422264);
-  box-shadow:
-    0 0 0 0.22cqw #120425,
-    0 0 0 0.38cqw #ff5cd7,
-    0 0 1.2cqw 0.27cqw #ff00ae99,
-    0 0.7cqw 0.2cqw 0.12cqw #0c0420,
-    inset 0 0.14cqw #ffc4fd99,
-    inset 0 0 0 0.24cqw #71358c;
+  background:
+    linear-gradient(115deg, #ffc89c33, transparent 20% 78%, #7d96ff33),
+    linear-gradient(#281436, #150b30 20%, #321952 51%, #181031 83%, #5f3998 88%, #2f1e58 93%, #130d2d 93%);
+  box-shadow: 0 0 0 .46cqw #2b0d35, 0 .68cqw 0 .28cqw #1d0c20,
+    0 .84cqw 1.6cqw #12041de6, inset 0 0 .55cqw .36cqw #a45502;
+}
+#machine::after,
+#legendary::after {
+  inset: -.45cqw;
+  padding: max(3px, .72cqw);
+  background:
+    radial-gradient(ellipse 20% 1.2% at 25% 1%, #fff, transparent),
+    radial-gradient(ellipse 34% 1.3% at 73% 99.3%, #fffce0, transparent),
+    linear-gradient(#fffad8bb, transparent 2%, transparent 90%, #94230088 99%, #ffbd52), var(--brass);
+  box-shadow: inset 0 1px 1px #ffffc9, inset 0 -2px 2px #8e3b0d,
+    inset 1px 0 1px #fff9a4, inset -2px 0 1px #ffe796;
 }
 #board,
 #holds {
@@ -672,9 +705,7 @@ h2 .drop {
   overflow: hidden;
   background: #03010f;
   box-shadow:
-    0 0 0 0.2cqw #060419,
-    0 0.14cqw 0 0.28cqw #9969f4,
-    0 -0.16cqw 0.18cqw 0.16cqw #220931;
+    0 0 0 .19cqw #070417, 0 .1cqw 0 .32cqw #f8c575, 0 -.1cqw 0 .34cqw #784419;
 }
 .reel {
   --inset: 2.5%;
@@ -702,8 +733,8 @@ h2 .drop {
   width: calc(2 * var(--inset));
   pointer-events: none;
   background:
-    linear-gradient(#03010f, transparent 24% 76%, #03010f),
-    linear-gradient(90deg, #03010f 18%, #403955 38%, #19152d 58%, #03010f 82%);
+    linear-gradient(#03010f, transparent 16%, #f5b5ff40 32%, transparent 41% 80%, #03010f),
+    linear-gradient(90deg, #03010f 10%, #332646 26%, #bfacd3 40%, #564468 52%, #1f1638 62%, #03010f 87%);
 }
 .cell {
   position: relative;
@@ -732,12 +763,13 @@ h2 .drop {
 }
 .hold,
 .line {
-  background: linear-gradient(#514384, #382b68 56%, #2c2257 57%, #352767);
+  background:
+    linear-gradient(115deg, #fff2, transparent 24% 72%, #fff1),
+    linear-gradient(#9180c3, #524183 20%, #483670 48%, #26194f 51%, #311f62 83%, #594799);
   box-shadow:
-    inset 0 0.14cqw #ffffff29,
-    0 0.19cqw #18102f,
-    0 0.24cqw 0.09cqw 0.12cqw #07041c;
-  border: 0.11cqw solid #8072ad;
+    inset 0 1px 1px #ffffff94, inset 0 -2px 2px #150934ac,
+    0 0 0 1px #0e0720, 0 .22cqw 0 .11cqw #100821, 0 .29cqw .18cqw .11cqw #c5b6ff55;
+  border: 0.11cqw solid #b1a3e4;
   border-radius: 0.61cqw;
   justify-content: center;
   gap: 0.41cqw;
@@ -761,7 +793,9 @@ h2 .drop {
   flex-direction: row;
   padding: 1.17cqw 1.54cqw;
   justify-content: space-between;
-  background: linear-gradient(168deg, #332155, #16102e 68%);
+  background:
+    linear-gradient(116deg, #ffdbeb17, transparent 23% 82%, #ffc3880d),
+    linear-gradient(#564188, #2c2157 18%, #1e123e 71%, #302458 92%, #100926);
 }
 #deck > div {
   display: flex;
@@ -802,8 +836,8 @@ h3 {
   margin: 0;
   width: 18.3%;
   display: flex;
-  background: linear-gradient(#2c2051, #171331);
-  border-color: #5b4c84;
+  background: var(--enamel);
+  border-color: #8374ab;
   color: #b1a6cf;
 }
 .line-map {
@@ -812,11 +846,9 @@ h3 {
 .line[aria-pressed='true'] {
   color: var(--cyan);
   border-color: #4feaff;
-  background: linear-gradient(#124b70, #133151);
-  box-shadow:
-    inset 0 0 0.59cqw #01eafa61,
-    0 0.15cqw 0.3cqw #020919,
-    0 0 0.56cqw #12c6ffa3;
+  background: linear-gradient(#18aadd, #125582 23%, #0d3d64 48%, #08213d 51%, #145780);
+  box-shadow: inset 0 1px #fff9, inset 0 0 .54cqw #03eaff77,
+    0 .18cqw .16cqw #020919, 0 0 .5cqw #12c6ffa3;
 }
 .line[aria-pressed='true'] .line-map {
   filter: drop-shadow(0 0 0.24cqw #0cbaff88);
@@ -844,20 +876,32 @@ h3 {
   text-decoration: underline wavy #ff3569;
   text-underline-offset: 0.32em;
 }
+#soak,
+#spin-area {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: .01cqw .16cqw .32cqw;
+}
 .action {
-  margin: 0.01cqw 0.16cqw 0.32cqw;
+  --rim: .48cqw;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   flex-direction: column;
   justify-content: center;
   gap: 0.3cqw;
   border-radius: 1.44cqw;
-  border: 0.19cqw solid #fff4bb;
-  color: #541338;
-  background: linear-gradient(#fff68a 0%, #ffdf31 20%, #ffbe12 52%, #ffa410 53%, #ffb109 86%, #ffce38);
+  border: max(1px, .19cqw) solid;
+  color: white;
   box-shadow:
-    inset 0 0 0 0.18cqw #ffff9140,
-    0 0.36cqw 0 0.15cqw #d75404,
-    0 0.48cqw 0 0.28cqw #220a2e,
-    0 0.1cqw 1.61cqw #ffac007d;
+    inset 0 0 0 max(1px, .12cqw) var(--edge),
+    inset 0 0 calc(1.45 * var(--rim)) .15cqw var(--light),
+    0 .27cqw 0 .14cqw var(--base),
+    0 .37cqw 0 .19cqw var(--edge),
+    0 var(--rim) 0 calc(.72 * var(--rim)) #150429,
+    0 calc(.7 * var(--rim)) 0 var(--rim) #ab93bc,
+    0 .33cqw calc(3.55 * var(--rim)) var(--spill);
 }
 .action > span {
   font-size: 1.91cqw;
@@ -873,19 +917,19 @@ h3 {
   letter-spacing: 0.038em;
 }
 .action:active:enabled {
-  transform: translateY(0.25cqw);
+  transform: translateY(max(2px, .28cqw)) scale(.98);
+  transition-duration: 35ms;
 }
 #spin {
-  color: white;
-  background: linear-gradient(#ff86b7, #ff3879 16%, #fa1760 50%, #ea064d 51%, #e80342 83%, #ff2365);
+  --edge: #ff5f9a;
+  --light: #ffc7d9;
+  --base: #8a003a;
+  --spill: #ff006ecc;
+  background: var(--acrylic), linear-gradient(#ff4289, #ee005b 35%, #c50049 64%, #ff0058 91%, #ff7ca3);
   border-color: #ffb8d7;
-  box-shadow:
-    inset 0 0.16cqw 0 #ffffff66,
-    inset 0 0 0.65cqw #ff719b,
-    0 0.36cqw 0 0.15cqw #a40049,
-    0 0.48cqw 0 0.28cqw #24042d,
-    0 0.08cqw 1.8cqw #ff006ecc;
 }
+#spin small { text-shadow: 0 1px 2px #770030; }
+.betting #spin small { text-shadow: none; }
 #spin > span {
   font-size: 3.29cqw;
   gap: 0.62cqw;
@@ -1172,7 +1216,7 @@ kbd {
     width: 8.6cqw;
   }
   #console {
-    grid-template-columns: 47.5% 49.5%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 3%;
     grid-template-rows: 22cqw 61cqw 22cqw 15cqw 46.5cqw;
     row-gap: 2.64cqw;
@@ -1356,6 +1400,7 @@ kbd {
     font-size: 2.98cqw;
   }
   .action {
+    --rim: .85cqw;
     border-radius: 2.8cqw;
     gap: 0.77cqw;
     grid-row: 4;
@@ -1395,3 +1440,32 @@ kbd {
     right: 2vw;
   }
 }
+
+/* The drop marks the optional Juice Line even when it is off. */
+#lines .line.juice-line {
+  position: relative;
+  color: #86ffb0;
+  border-color: #54ef94;
+  box-shadow: inset 0 0 .45cqw #22ff8955, 0 0 .35cqw #29e87266;
+}
+#lines .line.juice-line::before {
+  content: '';
+  position: absolute;
+  top: -9%;
+  right: 2%;
+  height: 32%;
+  aspect-ratio: 1;
+  border-radius: 0 60% 60% 60%;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 60% 75%, #f6fff6 9%, #49ff96 29%, #02af67);
+  box-shadow: 0 0 0 1px #003d25, 0 0 .4em #26ff6b;
+}
+#lines .line.juice-line[aria-pressed=true] {
+  background: linear-gradient(#24bd6c, #087442 45%, #024026 52%, #10834d);
+  border-color: #8bffab;
+  color: #ddffdf;
+  box-shadow: inset 0 1px white, inset 0 0 .55cqw #22ff89, 0 0 .65cqw #26ff6b99;
+}
+#lines .juice-line .line-map { filter: drop-shadow(0 0 .2cqw #34ff76); }
+#cost.preview-juice > div { opacity: .7; }
+body:has(.juice-line) #cost h3 { color: #86ffb0; }

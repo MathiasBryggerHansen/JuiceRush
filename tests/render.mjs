@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
-const { module: { createGame, regularCollection, spin: roll } } = await runnerImport('./src/engine/game.ts')
+const { module: { createGame, regularTicket, spin: roll } } = await runnerImport('./src/engine/game.ts')
 const { module: { introDuration } } = await runnerImport('./src/fx/marquee.ts')
 const game = { ...createGame(273), sound: false }
 game.wheels.forEach((wheel, i) => wheel.tiers.fill(i % 5 + 1))
-// Two baskets supply three Cherries and Lemons to tasks plus three Oranges to the tank.
+// Two baskets supply three Cherries and Lemons to tasks while the unselected Juice Line leaves the Orange tank alone.
 game.lines = [0, 1, 3]
 game.wheels[5].tiers[1] = 3
 game.tasks[0].goal = 100 // Keep the high-tier flight below completion.
@@ -89,15 +89,15 @@ try {
     labels: Array.from(document.querySelectorAll('[data-power-fx="2"]'), (el) => el.ariaLabel),
     origins: Array.from(document.querySelectorAll('.power-fruit'), (el) => el.style.left + ',' + el.style.top),
   }))
-  assert.deepEqual(baskets.labels, ['+9 Basket'])
-  assert.equal(baskets.origins.length, 9)
+  assert.deepEqual(baskets.labels, ['+6 Basket'])
+  assert.equal(baskets.origins.length, 6)
   assert.equal(new Set(baskets.origins).size, 2)
   await page.clock.runFor(230)
   assert.equal(await page.locator('.cell.wanted, .cell.secured').count(), 0)
   const counter = page.locator('.task .counter span').first()
   assert.equal(await counter.textContent(), 'Total 0/100')
   await page.clock.runFor(300)
-  assert.equal(await counter.textContent(), 'Total ' + regularCollection(game)[3] + '/100')
+  assert.equal(await counter.textContent(), 'Total ' + regularTicket(game).collected[3] + '/100')
   // With the clock still paused, reduced motion should need no intro frames.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()

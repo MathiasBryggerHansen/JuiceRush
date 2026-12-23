@@ -29,11 +29,15 @@ try {
     await page.waitForTimeout(250)
     await page.screenshot({path: '.artifacts/odds-' + width + '.png'})
     const fits = await page.evaluate(() => {
-      const boxes = [...document.querySelectorAll('#risk,#spin-area,#spin-odds,#tanks,.tank-odds,#spin,footer')]
+      const boxes = [...document.querySelectorAll('#risk,#spin-area,#spin-odds,#tanks,.tank-odds,#juice,#spin,footer')]
       return boxes.filter(b => b.scrollWidth > b.clientWidth + 2 || b.scrollHeight > b.clientHeight + 2 ||
         b.getBoundingClientRect().bottom > innerHeight + 1).map(b => [b.id || b.className,b.scrollWidth,b.clientWidth,b.scrollHeight,b.clientHeight])
     })
     assert.deepEqual(fits, [], `Controls must fit at ${width} × ${height} · ${JSON.stringify(fits)}`)
+    const pump = await page.locator('#juice').boundingBox()
+    const spin = await page.locator('#spin').boundingBox()
+    for (const key of ['width', 'height', 'y'])
+      assert(Math.abs(pump[key] - spin[key]) < .1, `Pump and Spin must match in ${key} at ${width} × ${height}`)
     const tank = page.locator('[data-tank="1"]')
     assert.match(await tank.innerText(), /16%/)
     await tank.tap()

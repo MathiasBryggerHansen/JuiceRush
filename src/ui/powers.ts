@@ -25,7 +25,7 @@ const targets = (tier: number) =>
 export const powers = [
   'Multiply a winning Lemon streak on either zigzag. The strongest Zest applies. All real Lemons add their tier bonus.',
   'Boost nearby Lemon, Kiwi and Blueberry powers, including diagonals.',
-  'Each line collects the Grape’s value plus one of each extra fruit. Each tier adds a new fruit up to Tier 5.',
+  'All selected lines count the basket for tasks. The green line also fills tanks. Each tier adds a new fruit up to Tier 5.',
   'Fill gaps in a match. Each tier unlocks another fruit, up to Blueberry at Tier 5.',
   'Lock this wheel to give each live neighbor juice in its own tank before the spin.',
   'Boost other fruit wins that touch this Blueberry, including diagonals.',
@@ -51,7 +51,7 @@ const rules = [
   'Every fruit in the basket counts toward Collect tasks, including one-spin goals. A locked or landed basket can help both challenge targets at once. Only the Grape counts for matches.',
   'One real fruit must anchor the match. Each wild fills one spot per line without lending its tiers. The game chooses the highest combined match payout. Costs and both types of Collect task still count Cherries.',
   'Flavor counts the eight surrounding positions, including diagonals, regardless of lines. Each locked Kiwi pays independently. Dry fruit earns nothing. Preview with Lock. The juice arrives on Spin.',
-  'A Blueberry can be off the selected lines and boost several streaks. Each streak uses the highest nearby Royal multiplier, which multiplies with Zest. Upgraded Blueberry matches can still offer Royal challenges.',
+  'A Blueberry can be off the selected lines and boost several streaks. Each streak uses the highest nearby Royal multiplier, which multiplies with Zest. Blueberry coin matches can still offer Royal challenges.',
 ]
 const modes = [
   ['3 in a row', '4 in a row', 'Straight'],
@@ -129,8 +129,8 @@ function example(game: Game, f: number, t: number, m: number) {
     return result(
       `<div class="basket-demo">${center}<div>${fruits.map((id) => pic(id)).join('')}</div></div>`,
       `Collect · ${crossings * fruits.length} fruit`,
-      `+${crossings * (1 + t)} Grape juice`,
-      `+${crossings} each · ${fruits.slice(1).map((id) => FRUITS[id]).join(', ')}<br>Each fruit counts once per crossing for one-spin goals.`,
+      `+${1 + t} Grape juice on green`,
+      `+1 juice each on green · ${fruits.slice(1).map((id) => FRUITS[id]).join(', ')}<br>Each fruit counts once per crossing for one-spin goals.`,
     )
   }
   if (f === 3) {

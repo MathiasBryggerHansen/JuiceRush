@@ -70,7 +70,7 @@ describe('balance players', () => {
     expect(g).toEqual(before)
     expect(counts(g, plan.lines)[3]).toBe(7)
     expect(plan.locks).not.toContain(2)
-    const other = createGame(900)
+    const other = createGame(8) // Same visible Juice Line, different hidden stops.
     other.tasks = g.tasks
     other.wheels[2].cooldown = true
     expect(planTicket(other)).toEqual(plan)

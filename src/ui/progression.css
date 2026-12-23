@@ -186,8 +186,8 @@
   height: 78%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #180e33;
-  box-shadow: inset 0 0 0 1px #9a81c5, inset 0 0.22cqw 0.34cqw #080319;
+  background: radial-gradient(circle, #0c0622 42%, #463462 52%, #150831 59%, transparent 62%), var(--alloy);
+  box-shadow: 0 1px 2px #09031e;
 }
 #perks button:has(.prize)::before {
   height: 100%;

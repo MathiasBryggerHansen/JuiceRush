@@ -6,7 +6,7 @@ import { renderLocks } from './locks'
 import { previewCollection, renderLegendary, showCrossings } from './legendary'
 import {
   affordable,
-  regularTicket,
+  regularTicket, regularCollection, juiceLine,
   challengeBonus,
   stakeAmount,
   completionBonus,
@@ -85,6 +85,9 @@ export function showResult(r: Result, g: Game, previousScore: number) {
     }
   }
   if (r.combo > 1) summary.push(`${r.combo}× combo`)
+  for (const h of r.juiceHits ?? []) {
+    if (h.paid) summary.push(`${NAMES[h.line]} Juice Line +${amount(h.paid)} ${FRUITS[h.fruit]} juice`)
+  }
   for (const h of r.hits) {
     if (h.blocked) summary.push(`${NAMES[h.line]} ${heldMessage.toLowerCase()}`)
     if (h.fee) summary.push(`All-held fee ${h.fee} coins`)
@@ -126,10 +129,10 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
     : t.objective === 'blueberries'
     ? 'Win with a Blueberry or next to one on this many separate spins. Fresh Blueberries count.'
     : t.kind === 'match'
-      ? 'Longest winning streak'
+      ? 'Longest winning streak on a coin line'
       : t.kind === 'include'
         ? `Each crossing counts once, including fruit in Grape baskets. No carryover or multipliers.${extra ? ' Includes +' + extra + ' from baskets.' : ''}`
-        : `Collect juice before the reels move. Each crossing earns one plus the fruit’s own tier. Progress carries over.${extra ? ' Includes +' + extra + ' from tiers, baskets or boosts.' : ''}`
+        : `All selected lines count before the reels move. Each crossing adds one plus the fruit’s own tier. Progress carries over.${extra ? ' Includes +' + extra + ' from tiers, baskets or boosts.' : ''}`
   return `
     <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
     <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
@@ -244,16 +247,24 @@ export function render(
         })
         .join('')
   el('#selection').textContent = g.lines.length + '/3'
+  const juice = percent ? -1 : juiceLine(projected)
+  const skipped = juice >= 0 && !g.lines.includes(juice)
+  const harvest = juice < 0 ? FRUITS.map(() => 0) : regularCollection(skipped ? { ...projected, lines: [juice] } : projected)
   many('.line').forEach((b, i) => {
+    b.classList.toggle('juice-line', i === juice)
+    b.setAttribute('aria-label', NAMES[i] + (i === juice ? ' Juice Line' : ' payline'))
+    b.title = NAMES[i] + (i === juice ? ' · Collect visible fruit before spinning. Matches pay juice instead of coins and score.' : '')
     b.disabled = busy
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
   el('#cost h3').innerHTML =
-    `Collect juice${el('#game').dataset.powers?.includes('2') ? ' ×3' : ''} <strong id="ticket-price">${coin} ${amount(ticket)}</strong>`
-  el('#cost>div').innerHTML = collected
+    `${juice < 0 ? 'Ticket' : skipped ? 'If selected' : 'Juice Line'}${el('#game').dataset.powers?.includes('2') ? ' ×3' : ''} <strong id="ticket-price">${coin} ${amount(ticket)}</strong>`
+  el('#cost').classList.toggle('preview-juice', skipped)
+  el('#cost').title = juice < 0 ? '' : `${NAMES[juice]} Juice Line · ${skipped ? 'Select to collect' : 'Collect'} this juice before spinning. Matches add more juice.`
+  el('#cost>div').innerHTML = harvest
     .map(
       (n, f) =>
-        `<span style="--juice:${colors[f]}" title="Collect ${n} ${FRUITS[f]} juice">${drop(f)}+${n}</span>`,
+        `<span style="--juice:${colors[f]}" title="${skipped ? 'If selected, collect' : 'Collect'} ${n} ${FRUITS[f]} juice">${drop(f)}+${n}</span>`,
     )
     .join('')
   if (g.freeSpins && !busy && !choosing && !pick) spinButton.innerHTML = '<span>Free spin</span>'
@@ -279,8 +290,7 @@ export function render(
     spinButton.classList.add('alt')
     spinButton.innerHTML = '<span>Get ready…</span>'
     spinButton.title = 'Spin unlocks after the opening animation'
-    // Both transfers would take over the reels and interrupt the opening.
-    for (const button of many('#juice, #level-progress')) button.disabled = true
+    el<HTMLButtonElement>('#juice').disabled = true
   }
   renderCoach(g, ready, busy, choosing)
   skipButton.hidden = !busy

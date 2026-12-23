@@ -78,7 +78,7 @@ export function paytable(g: Game, fruit = 4, tier = 2) {
     <p>Legendary returns at least 2× and adds 0.5× per matching tier before card effects. Harder targets pay more. A substitute Cherry adds no tiers.</p>
     <p>Land both targets in one spin. Locked fruit already counts. An orange glow marks each fruit that counts on your selected lines.</p>
     <p>Each bonus tank gets a share of the stake plus a multiple of its own level price.</p><div class="notice">Overflow · 2% + 3× price<br>Legendary · 25% + 10× price<br>Royal · 50% + 20× price</div>
-    <p><b>Royal Challenge</b> · Any Blueberry match can offer harder targets with an 8× minimum and +1× per matching tier. You can decline it for free.</p>
+    <p><b>Royal Challenge</b> · A Blueberry coin match can offer harder targets with an 8× minimum and +1× per matching tier. You can decline it for free.</p>
     ${FRUITS.map((name, f) => `<div class="odds-row" style="--juice:${colors[f]}">${pic(f)}<div><b style="color:var(--juice)">${name}</b>${stakeTip(triggerRates(f, risks))}</div></div>`).join('')}
   </div>
   <div data-pane="lives" hidden>
@@ -90,7 +90,7 @@ export function paytable(g: Game, fruit = 4, tier = 2) {
 }
 function payouts(hits: Hit[], r: typeof RULES, level: number) {
   return `${hits.length ? `<div class="notice"><b>Most recent matches</b>${hits.map((h) => `<div>${hitName(h)} · +${amount(h.paid)}</div>`).join('')}</div>` : ''}
-    <p>Match three or more in a row anywhere on a selected line. These are coin payouts at ×1 before powers or fees. Each extra winning line adds ${r.extraLine}× to the combo.</p>
+    <p>Match three or more in a row anywhere on a selected line. At ×1 these amounts pay coins, or matching juice on the green Juice Line. Each extra winning coin line adds ${r.extraLine}× to all payouts. Only coin lines count for Match tasks and challenge offers.</p>
     <div class="paygrid"><table><thead><tr><th>Fruit</th><th>Extra</th>${r.streak
       .slice(3)
       .map((x, i) => `<th>${i + 3}<span> in row</span><small>×${x}</small></th>`)
@@ -122,7 +122,7 @@ export function breakdown(g: Game) {
   if (!r) return '<p>Spin to see your payouts, fees, bonuses and task rewards here.</p>'
   const b = r.gamble
   const payment = r.free ? 'On the house · Free spin' : b ? `Staked ${exact(b.stake)} ${FRUITS[b.fruit]} juice` : r.coinCost === undefined ? `Paid ${tankAmounts(r.cost)}` : `Paid ${exact(r.coinCost)} coins`
-  return `<div class="notice"><b>Spin ${g.stats.spins} · ${r.combo}× combo</b><div>${payment}</div>${r.coinWin === undefined ? '' : '<div>Won '+exact(r.coinWin)+' coins · '+exact(r.coinWin-r.coinCost!)+' net</div>'}${r.echoCoins?'<div>Includes Echo · '+exact(r.echoCoins)+' coins</div>':''}${r.boosts ? '<div>Boosts · ' + r.boosts.map(f => boosts[f]).join(' + ') + '</div>' : ''}${r.legacyJuice ? '<small>This spin was played before juice amounts were halved.</small>' : ''}${r.absorbed.some(Boolean) ? `<div>Absorbed ${tankAmounts(r.absorbed)}</div>` : ''}<div>Won ${tankAmounts(r.rewards)}</div>${r.flavor ? `<div>Includes Kiwi Flavor before payment · ${tankAmounts(r.flavor)}</div>` : ''}${r.refill ? `<div>Juice Press ${tankAmounts(r.refill)}</div>` : ''}</div>
+  return `<div class="notice"><b>Spin ${g.stats.spins} · ${r.combo}× combo</b><div>${payment}</div>${r.juiceLine === undefined ? '' : `<div>${NAMES[r.juiceLine]} Juice Line · Harvested ${tankAmounts(r.collected!)}</div>`}${r.coinWin === undefined ? '' : '<div>Won '+exact(r.coinWin)+' coins · '+exact(r.coinWin-r.coinCost!)+' net</div>'}${r.echoCoins?'<div>Includes Echo · '+exact(r.echoCoins)+' coins</div>':''}${r.boosts ? '<div>Boosts · ' + r.boosts.map(f => boosts[f]).join(' + ') + '</div>' : ''}${r.legacyJuice ? '<small>This spin was played before juice amounts were halved.</small>' : ''}${r.absorbed.some(Boolean) ? `<div>Absorbed ${tankAmounts(r.absorbed)}</div>` : ''}<div>Won ${tankAmounts(r.rewards)}</div>${r.flavor ? `<div>Includes Kiwi Flavor before payment · ${tankAmounts(r.flavor)}</div>` : ''}${r.refill ? `<div>Juice Press ${tankAmounts(r.refill)}</div>` : ''}</div>
   ${
     b
       ? `<div class="notice"><b>${gambleSummary(b)}</b>
@@ -133,7 +133,7 @@ export function breakdown(g: Game) {
       : ''
   }
   ${
-    r.hits
+    [...r.hits, ...(r.juiceHits ?? [])]
       .map(
         (
           h,
@@ -144,7 +144,7 @@ export function breakdown(g: Game) {
     ${h.multiplier ? `<p>Wheel and task effects ×${h.multiplier} included</p>` : ''}
     ${h.royal ? `<p>Royal Fortune ×${h.royal} included</p>` : ''}
     ${h.echo ? `<p>${amount(h.gross - h.echo)} base + ${amount(h.echo)} from grape retriggers</p>` : ''}
-    <p>${h.blocked ? heldMessage : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${amount(h.paid)} ${r.coinWin===undefined?FRUITS[h.fruit]:'coins'}`}</p>
+    <p>${h.blocked ? heldMessage : `${amount(h.gross)} gross ${h.fee ? `− ${amount(h.fee)} all-held fee` : ''} = ${amount(h.paid)} ${r.juiceLine === h.line ? FRUITS[h.fruit] + ' juice' : r.coinWin===undefined?FRUITS[h.fruit]:'coins'}`}</p>
     ${h.bonus.some(Boolean) ? `<p>${h.fruit === 1 ? 'Refund' : 'Juice Splash'} ${tankAmounts(h.bonus)}</p>` : ''}
     ${h.rescue ? `<p>Includes ${amount(h.rescue.amount)} extra ${FRUITS[h.rescue.fruit]} juice for the lowest tank.</p>` : ''}</article>`,
       )
@@ -189,7 +189,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
   }
   return `<div class="identify" style="--juice:${colors[f]}">${pic(f, tier)}
     <div><h3>${FRUITS[f]}</h3><b>Wheel ${i + 1} · ${names[row]}</b>
-    <p>${drop(f)} ${'+' + (1 + base) + ' juice per crossing · +' + (5 * base) + '% on matches'}</p></div></div>
+    <p>${drop(f)} ${'+' + (1 + base) + ' juice on the Juice Line · +' + (5 * base) + '% on matches'}</p></div></div>
     <div class="growth" style="--juice:${colors[f]}">
       <div><b>${tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>${next === null ? 'Max tier' : `Next · ${amount(next)} ${drop(f)}`}</span></div>
       ${tier > base ? `<small>Base tier ${base} · Pump uses this tier. The blue badge shows the boosted power.</small>` : ''}

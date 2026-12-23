@@ -61,14 +61,8 @@ export function renderLevel(g: Game, disabled: boolean) {
   const score = g.levelScore < 1_000_000 ? points : amount(g.levelScore)
   const button = el<HTMLButtonElement>('#run-level')
   button.disabled = disabled
-  const progress = el<HTMLButtonElement>('#level-progress')
-  progress.disabled = disabled
-  const next = nextMilestone(g)
   const tasks = taskTarget(g)
   const done = g.levelTasks >= tasks
-  const hint = level >= lastLevel ? 'Final level' : next ? '↑ ' + amount(next) : target ? 'Max odds' : 'Saved level'
-  progress.innerHTML = '<b class="' + (done ? 'done' : '') + '">Tasks</b><b>' + (tasks ? g.levelTasks + ' / ' + tasks : '—') + '</b><span>' + hint + '</span>'
-  progress.title = g.levelTasks + ' tasks completed · ' + (next ? 'Next upgrade odds at ' + next.toLocaleString('en-US') + ' points' : hint)
   const left = levelLength - g.levelSpins
   const label = wonRun(g) ? 'Victory' : targetMissed(g) ? 'Missed' : pending(g)
     ? g.levelRoll

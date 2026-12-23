@@ -18,7 +18,8 @@ These [local WebP assets](./) were made with the built-in ImageGen tool and enco
 | [game-over.webp](game-over.webp) | End-of-run lettering over the dimmed reels |
 | [legendary-ring.webp](legendary-ring.webp) | Golden juice ring behind each collected symbol |
 | [fruit-drained.webp](fruit-drained.webp) | Drained tier 0 sprites on the same 3 × 2 grid as the fresh fruit. |
-| [juice-lock.webp](juice-lock.webp) | Transparent 256 px padlock on the bottom-left Juice button |
+| [juice-lock.webp](juice-lock.webp) | Original 256 px padlock for the Juice button |
+| [pressure-gauge.webp](pressure-gauge.webp) | 256 px pressure gauge with integrated arrow for Pump |
 | [fruit-cutouts.webp](fruit-cutouts.webp) | Transparent 3 × 2 sprite sheet with 512 px cells shared by PixiJS and the HUD |
 | [fruit-upgrades.webp](fruit-upgrades.webp) | Tier 1 symbols with 384 px cells. |
 | [fruit-tier2.webp](fruit-tier2.webp) | Tier 2 symbols |
@@ -381,6 +382,14 @@ Generated using the built-in ImageGen tool. The UI reads the original transparen
 ### reel-prizes-2.png
 
 > Create a square 1:1 video game UI sprite atlas, exactly 3 columns by 3 rows. 9 separate small icons. STRICT GRID, centers at 16.67%, 50%, 83.33% of canvas in both directions. Each object fits comfortably in its own cell with 14% clear padding all sides. Genuine transparent background. No text, letters, labels, numbers, lines, shadows, grid, frames or tiles. Glossy 3D handpainted colorful tropical slot machine upgrades, gold trim, crisp deep purple silhouette outlines, candy enamel, vibrant glossy highlights, arcade treasure icons, small and readable at 36 pixels. Each icon independent, same size. Top row: a gold anchor with a rope, a glowing green and magenta DNA helix, a gold megaphone. Middle row: a potted plant growing gold coins, two concentric sparkling blue sound waves, a bird made of purple fire. Bottom row: two crossed golden lightning bolts, a black drawstring money pouch spilling coins, a red and silver horseshoe magnet.
+
+### pressure-gauge.webp
+
+The built-in ImageGen tool generated the dial using the cabinet screenshot as a style reference. The second pass added the arrow to the image.
+
+> Create ONE new standalone game UI asset, an ornate glossy round analog PRESSURE GAUGE DIAL WITH NO NEEDLE, on a transparent background. Reference screenshot is only for the rendering style of its glossy arcade game and rich colors. The dial replaces the little flat speedometer to the left of the word PUMP. Generate ONLY the dial asset. Square image, one perfect circle, straight-on orthographic view, perfectly centered, fills 94% of the square, unobstructed. A chunky shiny polished gold bezel with a narrow deep purple outer outline, warm amber shadows at bottom and a shining white glint near upper left. Deep midnight indigo face under domed reflective glass. ONE big bold arc of ONLY 9 fat, slightly separated luminous rectangular wedge segments following the circumference from 7:30 clockwise to 4:30, like an arcade tachometer. Color sequence: electric cyan on left, pale cyan-white near top, then golden yellow at 1 o'clock and hot orange-red redline on right. Thick high-contrast bright segments that read clearly at 48px. Leave the dark center EMPTY for a moving needle that will be added in code. The only marks on the face are the 9 chunky glowing sectors along its outer arc. NO needle, NO pointer, NO central hub, NO letters or numbers, NO small ticks. Perfectly round, no external attachments, no pipe, no external shadow or glow, no other artwork, no button, no frame outside of the circular golden rim, no background. High-end stylized rendered 3D casual slot game art, punchy colors, beautifully sculpted bevels.
+
+> Finish this game icon by painting a bold 3D arrow-shaped gauge needle into the pressure dial. Make the ARROW the star. A single very thick luminous vermilion red enamel pointer with a crisp ivory-white beveled edge and deep purple cast shadow, extending from a large round shiny gold central pivot hub diagonally UP and RIGHT towards 2 o'clock. An unmistakable arrow with a broad chunky triangular spearhead pointing at the HIGH red zone of the scale. Tail extends a little past the hub in the opposite direction. Change the last THREE segments on the right to bright fiery scarlet red so the arrow points at red. Keep the electric cyan and yellow segments. Give the pointer, hub and dial exquisite highlights, dark rim shadows and a cohesive glossy 3D arcade power-up finish. Preserve the perfect circular gold bezel with sparkle and violet glass and the transparent background outside it. Square, front-on, entire round gauge fits inside canvas with narrow margin. No words, no numbers, no text, no decorations outside the dial. Must be instantly legible at 48px.
 
 ### reel-prizes-3.png
 

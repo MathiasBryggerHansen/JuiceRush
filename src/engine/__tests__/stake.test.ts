@@ -138,8 +138,8 @@ describe('legendary collection', () => {
     const o = g.last!.offer!
     const start = serialize(g)
     const quote = betQuote(g, 80)!
-    expect(g.juice[o.fruit]).toBe(49)
-    expect(quote).toMatchObject({ stake: 39, payout: 78 })
+    expect(g.juice[o.fruit]).toBe(46)
+    expect(quote).toMatchObject({ stake: 36, payout: 72 })
     expect(serialize(g)).toBe(start)
     const prior = [...g.juice]
     const tasks = structuredClone(g.tasks)
@@ -388,7 +388,7 @@ describe('forced overflow', () => {
     expect(bonus.filter(Boolean)).toEqual([50, 50, 50])
     expect(result.total).toBe(result.gamble!.payout + 150)
     expect(result.offer).toBeUndefined()
-    expect(g.juice[5]).toBe(28 + result.gamble!.payout + 3)
+    expect(g.juice[5]).toBe(28 + result.gamble!.payout + 1)
     expect(restore(serialize(g))).toEqual(g)
   })
   it('escrows once, cannot be declined or resized, and survives reload', () => {

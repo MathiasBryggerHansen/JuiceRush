@@ -5,7 +5,7 @@ import {
   affordable,
   betQuote,
   canMimic,
-  regularTicket,
+  regularTicket, regularCollection, juiceLine,
   combinations,
   coinCost,
   cooling,
@@ -54,7 +54,9 @@ type Priorities = ReturnType<typeof priorities>
 // Cache by local lock bits so we only calculate each possibility once.
 function matchScores(g: Game, masks: number[], focus?: Priorities) {
   const match = g.tasks.find((t) => t.kind === 'match' && !t.objective)
-  return LINES.map((rows) => {
+  const green = juiceLine(g)
+  return LINES.map((rows, index) => {
+    const juice = index === green
     const scores = new Float64Array(1 << rows.length)
     const fruit = g.wheels.map((w, i) => activeSymbol(w, rows[i]))
     const tiers = g.wheels.map((w, i) => focus ? fruitTier(w, slot(w, rows[i])) : tierAt(w, rows[i]))
@@ -62,7 +64,7 @@ function matchScores(g: Game, masks: number[], focus?: Priorities) {
       const fixed = fruit.map((v, i) => v === f || (v === 3 && canMimic(tiers[i], f)))
       const need = Math.min(1, reserve(f) / (1 + g.juice[f]))
       const value = Math.min(55, RULES.base[f]) * (0.25 + need)
-      const task = match?.fruit === f ? match : undefined
+      const task = !juice && match?.fruit === f ? match : undefined
       for (const size of task?.goal === 4 ? [3, 4] : [3]) {
         const taskBonus = task?.goal === size ? task.reward * (0.5 + 1 / task.left) : 0
         const all = (1 << size) - 1
@@ -78,6 +80,12 @@ function matchScores(g: Game, masks: number[], focus?: Priorities) {
             }
             reward = value * focus.matches * Math.sqrt(factor) +
               (taskBonus ? taskBonus * focus.tasks + focus.finish : 0)
+          }
+          // A Juice Line match can finance a Pump but cannot close a score gap.
+          if (juice) {
+            const tank = g.juice[f]
+            reward = Math.min(55, RULES.base[f]) * (tank >= 200 ? 0.03 : 0.14 + 0.65 * need)
+              * (focus && focus.matches > 2 ? 0.5 : 1) * (tank >= 500 ? -1 : 1)
           }
           const local = new Float64Array(all + 1)
           for (let bits = 0; bits < all; bits++) {
@@ -156,6 +164,15 @@ export function planTicket(g: Game, seekMatches = true, goals?: LevelGoals) {
     const { income } = kiwiFlavor(g, locks)
     return { mask, locks, bonus: sum(income) - locks.length * 0.6 + (setup?.[mask] ?? 0) }
   })
+  const green = juiceLine(g)
+  const harvest = green < 0 ? [] : regularCollection({ ...g, lines: [green] })
+  const harvestValue = harvest.reduce((value, n, f) => {
+    const bank = g.juice[f]
+    const risk = overflowRate(bank + n) - overflowRate(bank)
+    const tier = [25,75,225,675,2025].some(t => bank < t && bank + n >= t)
+    return value + n * (0.1 + Math.min(1, reserve(f) / (1 + bank))) + (tier ? 2 : 0) - 0.6 * risk
+  }, 0)
+  const urgency = g.freeSpins ? 1.4 : focus && focus.matches > 2 ? 0.5 : 1
   let best: { lines: number[]; locks: number[]; score: number } | undefined
   for (const lines of combinations) {
     const price = coinCost(g,lines)
@@ -163,7 +180,7 @@ export function planTicket(g: Game, seekMatches = true, goals?: LevelGoals) {
     const tasks = taskScore({ ...g, lines }, focus)
     const [a, b, c] = lines
     for (const { mask, locks, bonus } of choices) {
-      let score = tasks + bonus
+      let score = tasks + bonus + (lines.includes(green) ? urgency * harvestValue : 0)
       if (scores) score += scores[a][mask] + scores[b][mask] + scores[c][mask]
       score -= price
       if (score > (best?.score ?? -Infinity)) best = { lines, locks, score }

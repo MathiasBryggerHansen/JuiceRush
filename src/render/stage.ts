@@ -2,7 +2,7 @@ import { Application, BlurFilter, Container, Graphics, Sprite, Texture } from 'p
 import gsap from 'gsap'
 import {
   collectionSources,
-  regularTicket,
+  regularTicket, juiceLine,
   completionBonus,
   isBigWin,
   kiwiFlavor,
@@ -490,9 +490,9 @@ export class Stage {
       })
     })
   }
-  preview(line: number, start = 0, end = 7) {
+  preview(line: number, start = 0, end = 7, juice = false) {
     if (this.active && line === -1) return
-    this.beamTint = 0xffbe1b
+    this.beamTint = juice ? 0x49ff83 : 0xffbe1b
     this.line = line
     this.start = start
     this.end = end
@@ -512,7 +512,7 @@ export class Stage {
     const g = this.beam.clear()
     const nodes = LINES[this.line].map((r, i) => this.pos(i, r)).slice(this.start, this.end)
     const w = this.size * 0.047
-    const tint = this.line >= 3 && this.game.boosts?.includes(0) && !this.game.last?.offer ? 0xffea32 : this.active ? this.beamTint : 0x00eaff
+    const tint = this.beamTint === 0x49ff83 ? this.beamTint : this.line >= 3 && this.game.boosts?.includes(0) && !this.game.last?.offer ? 0xffea32 : this.active ? this.beamTint : 0x00eaff
     // Blur only the outer stroke so the core and pulsing markers stay sharp.
     const stroke = (layer: Graphics, color: number, width: number, alpha: number) => {
       layer.moveTo(nodes[0].x, nodes[0].y)
@@ -880,7 +880,8 @@ export class Stage {
       })
     })
     // Each basket also supplies juice for fruits that have no active collection task.
-    if (!reduced) sources.forEach((cells, f) => {
+    const juice = juiceLine(g)
+    if (!reduced && g.lines.includes(juice)) collectionSources({ ...g, lines: [juice] }).forEach((cells, f) => {
       if (f === 2 || g.tasks.some(t => t.kind !== 'match' && t.fruit === f)) return
       for (const { wheel, row } of cells) {
         if (symbol(g.wheels[wheel], row) === 2)
@@ -1150,15 +1151,17 @@ export class Stage {
       const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
       // Resolve a combo with one fanfare on the last paying match.
       const finale = isBigWin(result) ? result.hits.filter((hit) => hit.paid > 0).at(-1) : undefined
-      const firstWin = result.hits.find(hit => !hit.blocked)
-      for (const hit of result.hits) {
+      const matches = [...result.hits, ...(result.juiceHits ?? [])]
+      const firstWin = matches.find(hit => !hit.blocked)
+      for (const hit of matches) {
+        const juice = hit.line === result.juiceLine
         const { line, start, length, fruit: f, blocked } = hit
         const at = (j: number) => this.pos(j, LINES[line][j])
         const mid = at(start + Math.floor(length / 2))
         const strength = length - 2 + Math.min(3, (result.combo - 1) * 2)
         tl.call(
           () => {
-            this.preview(line, start, start + length)
+            this.preview(line, start, start + length, juice)
             if (blocked) this.fx.popup(mid, heldMessage, '#ffd341')
             else {
               // sync() returns the chase to idle when the last reward lands or Skip is pressed.
@@ -1191,21 +1194,29 @@ export class Stage {
         tl.call(
           () => {
             this.fx.impact(strength, tl)
-            if (hit.paid > 0) this.audio.payout(strength, hit === finale)
+            if (juice) this.audio.glug()
+            else if (hit.paid > 0) this.audio.payout(strength, hit === finale)
             this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
             const gross = Math.round(rulesFor(after).base[f] * rulesFor(after).streak[length] * result.combo)
             const base = gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)
             const change = hit.zest || hit.royal ? base.toLocaleString('en-US') + ' → ' : ''
             this.fx.popup(
               mid,
-              `${change}+${hit.paid.toLocaleString('en-US')} COINS!`,
-              colors[f],
+              `${change}+${hit.paid.toLocaleString('en-US')} ${juice ? FRUITS[f].toUpperCase() + ' JUICE' : 'COINS'}!`,
+              juice ? '#65ff97' : colors[f],
             )
           },
           [],
           cursor,
         )
-        tl.call(() => this.fx.pour(mid,center(this.bounds(document.querySelector<HTMLElement>('#coins')!)),f,this.size),[],cursor)
+        tl.call(() => {
+          const target = juice ? this.tanks[f].box : this.bounds(document.querySelector<HTMLElement>('#coins')!)
+          this.fx.pour(mid, center(target), f, this.size)
+        }, [], cursor)
+        if (juice) tl.call(() => {
+          pending[f] += hit.paid
+          this.fill(f, pending[f], 1)
+        }, [], cursor + 0.4)
         cursor += 0.76
       }
       for (const t of result.completed) {

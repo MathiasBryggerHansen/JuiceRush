@@ -1,6 +1,7 @@
 import { FRUITS, LINES, NAMES, RULES } from '../engine/game'
 import { colors, fruitStyle } from '../render/fruit'
 import marquee from '../assets/marquee.webp'
+import pressureGauge from '../assets/pressure-gauge.webp'
 import gameOverArt from '../assets/game-over.webp'
 
 const icons = {
@@ -87,7 +88,9 @@ export function layout() {
     </header>
     <div class="risk-slot"><button id="active-powers" data-open="boosts" aria-haspopup="dialog" hidden></button><aside id="coach" hidden aria-live="polite"></aside><button id="risk" hidden data-open="risk"></button></div>
     <div id="console">
-      <section class="panel" id="tanks"><h2>${icon('drop')} Juice tanks</h2>
+      <section class="panel" id="tanks"><h2>${icon('drop')} Juice tanks
+        <button id="spin-odds" hidden aria-haspopup="dialog" data-open="spin-odds">★ Legendary <strong aria-live="polite"></strong> ${icon('info')}</button>
+      </h2>
       <div class="stack">${FRUITS.map(
         (name, f) => `
         <button class="tank" data-tank="${f}" aria-haspopup="dialog" style="--juice:${colors[f]}">${pic(f)}
@@ -121,12 +124,15 @@ export function layout() {
         <h2><button id="task-help" data-open="tasks" aria-haspopup="dialog" title="How Collect and Match tasks work">${icon('tasks')} Active tasks ${icon('info')}</button></h2>
         <div class="stack"></div>
       </section>
-      <section class="panel" id="soak" aria-label="Wheel juice">
-        <button id="juice" aria-pressed="false" aria-controls="holds gauges">
-          ${icon('up')}<strong>Pump</strong>${icon('x')}
+      <div id="soak">
+        <button class="action" id="juice" aria-pressed="false" aria-controls="holds gauges">
+          <span>
+            <img class="pressure" src="${pressureGauge}" alt="" draggable="false">
+            <strong>Pump</strong>
+          </span>
+          ${icon('x')}
         </button>
-        <button id="level-progress" data-open="level" aria-haspopup="dialog"></button>
-      </section>
+      </div>
       <section class="panel" id="deck">
         <div id="lines"><h3>Paylines <small id="selection"></small></h3>
           <div>${LINES.map((_, i) => `<button class="line" aria-label="${NAMES[i]} payline" title="${NAMES[i]}" data-line="${i}">${lineMap(i)}</button>`).join('')}</div>
@@ -134,7 +140,6 @@ export function layout() {
         <div id="cost"><h3>Spin cost</h3><div></div></div>
       </section>
       <div id="spin-area">
-        <button id="spin-odds" hidden aria-haspopup="dialog" data-open="spin-odds">★ Legendary <strong aria-live="polite"></strong> ${icon('info')}</button>
         <button class="action" id="spin"></button>
       </div>
     </div>
@@ -145,4 +150,10 @@ export function layout() {
   <div id="gauges"></div>
   <div id="popups" aria-hidden="true"></div>
   <button id="skip" hidden>Skip</button>`
+  // The tank heading is hidden on phones. Move the same live readout so
+  // odds never take any height from either action or duplicate announcements.
+  const portrait = matchMedia('(orientation: portrait)')
+  const placeOdds = () => el(portrait.matches ? 'footer' : '#tanks h2').append(el('#spin-odds'))
+  placeOdds()
+  portrait.addEventListener('change', placeOdds)
 }

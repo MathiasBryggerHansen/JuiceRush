@@ -213,15 +213,15 @@ try {
   const result = spin(b)
   assert.deepEqual(await read(), b)
   assert.equal(result.hits[0].paid, 103)
-  for (const [f, label] of [
+  // Start all six checks together so saving one screenshot cannot hide the next effect.
+  await Promise.all([
     [4, '+32 Flavor'],
     [2, '+3 Basket'],
     [3, 'Wild'],
     [1, '+50% Concentrate'],
     [0, '×4 Zest'],
     [5, '×2.5 Royal'],
-  ])
-    await effect(f, label)
+  ].map(([f, label]) => effect(f, label)))
   await page.waitForSelector('#spin:not(.busy)')
   assert.deepEqual(await read(), b)
   assert.equal(await page.locator('.signature').count(), 0)

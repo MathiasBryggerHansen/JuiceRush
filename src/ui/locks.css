@@ -1,90 +1,60 @@
-#soak {
-  flex-direction: row;
-  padding: 0.29cqw;
-  gap: 0.34cqw;
-  background: linear-gradient(140deg, #322258, #211641 70%);
-}
-#soak button {
-  position: relative;
-  min-width: 0;
-  flex: 1;
-  border-radius: 1.12cqw;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 0.48cqw;
-  color: #eeffff;
-  text-shadow: 0 0.13cqw 0.15cqw #080522;
-  box-shadow:
-    inset 0 0 0 0.16cqw var(--accent),
-    inset 0 0.3cqw 0.38cqw #fff4;
-}
 #juice {
-  --accent: #7defff;
-  background: linear-gradient(160deg, #286895, #22406c 48%, #222c58 50%, #21205c);
+  --edge: #41baff;
+  --light: #8affff;
+  --base: #062585;
+  --spill: #009bffbd;
+  container-type: size;
+  position: relative;
+  border-color: #93f6ff;
+  background: var(--acrylic), linear-gradient(#00dbff, #007ce9 34%, #0046b7 65%, #077fff 90%, #4affff);
 }
-#soak #level-progress {
-  --accent: #ffcd72;
-  background: linear-gradient(#56386a, #2c1848);
-  color: #fff3ce;
-  gap: .26em;
-  font: 800 1.02cqw/1.1 Arial, sans-serif;
-  font-variant-numeric: tabular-nums;
+#juice > span {
+  font-size: min(17.5cqw, 70cqh);
+  gap: 0.18em;
+  text-shadow: 0 0.085em 0.02em #003795;
 }
-#level-progress span { color: var(--gold); }
-#level-progress b.done { color: #80ffc1; }
-@media (orientation:portrait) {
-  #soak #level-progress { font-size: 2.25cqw; }
+#juice strong {
+  font-weight: inherit;
 }
-#soak strong {
-  text-transform: uppercase;
-  font:
-    italic 1000 1.13cqw/1 Arial,
-    sans-serif;
-  -webkit-text-stroke: 0.02em;
+#juice .pressure {
+  width: min(1.62em, 76cqh);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0.075em 0.035em #002d86);
 }
-#soak .up {
-  width: 2.45cqw;
-  height: 2.45cqw;
-  stroke-width: 2.7;
-  color: var(--accent);
-  filter: drop-shadow(0 0.2cqw 0.18cqw #19092d);
+#juice[aria-pressed='true'] {
+  border-color: white;
+  filter: drop-shadow(0 0 0.22em #61ffff);
 }
-#soak button[aria-pressed='true'] {
-  box-shadow:
-    inset 0 0 0 max(2px, 0.18cqw) #fff,
-    inset 0 0 1.6cqw var(--accent),
-    0 0 0.86cqw var(--accent);
+#juice[aria-pressed='true'] > span {
+  transform: translateX(-4%) scale(0.94);
 }
-#soak .x {
+#juice .x {
   display: none;
+  font-size: min(17.5cqw, 70cqh);
   position: absolute;
-  top: 6%;
-  right: 6%;
-  color: white;
-  padding: 0.17em;
-  width: 2cqw;
-  height: 2cqw;
-  stroke-width: 3;
-  background: #130c30;
-  border: 1px solid var(--accent);
+  top: -0.15em;
+  right: -0.15em;
+  padding: 0.1em;
+  width: 0.76em;
+  height: 0.76em;
+  background: #101043;
+  border: max(1px, 0.045em) solid #aaffff;
   border-radius: 50%;
 }
-#console:not(.juicing) #soak button[aria-pressed='true'] .x {
+#console:not(.juicing) #juice[aria-pressed='true'] .x {
   display: block;
 }
-#soak button:disabled {
-  opacity: 0.54;
-  filter: saturate(0.35);
+#juice:disabled {
+  filter: saturate(0.35) brightness(0.74);
 }
-#soak .used .up {
-  display: none;
+#juice strong::after {
+  display: block;
+  font-size: 0.43em;
+  text-align: center;
+  text-shadow: 0 0.12em #003795;
 }
-#soak .used::after {
+#juice.used strong::after {
   content: 'Used';
-  font-size: 0.92cqw;
-  font-weight: bold;
 }
 .reel.previewed:before {
   outline: max(1px, 0.13cqw) solid #d5faff;
@@ -149,7 +119,7 @@
   letter-spacing: 0;
   text-transform: none;
 }
-/* Fit the prompt and cost in the space below the odds. */
+/* Keep the prompt and cost inside the same button on short screens. */
 #console #spin.pump-preview > span {
   font-size: min(6.6cqw, 26cqh);
   letter-spacing: 0;
@@ -224,12 +194,14 @@
     inset 0 0 1.6cqw #47cdff59;
 }
 .hold[aria-pressed='true'] {
-  background: linear-gradient(#384169, #222b57);
-  color: #b6dcf6;
-  border-color: #708dc6;
+  background: linear-gradient(#281539, #543047 75%, #a6632c);
+  color: #ffdf71;
+  border-color: #ffcf61;
+  box-shadow: inset 0 .2em .5em #090322, 0 0 .4em #ff990058;
   gap: 0.19cqw;
   font-size: 0.96cqw;
 }
+.hold[aria-pressed='true'] .icon { color: inherit; }
 .hold.can-juice {
   background: linear-gradient(#3484a4, #215980 56%, #194670 57%, #234378);
   color: #eeffff;
@@ -241,10 +213,42 @@
 }
 #gauges {
   position: absolute;
+  isolation: isolate;
   pointer-events: none;
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(7, 1fr);
   container-type: inline-size;
+}
+/* This layer already follows the WebGL reel mask through resizes. Keep the
+   reflections above the fruit but below the price and tier labels. */
+#gauges::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 1.55cqw;
+  background:
+    radial-gradient(ellipse 35% 1.3% at 31% .7%, #ffffffe0, transparent),
+    radial-gradient(ellipse 26% 1% at 74% 99.3%, #ffd698b0, transparent),
+    radial-gradient(ellipse 1.8% 38% at .6% 34%, #ffbaaa87, transparent),
+    radial-gradient(ellipse 1.6% 34% at 99.5% 62%, #b9f1ff94, transparent),
+    linear-gradient(117deg, transparent 8%, #fff1 8.2%, transparent 20%, #fff1 20.2%, transparent 22%),
+    radial-gradient(ellipse 93% 63% at 28% -23%, #b7efff38, #aecaff08 96%, #e9faff13 99%, transparent);
+  box-shadow: inset 0 0 0 1px #d4dfff88, inset 0 .48cqw .45cqw #a4efff35,
+    inset 0 -.5cqw .55cqw #ffb77131, inset 0 0 1.4cqw .45cqw #0601289c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:has(#spin.busy, .juicing) ~ #gauges::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 1.55cqw;
+    background: linear-gradient(114deg, transparent 42%, #cdfaff23 49%, #ffffff31 50%, transparent 55%)
+      100% 0 / 300% 100%;
+    animation: glass-sweep .9s ease-out forwards;
+    z-index: -1;
+  }
+  @keyframes glass-sweep { to { background-position: 0 0; } }
 }
 .gauge {
   align-self: end;
@@ -405,28 +409,7 @@
   color: #a6faff;
 }
 @media (orientation: portrait) {
-  #soak {
-    grid-row: 4;
-    gap: 0.75cqw;
-    padding: 0.5cqw;
-  }
-  #soak button {
-    border-radius: 2.5cqw;
-  }
-  #soak strong {
-    font-size: 2.8cqw;
-  }
-  #soak .up {
-    width: 5.2cqw;
-    height: 5.2cqw;
-  }
-  #soak .x {
-    width: 5.4cqw;
-    height: 5.4cqw;
-  }
-  #soak .used::after {
-    font-size: 2.52cqw;
-  }
+  #soak { grid-row: 4; }
   .hold[aria-pressed='true'] {
     font-size: 2.25cqw;
   }

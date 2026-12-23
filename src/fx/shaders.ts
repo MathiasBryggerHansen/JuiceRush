@@ -99,8 +99,11 @@ void main(){
     col+=(.6+uRisk*.25)*(1.-smoothstep(.0,.046+uRisk*.035,abs(r)));
   }
   col+=uRisk*vec3(.9,.38,.1)*pow(max(0.,sin(15.*p.x+uTime*2. + sin(p.y*8.+uTime))),9.);
-  float shine=.36*exp(-abs(p.y-.19)*16.)+.2*exp(-abs(p.y-.88)*18.);
-  shine+=.27*step(.96,fract(p.x*10.))*step(.6,p.y);
+  // Convex tube with a reflected strip of sky and a warm bounce along the lower lip.
+  float arc=p.y+.17*pow(2.*abs(p.x-.5),8.);
+  float shine=.52*exp(-abs(arc-.24)*16.)+.27*exp(-abs(p.y-.88)*18.);
+  shine+=.32*step(.96,fract(p.x*10.))*step(.6,p.y);
+  col*=.74+.32*sin(3.14*p.y);
   finalColor=vec4(col*wet+shine,wet+shine*(1.-wet))*mask;
 }`
 // A rising meniscus clipped by the actual fruit silhouette.
