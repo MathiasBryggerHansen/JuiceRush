@@ -114,9 +114,9 @@ async function checkArtwork(scene) {
     .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).backgroundPosition))
   assert.equal(new Set(symbols).size, 6, 'The six tank icons must use distinct atlas cells')
 }
-// Count board pixels, independently of the DOM hit targets above the reels.
-async function boardColors() {
-  const png = await page.locator('#board').screenshot()
+// Sample rendered pixels so a covered element can't pass a visibility check.
+async function renderedColors(selector) {
+  const png = await page.locator(selector).screenshot()
   return page.evaluate(async (data) => {
     const image = new Image()
     image.src = 'data:image/png;base64,' + data
@@ -216,7 +216,7 @@ try {
   await checkArtwork('tropic-dusk')
   await checkTitleReflection(true)
   assert.equal(await page.locator('.cell').count(), 21)
-  const normal = await boardColors()
+  const normal = await renderedColors('#board')
   assert(normal.red > 3000 && normal.lime > 1600, JSON.stringify(normal))
   await shot('cabinet')
   const lock = (i) => page.locator('.hold').nth(i).click()
@@ -295,7 +295,7 @@ try {
   const scenery = () => page.screenshot({ style: '#weather, #game { opacity: 0 !important }' })
   const idle = await scenery()
   await zigzag.hover()
-  const lit = await boardColors()
+  const lit = await renderedColors('#board')
   assert(lit.cyan > normal.cyan + 1000, JSON.stringify(lit))
   assert(lit.red > normal.red * 0.6, 'Previewing a line should keep the other reels bright')
   await shot('beam')
@@ -303,7 +303,7 @@ try {
   assert.deepEqual((await read()).lines, [1, 2, 3])
   // Re-select the three straight lines in order.
   await page.locator('.line').nth(1).click()
-  assert((await boardColors()).cyan > normal.cyan + 1000, 'Moving focus must not erase the next line')
+  assert((await renderedColors('#board')).cyan > normal.cyan + 1000, 'Moving focus must not erase the next line')
   assert(idle.equals(await scenery()), 'Payline previews must leave idle scenery still')
   for (const i of [2, 3, 0, 1, 2]) await page.locator('.line').nth(i).click()
   assert.deepEqual((await read()).lines, [0, 1, 2])
@@ -666,6 +666,8 @@ try {
   assert(await gameOverArt.isVisible())
   assert.match(await text('#spin'), /NEW RUN/i)
   assert.equal(await page.locator('#spin').evaluate(b => getComputedStyle(b).animationName), 'new-run-pulse')
+  assert((await renderedColors('#game-over img')).red > 500, 'Game Over must appear above the reels and dimmer')
+  assert((await renderedColors('#spin')).red > 500, 'New Run must stay bright above the dimmer')
   await shot('game-over-mobile')
   await page.keyboard.press('Space')
   await page.waitForSelector('dialog.confirm[open]')

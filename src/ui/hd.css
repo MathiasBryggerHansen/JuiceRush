@@ -27,6 +27,9 @@
     700 14px Exo,
     sans-serif;
   background: #07071a url('../assets/hd/chassis.webp') top center/100% 96.6% no-repeat;
+}
+/* Let Game Over and New Run stack above the reel canvas and dimmer outside main. */
+#game:not(.game-over) main {
   isolation: isolate;
 }
 #game header,
