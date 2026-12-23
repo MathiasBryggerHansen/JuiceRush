@@ -196,7 +196,11 @@ dialog {
   border-bottom-color: #e2a2ff;
 }
 @media (orientation: landscape) and (height > 570px) {
-  #machine::before {
+  /* The same gap carries live overflow, guide and payout messages. */
+  main:is(.legend-win, :has(.risk-slot > :not([hidden], #win-payout))) .title-art::before {
+    inset: 3% -5% 12%;
+  }
+  main:not(.legend-win, :has(.risk-slot > :not([hidden], #win-payout))) #machine::before {
     content: '';
     position: absolute;
     pointer-events: none;
