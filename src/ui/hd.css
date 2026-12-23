@@ -1064,6 +1064,8 @@
   background: radial-gradient(ellipse, #0c0029ef 8%, #090523aa 37%, transparent 72%);
 }
 #game #win-payout strong {
+  display: inline-block;
+  transform: scale(calc(1 + 0.105 * var(--hit, 0)));
   font-size: 1.55em;
   color: #fff4ab;
 }

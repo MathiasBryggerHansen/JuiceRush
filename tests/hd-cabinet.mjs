@@ -124,8 +124,31 @@ try {
     await page.waitForFunction(() => document.querySelector('#odds').textContent !== 'Rolling…')
     assert.equal(result.gamble.won, !!roll)
     await page.waitForTimeout(260)
+    const payout = page.locator('#win-payout')
+    assert.equal(await page.locator('main').getAttribute('data-victory'), roll ? mode : null)
+    assert.equal(await payout.isVisible(), !!roll)
+    if (roll) {
+      assert.equal(await page.locator('.screen-cue:visible').count(), 5)
+      assert((await payout.innerText()).includes('+' + result.gamble.payout))
+      const files = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name))
+      for (const asset of [mode + '-victory', 'victory-treasures'])
+        assert(
+          files.some((url) => url.includes(asset)),
+          asset + ' should load for a win',
+        )
+    }
     await shot(mode + (roll ? '-win' : '-miss'))
+    if (roll) {
+      await page.waitForFunction(
+        () => Number(document.querySelector('#win-payout').style.getPropertyValue('--hit')) > 0.5,
+      )
+      await page.waitForFunction(
+        () => document.querySelector('#win-payout').style.getPropertyValue('--hit') === '0',
+      )
+    }
     await skip()
+    assert.equal(await page.locator('main[data-victory]').count(), 0)
+    assert(await payout.isHidden())
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), g)
     console.log(mode, 'passed', result.gamble.won ? 'win' : 'miss')
   }

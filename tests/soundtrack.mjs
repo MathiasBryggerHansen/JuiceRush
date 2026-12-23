@@ -50,11 +50,12 @@ async function playing(duration) {
 
 try {
   await page.goto(server.resolvedUrls.local[0])
-  // Six payouts outlast the normal handoff to waiting music.
+  // Power effects keep the six accelerated payouts playing beyond the first bar change.
   const combo = createGame(10)
   combo.lines = [0, 1, 2]
   combo.wheels.forEach((wheel, i) => {
     wheel.strip.fill(i === 3 ? 5 : 0)
+    if (i === 3) wheel.tiers.fill(1)
     hold(combo, i)
   })
   assert.equal(spin(structuredClone(combo)).hits.length, 6)
@@ -62,6 +63,7 @@ try {
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), combo)
   await page.reload()
   await decoded(6.981)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.click('#spin')
   await playing(6.981)
   await page.waitForFunction(() => window.clock.currentTime - window.cues.at(-1).when > 5)
@@ -76,6 +78,7 @@ try {
   const repeats = (waiting.when - bonus.when - 4.47) / (4 * arrangements[0].beat)
   assert(repeats >= 0.99 && Math.abs(repeats - Math.round(repeats)) < 0.001)
   await page.waitForFunction(() => window.cues.at(-2).ended)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   console.log('Long combo passed')
   // Both regular spins must return directly to the waiting loop, without a bonus cue.
   const g = createGame(6)

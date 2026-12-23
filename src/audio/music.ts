@@ -174,6 +174,10 @@ export class Music {
     return (ctx.currentTime - this.themeOrigin) / this.beat
   }
 
+  get victoryPosition() {
+    return this.theme === 'victory' ? this.beatPosition : undefined
+  }
+
   setLevel(level: number) {
     const track = Math.min(arrangements.length, Math.ceil(level / 2))
     if (track === this.track) return

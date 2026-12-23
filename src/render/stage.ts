@@ -562,9 +562,11 @@ export class Stage {
     const reduced = this.reduceMotion.matches
     const duration = reduced ? 1.65 : this.audio.music.beat * 8
     const clock = { time: 0 }
+    const challenge = after.last?.gamble
     const winners: { fruit: Sprite; light: Sprite }[] = []
     const clearFruit = () => {
       this.board.classList.remove('win-fruit')
+      this.displays.clear()
       for (const { light } of winners) light.destroy()
       winners.length = 0
       this.drawBoard()
@@ -604,8 +606,15 @@ export class Stage {
         },
         onUpdate: () => {
           const still = reduced || this.reduceMotion.matches
-          const beat = still ? 0 : heartbeat(clock.time)
-          this.lights.victoryTime = still ? undefined : clock.time
+          // Lights, symbols and screens follow the same recorded downbeat.
+          // With audio disabled the tween advances at the current track's tempo.
+          const position = Math.max(0, this.audio.music.victoryPosition ?? clock.time * 2 / beatPeriod)
+          const seconds = position * beatPeriod / 2
+          const beat = still ? 0 : heartbeat(seconds)
+          this.lights.victoryTime = still ? undefined : seconds
+          if (!reduced && challenge && !challenge.overflow && this.board.classList.contains('win-fruit')) {
+            this.displays.victory(challenge.royal ? 'royal' : 'legendary', position, beat)
+          }
           panel.style.setProperty('--beat', String(beat))
           for (const { fruit, light } of winners) {
             fruit.scale.set(
@@ -1139,15 +1148,18 @@ export class Stage {
       if (!this.reduceMotion.matches && moving) {
         const mode = bet && !bet.overflow ? bet.royal ? 'royal' : 'legendary'
           : after.levelRoll ? 'upgrade' : 'spin'
-        const tail = bet && !bet.overflow ? (bet.won ? 7 * beat : .92) : 0
+        const tail = bet && !bet.overflow && !bet.won ? .92 : 0
         const elapsed = { time: 0 }
         tl.to(elapsed, {
           time: stop + tail, duration: stop + tail, ease: 'none',
           onUpdate: () => {
             const t = !tail || elapsed.time <= stop ? elapsed.time / stop : 1 + .46 * (elapsed.time - stop) / tail
-            this.displays.roll(mode, t, (elapsed.time - stop) / beat, !!bet?.won)
+            this.displays.roll(mode, t, (elapsed.time - stop) / beat)
           },
-          onComplete: () => this.displays.clear(),
+          // Keep the last challenge frame until the victory tween takes over.
+          onComplete: () => {
+            if (!bet?.won || bet.overflow) this.displays.clear()
+          },
         }, spinAt)
       }
       const expiryEnd = reveal + (result.expired.length ? 0.65 : 0)

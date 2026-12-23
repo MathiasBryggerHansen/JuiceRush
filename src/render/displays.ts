@@ -5,6 +5,7 @@ import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
 import { scene } from './world'
 import { ScreenMix } from './screenMix'
+import { paintVictory } from './victory'
 
 const sources = import.meta.glob('../assets/hd/*.webp', { eager: true, import: 'default' }) as Record<
   string,
@@ -315,6 +316,10 @@ export class Displays {
       observer.observe(el)
   }
   prepare(game: Game) {
+    if (game.last?.offer && !game.last.offer.overflow) {
+      art(game.last.offer.royal ? 'royal-victory' : 'legendary-victory')
+      art('victory-treasures')
+    }
     this.level = levelOf(game)
     const world = scene(this.level)
     this.theme = themes[world.n] ?? 0
@@ -408,6 +413,8 @@ export class Displays {
     this.panels.forEach((p) => (p.node.hidden = true))
     this.mode = undefined
     delete this.root.dataset.show
+    delete this.root.dataset.victory
+    this.prize.style.removeProperty('--hit')
     delete this.root.dataset.motion
     delete this.root.dataset.transition
   }
@@ -430,7 +437,13 @@ export class Displays {
     }
     return true
   }
-  roll(mode: 'spin' | 'legendary' | 'royal' | 'upgrade', t: number, beat: number, won = false) {
+  victory(mode: 'royal' | 'legendary', beats: number, hit: number) {
+    if (!this.start(mode)) return
+    this.root.dataset.victory = mode
+    this.prize.style.setProperty('--hit', String(hit))
+    paintVictory(this.panels, mode === 'royal', beats, art(mode + '-victory'), art('victory-treasures'))
+  }
+  roll(mode: 'spin' | 'legendary' | 'royal' | 'upgrade', t: number, beat: number) {
     if (!this.start(mode)) return
     const [top, left, board, right, deck] = this.panels
     const royal = mode === 'royal',
@@ -439,11 +452,10 @@ export class Displays {
     const row = royal ? 2 : 0
     const plan = this.plan
     const ink = royal ? '#50cdff' : special ? '#ffb223' : accent(plan.motion)
-    const ending = t >= 1,
-      success = ending && won
+    const ending = t > 1
     const fade = clamp(t * 9) * clamp(((special ? 1.46 : 1) - t) * 7)
     const pulse = 0.5 + 0.5 * cos(TAU * beat)
-    const bright = success ? 1 : clamp(t) * (0.36 + 0.45 * pulse)
+    const bright = clamp(t) * (0.36 + 0.45 * pulse)
     this.mix.begin(plan, t, phone, this.protectedTargets, mode === 'upgrade', special)
     const phase = t * (special ? 3.5 : 1.15) * plan.speed + plan.offset
     const motion = (g: Brush, w: number, h: number, pane: Pane) => {
@@ -467,26 +479,10 @@ export class Displays {
         g.restore()
         flare(g, w / 2, h * 0.67, h * 0.97, ink, bright * 0.34)
         motion(g, w, h, 'top')
-        const title = success
-          ? royal
-            ? 'ROYAL WIN'
-            : 'LEGENDARY WIN'
-          : ending
-            ? 'MISSED'
-            : royal
-              ? 'ROYAL'
-              : 'LEGENDARY'
+        const title = ending ? 'MISSED' : royal ? 'ROYAL' : 'LEGENDARY'
         if (!phone) {
           caption(g, title, w * 0.17, h * 0.65, h * 0.43, w * 0.28, ink)
-          caption(
-            g,
-            success ? 'BOTH TARGETS' : ending ? 'FINAL COUNT' : 'CHALLENGE',
-            w * 0.83,
-            h * 0.65,
-            h * 0.4,
-            w * 0.28,
-            ink,
-          )
+          caption(g, ending ? 'FINAL COUNT' : 'CHALLENGE', w * 0.83, h * 0.65, h * 0.4, w * 0.28, ink)
         } else caption(g, title, w / 2, h * 0.93, h * 0.22, w * 0.91, ink)
       } else {
         const linked = this.mix.draw(g, w, h, 'top', plan)
@@ -504,7 +500,7 @@ export class Displays {
           }
         }
       }
-      if (special || plan.motion === 'drive' || plan.motion === 'orbit') spray(g, w, h, phase, ink, royal, success)
+      if (special || plan.motion === 'drive' || plan.motion === 'orbit') spray(g, w, h, phase, ink, royal)
     })
     for (const [j, panel] of [left, right].entries()) {
       const keep = j === 1 && this.protectedTargets
@@ -537,7 +533,7 @@ export class Displays {
         const wave = frac(phase - j * 0.22)
         flare(g, w * 0.5, h * (royal ? wave : 1 - wave), Math.max(w, h) * 0.69, ink, bright * 0.66)
         if (special || plan.motion === 'drive' || plan.motion === 'tide')
-          spray(g, w, h, phase + j * 0.37, ink, royal || !!j, success)
+          spray(g, w, h, phase + j * 0.37, ink, royal || !!j)
       })
     }
     board.draw(reveal('board'), (g, w, h) => {
@@ -556,8 +552,8 @@ export class Displays {
         flare(g, w - x, h, h * 0.49, ink, 0.54 * bright)
       }
       if (special) {
-        g.globalAlpha = success ? 0.9 : 0.34
-        spray(g, w, h, phase, ink, royal, success)
+        g.globalAlpha = 0.34
+        spray(g, w, h, phase, ink, royal)
       }
     })
     deck.draw(mode === 'upgrade' ? 0 : reveal('deck'), (g, w, h) => {
@@ -586,7 +582,7 @@ export class Displays {
             g.stroke()
           }
         }
-        spray(g, w, h, phase, ink, royal, success)
+        spray(g, w, h, phase, ink, royal)
         motion(g, w, h, 'deck')
       } else if (!linked) {
         backdrop(g, w, h, 'deck', plan, this.level, this.theme, t)
