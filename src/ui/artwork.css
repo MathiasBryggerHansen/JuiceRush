@@ -42,14 +42,14 @@ nav .icon {
   height: 1.48em;
 }
 
-#machine::after, .panel::before, .action::before {
+#machine::after, .panel::before {
   content: '';
   pointer-events: none;
   position: absolute;
 }
 #machine::after {
-  inset: -.83cqw;
-  border-image: url('../assets/cabinet/housing.webp') 285 355 / 6.05cqw 7.5cqw 5.32cqw;
+  inset: 0;
+  border-image: url('../assets/cabinet/housing.webp') 285 355 / 6.05cqw 7.5cqw 5.32cqw / .83cqw;
 }
 #machine {
   box-shadow: 0 .6cqw .15cqw .55cqw #1d0c20, 0 1.2cqw 1.6cqw #12041de6;
@@ -64,15 +64,26 @@ nav .icon {
   isolation: isolate;
 }
 .panel::before {
-  inset: -.38cqw;
+  inset: 0;
   z-index: -1;
-  border-image: url('../assets/cabinet/panel.webp') 132 fill / 2.45cqw;
+  border-image: url('../assets/cabinet/panel.webp') 132 fill / 2.45cqw / .38cqw;
 }
 #legendary::before {
   filter: hue-rotate(38deg);
 }
 #deck::before {
-  border-image: var(--plaque) 84 120 fill / 1.42cqw 2.1cqw;
+  border-image: var(--plaque) 84 120 fill / 1.42cqw 2.1cqw / .38cqw;
+}
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: -27% -5%;
+  background: url('../assets/cabinet/tube.webp') center / 100% 100% no-repeat;
+  opacity: .73;
+}
+.glass {
+  position: relative;
+  box-shadow: 0 0 .24em #08021e;
 }
 #tasks h2, #tanks h2, #lives {
   background-color: transparent;
@@ -125,13 +136,12 @@ nav .icon {
 .line-map {
   width: 69%;
 }
-.action::before {
-  inset: -5% -3% -8%;
-  z-index: -1;
-  background: var(--cap) center / 100% 100% no-repeat;
-  filter: drop-shadow(0 .24cqw .14cqw #110534);
+.action {
+  border-image: var(--cap) 0 fill / 0 / .44cqw .49cqw .59cqw;
 }
-.betting #spin::before, #spin.pump-preview::before { content: none; }
+.betting #spin, #game[data-powers]:not([data-powers=""]) #spin:not(.alt,.pump-preview) {
+  border-image: none;
+}
 #console #spin.pump-preview {
   background: var(--azure) center / 100% 100% no-repeat;
   border: none;
@@ -207,13 +217,19 @@ dialog {
   #spin:not(.alt,.pump-preview) > span { font-size: 2.05cqw; }
   #spin small { font-size: .92cqw; }
 }
+@media (orientation: landscape) and (width <= 630px) {
+  #task-help { font-size: .76em; }
+  #lives { font-size: .95cqw; }
+  #lives .berries { font-size: 2.45cqw; }
+}
 @media (orientation: portrait) {
   #machine::after {
-    inset: -1.32cqw;
+    border-image-outset: 1.32cqw;
     border-image-width: 9.9cqw 12.35cqw 8.8cqw;
   }
-  .panel::before { inset: -.8cqw; border-image-width: 4.8cqw; }
-  #deck::before { border-image-width: 3.35cqw 3.9cqw; }
+  .panel::before { border-image-outset: .8cqw; border-image-width: 4.8cqw; }
+  #deck::before { border-image-outset: .8cqw; border-image-width: 3.35cqw 3.9cqw; }
+  .action { border-image-outset: .85cqw 1.15cqw 1.1cqw; }
   #tasks h2, #lives { margin-inline: 0; }
   #cost:not(.preview-juice) h3 { font-size: 2.85cqw; }
   #spin:not(.alt,.pump-preview) > span { font-size: 6.6cqw; }
@@ -221,6 +237,6 @@ dialog {
   .title-art::before { inset: 0 -6% -6%; }
 }
 @container phone (max-aspect-ratio: 1/2) {
-  .title-art::before { inset: 4% -15% -8%; }
-  #run-level { padding-block: .1em; }
+  .title-art::before { inset: 11% -15% -1%; }
+  #run-level { padding: .1em 3.25cqw; border-image-width: 24% 3.8%; }
 }

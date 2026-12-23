@@ -1,5 +1,5 @@
 import { Container, Sprite, Texture } from 'pixi.js'
-import bulbArt from '../assets/bulb.webp'
+import bulbArt from '../assets/cabinet/bulbs.webp'
 import rimArt from '../assets/marquee-rim.webp'
 import type { Effects } from '../fx/effects'
 import { beatPeriod, drumPulse, lampBeat, lampRow, lightWave, titleSweep, wrap } from '../fx/marquee'
