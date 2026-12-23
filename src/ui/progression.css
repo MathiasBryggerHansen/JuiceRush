@@ -443,16 +443,6 @@ body:has(#modal[open]) :is(.title-art, #boost-notice) {
   footer {
     gap: 0.62cqw;
   }
-  main:has(#coach:not([hidden])) .title-art {
-    visibility: hidden;
-  }
-  main:has(#coach:not([hidden])) .risk-slot:not(:has(#boost-notice)) {
-    top: 0;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    max-height: var(--header-height);
-  }
   #coach:not([hidden]) {
     font-size: 1.05cqw;
     line-height: 1.08;
