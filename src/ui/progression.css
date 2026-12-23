@@ -165,42 +165,82 @@
   background: repeating-linear-gradient(45deg, #fff 0 0.18em, #ff5ab8 0.2em 0.4em);
   border-radius: 0.2em;
 }
+/* The socket and latch are separate hit areas on the same painted plate.
+   The join passes through the shadow immediately above the key. */
+#machine {
+  --station: url('../assets/cabinet/lock-station.webp');
+  --station-height: 4.35cqw;
+  --socket-height: 1.6cqw;
+}
 #perks {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-top: 0.5cqw;
   flex: none;
+  height: var(--socket-height);
 }
 #perks button {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 1.85cqw;
-  border-radius: 0.5cqw;
+  background: var(--station) center top / 100% 250% no-repeat;
+  min-height: 0;
+  padding-top: calc(var(--socket-height) * .12);
 }
-/* Keep the whole reel width tappable around the small socket. */
-#perks button::before {
+#perks button:empty::before {
   content: '';
   position: absolute;
-  height: 78%;
+  height: 52%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, #0c0622 42%, #463462 52%, #150831 59%, transparent 62%), var(--alloy);
-  box-shadow: 0 1px 2px #09031e;
+  background: radial-gradient(circle at 38% 25%, #f5faff 4%, #5778aa 13%, #1c2453 32%, #060620 58%, #423e7e);
 }
-#perks button:has(.prize)::before {
-  height: 100%;
-  background: #412258;
-  box-shadow: inset 0 0 0 1px #ffcf65, 0 0 0.38cqw #ffb12b66;
+#perks button.latched:empty::before {
+  background: radial-gradient(circle at 38% 25%, #fff 5%, #90ffff 17%, #01bdfd 50%, #14308a 78%);
+  box-shadow: 0 0 .58cqw #22dcff;
+}
+#perks button.latched .prize {
+  filter: drop-shadow(0 0 .22cqw #22dcff);
 }
 #perks .prize {
   position: relative;
-  height: 100%;
+  height: 94%;
   width: auto;
 }
 #machine #holds {
-  margin-top: 0.45cqw;
+  margin: 0;
+  height: calc(var(--station-height) - var(--socket-height));
+  flex: none;
+}
+#console .hold {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  gap: .24em;
+  min-height: 0;
+  padding-bottom: calc(var(--station-height) * .056);
+}
+#console .hold::before,
+#console .hold:is([aria-pressed='true'],.can-juice,.confirm-pump)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--station) center bottom / 100% calc(100% / .6) no-repeat;
+}
+#console .hold:is([aria-pressed='true'],.can-juice,.confirm-pump)::after {
+  clip-path: inset(8% 5% 19% round 1em);
+  filter: hue-rotate(-80deg) brightness(1.35);
+}
+#console .hold.confirm-pump { color: white; }
+#console .hold.confirm-pump::after {
+  filter: hue-rotate(-135deg) brightness(1.35);
+}
+#console .hold:disabled:not([aria-pressed='true'],.can-juice) {
+  filter: saturate(.35) brightness(.77);
 }
 #modal .perk-row {
   display: flex;
@@ -327,12 +367,6 @@ body:has(#modal[open]) :is(.title-art, #boost-notice) {
 #coach:has(+ #risk:not([hidden])) {
   display: none;
 }
-/* Share the original control strip so previewing never moves a symbol. */
-@media (orientation: landscape) {
-  #perks { margin-top: .33cqw; }
-  #perks button { height: 1.53cqw; }
-  #machine #holds { margin-top: .21cqw; height: 2.28cqw; }
-}
 @media (orientation: portrait) {
   #coach:not([hidden]) {
     font-size: 2.75cqw;
@@ -365,19 +399,18 @@ body:has(#modal[open]) :is(.title-art, #boost-notice) {
   #console #spin.free-spin:not(.alt) span {
     font-size: 6cqw;
   }
-  #perks {
-    margin-top: 1cqw;
-  }
-  #perks button {
-    height: 4.7cqw;
+  #machine {
+    --station: url('../assets/cabinet/lock-portrait.webp');
+    --station-height: 15.5cqw;
+    --socket-height: 5.13cqw;
   }
   #perks button::after {
     content: '';
     position: absolute;
     inset: -1cqw 0 -0.8cqw;
   }
-  #machine #holds {
-    margin-top: 0.8cqw;
+  #console .hold:is([aria-pressed='true'],.can-juice,.confirm-pump)::after {
+    clip-path: inset(4% 5% 16% round 1em);
   }
   .house {
     font-size: 2.7cqw;

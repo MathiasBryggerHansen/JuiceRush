@@ -1,0 +1,1030 @@
+@font-face {
+  font-family: Exo;
+  src: url('../assets/hd/exo-2-latin-700-normal.woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: Exo;
+  src: url('../assets/hd/exo-2-latin-900-italic.woff2');
+  font-style: italic;
+  font-weight: 900;
+}
+#game {
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+  container-type: size;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+#game main {
+  position: relative;
+  display: block;
+  width: min(100cqw, 168cqh);
+  max-width: none;
+  height: min(100cqh, 65cqw);
+  font:
+    700 14px Exo,
+    sans-serif;
+  background: #07071a url('../assets/hd/chassis.webp') top center/100% 96.6% no-repeat;
+  isolation: isolate;
+}
+#game header,
+#game #console > :is(section, div),
+#game main footer {
+  position: absolute;
+  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+}
+#game header {
+  left: 2.1%;
+  width: 95.8%;
+  top: 2.2%;
+  height: 15.4%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 2cqw;
+  isolation: isolate;
+  background:
+    linear-gradient(90deg, #030524e8 0%, #030627be 18%, #05002730 41% 59%, #060426cd 80%, #030327ec),
+    var(--world) center 47% / cover;
+}
+#game header .title-art {
+  width: 30%;
+  top: 50%;
+  left: 50%;
+  translate: none;
+  transform: translate(-50%, -50%);
+  visibility: visible;
+}
+#game .title-art::before,
+#game .shine,
+#game .bezel,
+#game .panel::before,
+#game .glass::before,
+#game #console .hold::before,
+#game #console .hold::after {
+  display: none;
+}
+#game #run-level,
+#game #score,
+#game header nav,
+#game nav button,
+#game #lives,
+#game .panel h2,
+#game #spin-odds {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  text-shadow: 0 0.06em 0.18em #060225;
+}
+#game #run-level {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  overflow: visible;
+  font:
+    700 1.27cqw/1 Exo,
+    sans-serif;
+  --accent: #84faff;
+  --hot: #0af1fe;
+  --cold: #1755ff;
+  text-align: left;
+  transform: none;
+}
+#game #run-level.met {
+  --accent: #ffe975;
+  --cold: #fd4606;
+  --hot: #ffda21;
+}
+#game #run-level > * {
+  position: absolute;
+  left: 2.4%;
+  top: 15%;
+  margin: 0;
+  line-height: 1;
+}
+#game #run-level > b {
+  color: #ffdc65;
+  font:
+    italic 900 1.12em/1 Exo,
+    sans-serif;
+}
+#game #run-level > b i {
+  color: white;
+  margin-left: 0.56em;
+}
+#game #run-level > .surplus {
+  left: auto;
+  right: 68.4%;
+  font: italic 900 1.05em/1 Exo;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+#game #run-level > em {
+  top: 43%;
+  font: 700 0.93em/1 Exo;
+  color: var(--accent);
+}
+#game #run-level > em .icon,
+#game #run-level > .icon {
+  display: none;
+}
+#game #run-level > em i {
+  display: inline;
+  font-style: inherit;
+}
+#game #run-level > span {
+  left: 11.4%;
+  top: 35%;
+  font: 700 1.15em/1 Exo;
+  color: var(--accent);
+}
+#game #level-score,
+#game #run-level small b {
+  color: #fff;
+  font: italic 900 1.55em/1 Exo;
+  text-shadow: 0 0.04em 0.14em #110028;
+}
+#game #run-level.long-score > span {
+  font-size: 0.97em;
+}
+#game #run-level > strong {
+  left: auto;
+  right: 2.6%;
+  font-size: 0.95em;
+  text-transform: uppercase;
+  color: #fff;
+}
+#game #run-level > small {
+  left: 68%;
+  top: 35%;
+  color: #70ffea;
+  font-size: 1.04em;
+}
+#game #run-level > small.done {
+  color: #ffda72;
+}
+#game #run-level > small b {
+  margin-left: 0.22em;
+}
+#game #run-level > small i::after {
+  content: attr(data-caption);
+  font-size: 0.86em;
+  margin-left: 0.46em;
+  font-style: normal;
+  text-transform: uppercase;
+}
+#game #run-level .level-meter,
+#game #run-level .task-meter {
+  top: 75%;
+  width: 29%;
+  height: 10%;
+  border-radius: 1em;
+  background: linear-gradient(#080827, #252453);
+  box-shadow:
+    0 0 0 1px #9997ff72,
+    inset 0 1px 3px #010424;
+  transform: translateY(-50%);
+}
+#game #run-level .level-meter::before,
+#game #run-level .task-meter::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  width: var(--filled);
+  box-shadow: 0 0 0.65em var(--hot);
+  background:
+    linear-gradient(#fffe, #ffffff48 25%, #fff0 60%, #25002d40 75%, #fff9),
+    linear-gradient(90deg, var(--cold), var(--hot));
+}
+#game .goal-star,
+#game .task-meter i {
+  width: 2.66em;
+  aspect-ratio: 1;
+  background: url('../assets/hd/milestones.webp') 0 0/300% 200%;
+  position: absolute;
+  top: 50%;
+  left: 68%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 0.25em var(--hot));
+}
+#game .met .goal-star {
+  background-position: 50% 0;
+}
+#game #run-level .task-meter {
+  left: 69.4%;
+  width: 26.8%;
+  height: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#game #run-level .task-meter::before {
+  width: var(--tasks);
+  --cold: #067dff;
+  --hot: #00ffcd;
+}
+#game #run-level .task-meter.all::before {
+  --cold: #ff620a;
+  --hot: #ffdc22;
+}
+#game .task-meter i {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 2em;
+  background-position: 100% 100%;
+  filter: none;
+}
+#game .task-meter i:first-child {
+  margin-left: -1em;
+}
+#game .task-meter i:last-child {
+  margin-right: -1em;
+}
+#game .task-meter i.lit {
+  background-position: 0 100%;
+  filter: drop-shadow(0 0 0.25em #05cdd1);
+}
+#game .task-meter.all i.lit {
+  background-position: 50% 100%;
+  filter: drop-shadow(0 0 0.35em #fe8405);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game .level-meter::before {
+    animation: score-flow 0.76s cubic-bezier(0.27, 0.83, 0.5, 1);
+  }
+  #game .level-meter::after {
+    content: '';
+    position: absolute;
+    inset: -40% 0;
+    width: 100%;
+    background: linear-gradient(110deg, transparent 35%, #fff9 50%, transparent 65%) -50% 0/35% 100% no-repeat;
+    clip-path: inset(0 calc(100% - var(--filled)) 0 0);
+    animation: glint-flow 2.4s linear infinite;
+  }
+  #game .met .goal-star {
+    animation: star-glow 1.35s infinite alternate;
+  }
+}
+@keyframes score-flow {
+  from {
+    width: var(--before);
+  }
+}
+@keyframes glint-flow {
+  to {
+    background-position: 160% 0;
+  }
+}
+@keyframes star-glow {
+  to {
+    filter: drop-shadow(0 0 0.72em #ffae00) brightness(1.3);
+    scale: 1.06;
+  }
+}
+#game #score {
+  position: absolute;
+  left: 68%;
+  top: 7%;
+  height: 25%;
+  width: 19%;
+  gap: 1cqw;
+  font: 700 1.03cqw/1 Exo;
+  z-index: 2;
+}
+#game #score button {
+  padding: 0;
+  margin: 0;
+  gap: 0.45em;
+  background: none;
+  white-space: nowrap;
+  box-shadow: none;
+  font: inherit;
+  width: auto;
+  color: #ffdd76;
+  border: 0;
+}
+#game #score button span {
+  display: inline;
+}
+#game #score button strong {
+  font: italic 900 1.52em/1 Exo;
+  color: white;
+}
+#game #score :is(.icon, .treasure) {
+  display: none;
+}
+#game header nav {
+  position: absolute;
+  inset: 34% 1.5% auto auto;
+  height: 25%;
+  width: 12%;
+  gap: 0;
+  z-index: 2;
+  justify-content: flex-end;
+}
+#game header nav button {
+  width: 27%;
+  height: 100%;
+  font-size: 0.97cqw;
+}
+#game header nav #paytable {
+  width: 46%;
+}
+#game #paytable .icon {
+  display: none;
+}
+#game #paytable span {
+  display: inline;
+}
+#game header nav .icon {
+  color: white;
+}
+#game main .risk-slot {
+  position: absolute;
+  top: 18%;
+  left: 3%;
+  width: 94%;
+  height: 4%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4cqw;
+  padding: 0;
+  margin: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+#game main .risk-slot > * {
+  pointer-events: auto;
+}
+#game #coach,
+#game #risk,
+#game #active-powers {
+  height: auto;
+  min-height: 0;
+  padding: 0.22em 0.85em;
+  font-size: 1.01cqw;
+  line-height: 1.05;
+  border: 0;
+  border-radius: 0.72em;
+  box-shadow: none;
+  background: #100d30f5;
+  justify-content: center;
+  gap: 0.88em;
+}
+#game #coach button {
+  padding: 0;
+}
+#game #risk :is(span, b, strong, em) {
+  font-size: inherit;
+}
+#game #win-payout {
+  font-size: 1.25cqw;
+}
+#game #console > :is(#tanks, #tasks, #legendary) {
+  top: 22.25%;
+  left: 2.1%;
+  width: 19.65%;
+  height: 50.5%;
+  overflow: hidden;
+  border-radius: 2.45cqw;
+  background:
+    linear-gradient(#160c3f91, #09082af9 26%, #0a0929 78%, #17143e),
+    var(--world) center top/auto 65%;
+  box-shadow: inset 0 0 0 1px #88baff80;
+  padding: 0.7cqw 0.85cqw;
+}
+#game #console > :is(#tasks, #legendary) {
+  left: 78.15%;
+  width: 19.85%;
+}
+#game #legendary {
+  font-size: 1.07cqw;
+}
+#game #legendary h2 {
+  color: #ffde73;
+}
+#game .royal #legendary h2 {
+  color: #96f5ff;
+}
+#game #legendary::before {
+  display: block;
+  border: 0;
+  border-image: none;
+  box-shadow: inset 0 0 2cqw #ff8e1c;
+  filter: none;
+}
+#game .royal #legendary::before {
+  box-shadow: inset 0 0 2cqw #8a47ff;
+}
+#game .panel h2,
+#game #lives {
+  height: 2.45cqw;
+  justify-content: flex-start;
+  font: italic 900 1.55cqw/1 Exo;
+  color: white;
+}
+#game #lives {
+  font-size: 1.2cqw;
+  justify-content: space-between;
+}
+#game #lives strong {
+  font: 700 0.8em/1 Exo;
+}
+#game #lives .berries {
+  font-size: 2.3cqw;
+}
+#game #lives .berries:has(:nth-child(4)) {
+  font-size: 1.6cqw;
+}
+#game #tanks h2 {
+  height: 4.7cqw;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.3em;
+  padding-left: 0.3em;
+}
+#game #tanks h2 > .icon {
+  display: none;
+}
+#game #spin-odds {
+  color: #ffdc68;
+  font: italic 900 1.21cqw/1 Exo;
+  height: auto;
+}
+#game .stack {
+  min-height: 0;
+}
+#game .tank {
+  border: 0;
+  background: none;
+  color: white;
+  box-shadow: none;
+}
+#game .tank .level {
+  width: 72%;
+}
+#game .tank .level strong {
+  font: italic 900 1.64cqw/1 Exo;
+}
+#game .tank .level b {
+  font: 700 1.16cqw/1 Exo;
+}
+#game .reservoir {
+  display: none;
+}
+#game .glass,
+#game .track {
+  border: 0;
+  border-radius: 1em;
+  box-shadow: inset 0 0 0 1px #8295d477;
+  background: #16143e;
+  overflow: hidden;
+}
+#game .task {
+  background: none;
+  border: 0;
+  border-top: 1px solid #9990f04f;
+  box-shadow: none;
+  border-radius: 0;
+  font: 700 1cqw/1 Exo;
+}
+#game .task h4 {
+  font: italic 900 1.22cqw/1.1 Exo;
+  color: white;
+  text-transform: none;
+  -webkit-text-stroke: 0;
+}
+#game .task h4 > .fruit {
+  width: 2.85cqw;
+  float: left;
+  margin-right: 0.46em;
+  filter: drop-shadow(0 0 0.26em var(--juice));
+}
+#game .task .track,
+#game .target .track {
+  height: 0.68cqw;
+}
+#game .track i {
+  background: linear-gradient(#fffb, #fff0 60%, #0002 70%, #fff9), var(--juice);
+  box-shadow: 0 0 0.44em var(--juice);
+  border-radius: 1em;
+}
+#game #console #machine {
+  left: 23.1%;
+  width: 53.8%;
+  top: 22.4%;
+  height: 50.5%;
+  padding: 3.05cqw 1.7cqw 1.45cqw;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  --socket-height: 1.25cqw;
+  --station-height: 4.75cqw;
+}
+#game #board {
+  background: #070525;
+  box-shadow: none;
+  border-radius: 1.55cqw 1.55cqw 0.45cqw 0.45cqw;
+  min-height: 0;
+}
+#game #perks button,
+#game #machine #holds .hold {
+  background: #0b0a2b;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#game #machine #holds .hold {
+  font: italic 900 1.07cqw/1 Exo;
+  box-shadow: inset -1px 0 #b1bbff33;
+}
+#game #machine #holds .hold[aria-pressed='true'],
+#game #machine #holds .confirm-pump {
+  background: #0c5578;
+  color: #fff978;
+}
+#game #console > :is(#soak, #spin-area, #deck) {
+  top: 75.35%;
+  height: 16.05%;
+  padding: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+#game #console #soak {
+  left: 1.95%;
+  width: 22.45%;
+  border-radius: 4cqw 0 0 4cqw;
+}
+#game #console #spin-area {
+  left: 75.6%;
+  width: 22.45%;
+  border-radius: 0 4cqw 4cqw 0;
+}
+#game #console #deck {
+  left: 24.4%;
+  width: 51.2%;
+  padding: 1.3cqw 1.7cqw;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, #060d35f5, #0b0424e8, #240423f9),
+    var(--world) center/cover;
+}
+#game #deck #cost > div,
+#game #deck .line,
+#game #deck #selection {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+#game #deck .line[aria-pressed='false'] {
+  opacity: 0.47;
+}
+#game #deck .line[aria-pressed='true'] {
+  color: #79eaff;
+  filter: drop-shadow(0 0 0.28em #469bff);
+}
+#game #deck .line.juice-line {
+  color: #b4ff4c;
+  filter: drop-shadow(0 0 0.27em #50ff35);
+}
+#game #deck h3 {
+  font: italic 900 1.54cqw/1.3 Exo;
+  justify-content: space-between;
+}
+#game #deck #selection {
+  font-size: 1.2em;
+}
+#game #console .action {
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(105deg, #005fff, #072687);
+  text-shadow: 0 0.1em 0.2em #120342;
+}
+#game #console #spin {
+  background: linear-gradient(105deg, #6a0041, #fa004e);
+  gap: 0.15em;
+}
+#game #console .action:before,
+#game #console .action:after {
+  display: none;
+}
+#game[data-powers]:not([data-powers='']) #console #spin:not(.alt, .pump-preview)::before,
+#game[data-powers]:not([data-powers='']) #console #spin:not(.alt, .pump-preview)::after {
+  display: block;
+}
+#game main:not(.legend-win):has(:is(#active-powers, #risk, #coach):not([hidden])) header .title-art {
+  visibility: visible;
+}
+#game main .risk-slot #active-powers {
+  max-height: 100%;
+  padding-block: 0;
+  gap: 0.45em;
+}
+#game main .risk-slot #active-powers .fruit {
+  width: 1.55em;
+}
+@media (orientation: landscape) {
+  #game main .risk-slot #active-powers {
+    display: flex;
+    flex: 0 1 auto;
+    font-size: 1.06cqw;
+    gap: 1.3em;
+  }
+  #game main .risk-slot #active-powers[hidden],
+  #game main.legend-win .risk-slot #active-powers,
+  #game main .risk-slot:has(#boost-notice) #active-powers {
+    display: none;
+  }
+  #game #active-powers > span {
+    display: flex;
+    align-items: center;
+    gap: 0.32em;
+  }
+  #game main .risk-slot #active-powers span .fruit {
+    display: block;
+  }
+  #game main .risk-slot #active-powers span b {
+    display: none;
+  }
+  #game main .risk-slot #active-powers span small {
+    font-size: 1em;
+  }
+}
+#game #console .action > span {
+  font-family: Exo, sans-serif;
+  text-shadow: 0 0.055em 0.12em #170533;
+}
+#game #console #spin:not(.alt, .pump-preview, .free-spin) > span {
+  font-size: 3.5cqw;
+  letter-spacing: 0;
+  gap: 0.24em;
+}
+#game #console #spin .icon {
+  color: #ffd756;
+}
+#game main footer {
+  inset: 96.25% 0 0;
+  width: 100%;
+  height: 3.75%;
+  justify-content: center;
+  gap: 1.6cqw;
+  font-size: 0.95cqw;
+}
+#game footer button {
+  font-size: inherit;
+}
+#game #tips {
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
+#game #reel-glass {
+  opacity: 0.42;
+}
+#game #skip {
+  z-index: 5;
+}
+#game #machine::before,
+#game #last::after {
+  display: none;
+}
+#game main .icon {
+  background: none;
+}
+#game main .icon path {
+  display: block;
+}
+#game #score button span {
+  position: static;
+  clip-path: none;
+  font: 700 0.94em/1 Exo;
+}
+#game #score.compact {
+  font-size: 0.87cqw;
+}
+#game #console #spin:has(small + small) > span {
+  font-size: 2.55cqw;
+}
+#game #console #spin:has(small + small) {
+  gap: 0;
+  line-height: 1.04;
+}
+#game .tank .level b {
+  color: #fff;
+}
+#game #console .tank .tank-odds {
+  background: none;
+}
+#game .task .planned {
+  background: linear-gradient(180deg, #ffffff33, #ffffff00), color-mix(in srgb, var(--juice) 42%, transparent);
+}
+#game .level-meter,
+#game .task-meter {
+  isolation: isolate;
+}
+#game .goal-star {
+  z-index: 1;
+}
+#game #tanks .glass {
+  background: #121332;
+}
+#game:not(.game-over) main:has(#spin.busy) header {
+  pointer-events: none;
+}
+#game .screen-cue {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+}
+#game .screen-cue[hidden] {
+  display: none;
+}
+@media (orientation: landscape) {
+  #game #tanks .tank {
+    justify-content: space-between;
+    margin: 0;
+    padding: 0 0.36cqw;
+  }
+  #game #tanks .tank .level {
+    width: 75%;
+  }
+  #game #tanks .tank .fruit {
+    width: 3.47cqw;
+    translate: none;
+  }
+  #game #tanks .tank .tank-odds {
+    position: absolute;
+    top: 14%;
+    right: 24%;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    font-size: 0.86cqw;
+  }
+  #game #tanks .tank .level b {
+    font-size: 1.07cqw;
+  }
+  #game #tanks .tank .glass {
+    height: 0.86cqw;
+  }
+  #game #console #tanks .stack {
+    padding: 0;
+  }
+  #game #console .action .pressure {
+    height: auto;
+  }
+  #game #console #deck #lines,
+  #game #console #deck #cost:not([hidden]) {
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: stretch;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #game #console #deck h3 {
+    display: flex;
+    font-size: 1.43cqw;
+    width: 100%;
+    flex-direction: row;
+  }
+  #game #lines > div,
+  #game #cost > div {
+    width: 100%;
+    height: 4cqw;
+  }
+  #game #console #deck .line-map {
+    width: 82%;
+  }
+  #game #console #deck .line {
+    height: 100%;
+    width: 18%;
+  }
+  #game #console #deck #cost > div {
+    font-size: 1.23cqw;
+  }
+  #game #console #spin,
+  #game #console #juice {
+    flex-direction: column;
+  }
+  #game #console .action small {
+    font-size: 1.4cqw;
+  }
+  #game #console #spin:not(.alt, .pump-preview, .free-spin) > span {
+    font-size: 3.4cqw;
+  }
+  #game main footer {
+    font-size: 1.34cqw;
+  }
+}
+#game #run-level > strong {
+  text-transform: none;
+}
+#game #spin-odds {
+  width: auto;
+  white-space: nowrap;
+  position: static;
+}
+@media (orientation: landscape) {
+  #game #tanks .tank .level {
+    flex: 1;
+    margin-left: 0.72cqw;
+    max-width: none;
+  }
+  #game #tanks .tank .level > div:first-child {
+    width: 100%;
+    padding: 0;
+    justify-content: space-between;
+  }
+  #game #tanks .tank .tank-odds {
+    top: 14%;
+    right: 22%;
+    font-size: 0.92cqw;
+  }
+  #game #tanks .tank .level strong {
+    font-size: min(1.7cqw, 5.6cqw / var(--digits));
+  }
+  #game #tanks .tank .glass {
+    width: 100%;
+  }
+}
+#game main[data-show] #run-level,
+#game main[data-show] #score,
+#game main[data-show] nav {
+  pointer-events: none;
+}
+#game #run-level .level-meter::before {
+  transition: width 0.6s ease-out;
+}
+#game main[data-show='royal'] #legendary {
+  background:
+    linear-gradient(180deg, #391389ee, #080629e8),
+    url('../assets/hd/challenges.webp') center bottom/auto 400%;
+}
+#game main[data-show='legendary'] #legendary {
+  background:
+    linear-gradient(180deg, #942400bb, #150728ef),
+    url('../assets/hd/challenges.webp') left 33% / auto 400%;
+}
+#game main[data-show='royal'] .cell.secured:before {
+  filter: hue-rotate(184deg);
+}
+#game #board {
+  isolation: isolate;
+}
+/* Keep the pressure level and fracture warning beside each live tank. */
+#game #console {
+  display: block;
+  position: static;
+  height: 69%;
+  margin: 0;
+  padding: 0;
+}
+#game main::before {
+  content: '';
+  display: block;
+  height: 22.25%;
+}
+#game #run-level.met > em .check {
+  position: absolute;
+  display: inline-block;
+  right: 104%;
+  top: 0;
+  width: 1em;
+  height: 1em;
+  color: var(--gold);
+}
+#game .reservoir {
+  display: block;
+  background: none;
+  box-shadow: none;
+  padding: 0.04em;
+}
+#game .reservoir::after {
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 20%, #fff8, transparent 23% 60%, #aeedff88 69%, #7137fb00 74%);
+}
+#game main.betting #console #spin {
+  color: white;
+  background: linear-gradient(100deg, #40105f, #b00e67);
+}
+#game main.betting #console #spin small {
+  color: #ffe87b;
+}
+#game #console #spin.alt > span {
+  letter-spacing: 0;
+}
+#game main .risk-slot {
+  transform: none;
+}
+#game main .risk-slot:has(#boost-notice) {
+  overflow: visible;
+}
+#game main #boost-notice {
+  position: absolute;
+  left: 50%;
+  top: -200%;
+  translate: -50% -50%;
+  font-size: 0.96cqw;
+}
+@media (orientation: landscape) {
+  #game #tanks .tank .level {
+    margin: 0;
+    --diameter: 1.55cqw;
+  }
+  #game #tanks .tank .level > div:first-child {
+    margin: 0;
+  }
+  #game #tanks .tank .glass {
+    width: calc(100% - 1.86cqw);
+  }
+  #game #tanks .tank .reservoir {
+    right: 0;
+    bottom: -0.32cqw;
+  }
+  #game #tanks .tank .tank-odds {
+    top: 13%;
+    right: 22%;
+  }
+  #game #tanks .tank.forecast .tank-odds {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (height <= 570px) {
+  #game #console .action {
+    justify-content: center;
+    align-items: center;
+  }
+  #game main #boost-notice {
+    font-size: 0.85cqw;
+  }
+}
+#game #win-payout {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+#game main.legend-win:is([data-show='royal'], [data-show='legendary']) ~ #win-payout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32em;
+  font: italic 900 clamp(14px, 2.1vw, 38px) / 1 Exo;
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 3px #100525,
+    0 0 0.45em #120018;
+  isolation: isolate;
+}
+#game #win-payout::before {
+  content: '';
+  position: absolute;
+  inset: 10% 2%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #0c0029ef 8%, #090523aa 37%, transparent 72%);
+}
+#game #win-payout strong {
+  font-size: 1.55em;
+  color: #fff4ab;
+}
+#game #win-payout .fruit {
+  width: 2.1em;
+}
+#game #tanks .tank.hot .reservoir {
+  box-shadow: 0 0 0.4em #ff5031;
+  background: #ffb949;
+}
+#game #run-level .task-meter i.lit {
+  animation: task-glow 0.48s ease-out;
+}
+@keyframes task-glow {
+  0% {
+    scale: 0.88;
+  }
+  50% {
+    scale: 1.16;
+    filter: brightness(1.38);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #game #run-level .task-meter i.lit {
+    animation: none;
+  }
+}
+@media (orientation: portrait) {
+  #game main.legend-win:is([data-show='royal'], [data-show='legendary']) ~ #win-payout {
+    font-size: 4.7vw;
+  }
+}

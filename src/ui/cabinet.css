@@ -671,7 +671,7 @@ h2 .drop {
     0 0 0 .19cqw #070417, 0 .1cqw 0 .32cqw #f8c575, 0 -.1cqw 0 .34cqw #784419;
 }
 .reel {
-  --inset: 2.5%;
+  --inset: 1.8%;
   display: grid;
   grid-template-rows: repeat(3, 1fr);
   position: relative;
@@ -681,8 +681,8 @@ h2 .drop {
   content: '';
   position: absolute;
   inset: 0 var(--inset);
-  border-radius: 5% / 7%;
-  background: url('../assets/cabinet/drum.webp') center / 100% 100% no-repeat;
+  border-radius: 4% / 3%;
+  background: url('../assets/cabinet/satin-drum.webp') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 /* Keep the narrow rail in shadow between the drum edges. */
@@ -693,23 +693,13 @@ h2 .drop {
   width: calc(2 * var(--inset));
   pointer-events: none;
   background:
-    linear-gradient(#03010f, transparent 16%, #f5b5ff40 32%, transparent 41% 80%, #03010f),
-    linear-gradient(90deg, #03010f 10%, #332646 26%, #bfacd3 40%, #564468 52%, #1f1638 62%, #03010f 87%);
+    linear-gradient(#03010f, transparent 26%, #d2e7ff55 44%, transparent 56%, #03010f),
+    linear-gradient(90deg, #020018 10%, #51457a 35%, #aea6de 44%, #241d4d 55%, #020018 85%);
 }
 .cell {
   position: relative;
   border-radius: 0.5cqw;
   min-width: 0;
-}
-.cell:not(:last-child):after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: var(--inset);
-  right: var(--inset);
-  height: max(2px, 1.8%);
-  background: linear-gradient(#050219 40%, #958abd55 58%, transparent);
-  mask-image: linear-gradient(90deg, black, transparent 28% 72%, black);
 }
 .cell:focus-visible {
   outline-offset: -3px;
@@ -1386,14 +1376,13 @@ kbd {
 #lines .line.juice-line::before {
   content: '';
   position: absolute;
-  top: -9%;
-  right: 2%;
-  height: 32%;
+  top: -17%;
+  right: -9%;
+  height: 52%;
   aspect-ratio: 1;
-  border-radius: 0 60% 60% 60%;
-  transform: rotate(45deg);
-  background: radial-gradient(circle at 60% 75%, #f6fff6 9%, #49ff96 29%, #02af67);
-  box-shadow: 0 0 0 1px #003d25, 0 0 .4em #26ff6b;
+  pointer-events: none;
+  background: url('../assets/cabinet/juice-emblem.webp') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #071a0b);
 }
 #lines .line.juice-line[aria-pressed=true] {
   border-color: #8bffab;

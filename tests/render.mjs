@@ -137,7 +137,9 @@ try {
         fits: document.documentElement.scrollHeight === innerHeight &&
           document.documentElement.scrollWidth === innerWidth && rows.at(-1).bottom <= innerHeight + 0.1,
         separate: rows.every((row, i) => !i || row.top >= rows[i - 1].bottom - 0.1),
-        fullWidth: Math.abs(board.width - innerWidth * 0.93 * 0.92) < 1,
+        // The glass spans the full cabinet less the two rim and socket insets.
+        fullWidth: Math.abs(board.width - innerWidth * (0.962 - 2 * 0.0065)) < 1 &&
+          Math.abs(board.x + board.width / 2 - innerWidth / 2) < 1,
         board: [board.x, board.y, board.width, board.height],
       }
     })

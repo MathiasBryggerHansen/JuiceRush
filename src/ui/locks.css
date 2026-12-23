@@ -215,9 +215,14 @@
 #reel-glass {
   position: absolute;
   pointer-events: none;
-  background: url('../assets/cabinet/glass.webp') center / 100% 100% no-repeat;
+  background:
+    url('../assets/cabinet/optical-glass.webp') center / 100% 100% no-repeat,
+    url('../assets/cabinet/visor.webp') center / 100% 100% no-repeat;
+  background-blend-mode: screen;
   mix-blend-mode: screen;
-  opacity: .68;
+  border-radius: 2.2% / 5%;
+  box-shadow: inset 0 0 0 1px #e2edff42, inset 0 4px 8px #9caaff40, inset 0 -3px 6px #eef9ff26;
+  opacity: .8;
 }
 @media (prefers-reduced-motion: no-preference) {
   main:has(#spin.busy, .juicing) ~ #gauges::after {

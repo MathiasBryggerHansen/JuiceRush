@@ -79,14 +79,24 @@ export function renderLevel(g: Game, disabled: boolean) {
   button.classList.toggle('long-score', score.length + goal.length > 11)
   button.classList.toggle('met', met)
   button.style.setProperty('--progress', 100 * (target ? Math.min(1, g.levelScore / target) : g.levelSpins / levelLength) + '%')
+  const ratio = target ? g.levelScore / target : g.levelSpins / levelLength
+  const previous = button.style.getPropertyValue('--filled')
+  button.style.setProperty('--filled', Math.min(100,ratio * 68) + '%')
+  button.style.setProperty('--before', button.dataset.level === String(level) ? previous : '0%')
+  button.dataset.level = String(level)
+  button.closest('main')!.style.setProperty('--world', 'url("' + scene(level).url + '")')
   button.innerHTML = `
     ${target ? `
       <em>${icon(met ? 'check' : 'trophy')} <i>Level </i>score</em>
       <span><strong id="level-score">${score}</strong> / ${goal}</span>
     ` : `<span>${scene(level).name} ${pic(levelFruit(g))}</span>`}
-    <i class="level-meter"></i>
-    <b>${g.hard ? 'Hard' : 'Lv'} ${level}</b>
-    ${tasks ? `<small class="${done ? 'done' : ''}">Tasks ${g.levelTasks}/${tasks}</small>` : ''}
+    <i class="level-meter"><i class="goal-star"></i></i>
+    <b>${g.hard ? 'Hard' : 'Lv'} ${level} <i>${scene(level).name}</i></b>
+    ${met && ratio>1 ? `<i class="surplus">+${amount(g.levelScore-target)} over</i>` : ''}
+    ${tasks ? `<small class="${done ? 'done' : ''}">Tasks <b>${g.levelTasks}/${tasks}</b><i data-caption="${done ? met ? 'Goals met' : 'Complete' : (tasks-g.levelTasks)+' left'}"></i></small>
+      <i class="task-meter ${done?'all':''}" style="--tasks:${100*Math.max(0,Math.min(1,(g.levelTasks-1)/(tasks-1)))}%">
+        ${Array.from({length:tasks},(_,j)=>`<i class="${j<g.levelTasks?'lit':''}"></i>`).join('')}
+      </i>` : ''}
     <strong>${label}</strong>
     ${icon('info')}`
   setWorld(level)

@@ -127,19 +127,19 @@ try {
   assert.match(await page.innerText('.readout'), /Blueberry · Wheel 4.*Tier 5 · 3 above/s)
   await shot('reel-map-upgrades')
   assert.equal(await page.locator('[data-filter=dry]').count(), 0)
-  for (const [width, height, boardWidth, boardHeight] of [
+  for (const [width, height] of [
     [320, 480],
     [320, 568],
     [320, 640],
     [360, 740],
     [390, 844],
-    [568, 320, 331.2, 152.7],
-    [844, 390, 454.7, 205.4],
-    [780, 720, 331.2, 152.7],
-    [1024, 500, 477, 215.5],
-    [960, 540, 477, 215.5],
-    [1000, 600, 501.7, 226.6],
-    [1366, 768, 642.2, 290.1],
+    [568, 320],
+    [844, 390],
+    [780, 720],
+    [1024, 500],
+    [960, 540],
+    [1000, 600],
+    [1366, 768],
     [1280, 800],
   ]) {
     await page.setViewportSize({ width, height })
@@ -152,10 +152,18 @@ try {
         })
     })
     assert(fits, `Game and reel map must fit at ${width}×${height}`)
-    if (boardWidth) {
-      const board = await page.locator('#board').boundingBox()
-      assert(board.width >= boardWidth - 0.1 && board.height >= boardHeight - 0.1,
-        `Reels shrank at ${width}×${height}`)
+    // The left and right displays share the landscape chassis with the reels.
+    const landscape = width > height
+    const cabinetWidth = Math.min(width, height * (landscape ? 1.68 : 0.63))
+    const cabinetHeight = Math.min(height, width * (landscape ? 0.65 : 2.17))
+    const board = await page.locator('#board').boundingBox()
+    assert(board.width >= cabinetWidth * (landscape ? 0.50 : 0.94) &&
+      board.height >= cabinetHeight * (landscape ? 0.345 : 0.225),
+      `Reels shrank at ${width}×${height}`)
+    if (landscape) {
+      const left = await page.locator('#tanks').boundingBox()
+      const right = await page.locator('#tasks').boundingBox()
+      assert(left.x + left.width < board.x && board.x + board.width < right.x)
     }
   }
   await page.click('#close')

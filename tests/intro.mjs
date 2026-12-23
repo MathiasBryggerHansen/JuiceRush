@@ -4,7 +4,7 @@ import { preview, runnerImport } from 'vite'
 import { mkdir } from 'node:fs/promises'
 
 const {
-  module: { createGame },
+  module: { createGame, juiceLine },
 } = await runnerImport('./src/engine/game.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -48,9 +48,11 @@ try {
     if (i === 0) {
       await reload()
       const targets = page.locator('.coached')
-      assert.deepEqual(await targets.evaluateAll((buttons) => buttons.map((b) => b.title)), [
-        'Zigzag', 'Inverted Zigzag',
-      ])
+      // Either coached path can also be the randomly assigned Juice Line.
+      const juice = juiceLine(after)
+      const suffix = ' · Collect visible fruit before spinning. Matches pay juice instead of coins and score.'
+      assert.deepEqual(await targets.evaluateAll((buttons) => buttons.map((b) => b.title)),
+        ['Zigzag', 'Inverted Zigzag'].map((name, i) => name + (juice === i + 3 ? suffix : '')))
       const animations = () => targets.evaluateAll((buttons) => buttons.map((b) => getComputedStyle(b).animationName))
       assert.deepEqual(await animations(), ['none', 'none'])
       await page.emulateMedia({ reducedMotion: 'no-preference' })

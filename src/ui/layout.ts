@@ -1,7 +1,6 @@
 import { FRUITS, LINES, NAMES, RULES } from '../engine/game'
 import { colors, fruitStyle } from '../render/fruit'
-import marquee from '../assets/marquee.webp'
-import pressureGauge from '../assets/pressure-gauge.webp'
+import marquee from '../assets/hd/logo.webp'
 import gameOverArt from '../assets/game-over.webp'
 
 const icons = {
@@ -115,6 +114,7 @@ export function layout() {
         <div id="board">${columns.map((i) => `<div class="reel">${[0, 1, 2].map((r) => `<button data-i="${i}" data-r="${r}" class="cell"></button>`).join('')}</div>`).join('')}</div>
         <div id="perks">${columns.map(i => `<button data-perk="${i}" aria-haspopup="dialog"></button>`).join('')}</div>
         <div id="holds">${columns.map((i) => `<button class="hold" data-i="${i}"></button>`).join('')}</div>
+        <div class="bezel" aria-hidden="true"></div>
       </section>
       <section class="panel" id="tasks">
         <button id="lives" data-open="lives" title="Juice Press rules" aria-haspopup="dialog">
@@ -127,7 +127,10 @@ export function layout() {
       <div id="soak">
         <button class="action" id="juice" aria-pressed="false" aria-controls="holds gauges">
           <span>
-            <img class="pressure" src="${pressureGauge}" alt="" draggable="false">
+            <svg class="pressure" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+              ${Array.from({length:20},(_,i)=>`<path transform="rotate(${-140+i*280/19} 50 50)" stroke="${i<10?'#61faff':i<15?'#ffe059':'#ff5074'}" d="M50 5V16"/>`).join('')}
+              <path d="M32 65L74 31M58 31H74V46" stroke="white"/>
+            </svg>
             <strong>Pump</strong>
           </span>
           ${icon('x')}
@@ -151,10 +154,5 @@ export function layout() {
   <div id="gauges"></div>
   <div id="popups" aria-hidden="true"></div>
   <button id="skip" hidden>Skip</button>`
-  // The tank heading is hidden on phones. Move the same live readout so
-  // odds never take any height from either action or duplicate announcements.
-  const portrait = matchMedia('(orientation: portrait)')
-  const placeOdds = () => el(portrait.matches ? 'footer' : '#tanks h2').append(el('#spin-odds'))
-  placeOdds()
-  portrait.addEventListener('change', placeOdds)
+
 }

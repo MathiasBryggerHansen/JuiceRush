@@ -1,0 +1,565 @@
+import type { Game, Hit, Transfer } from '../engine/game'
+import { levelOf } from '../engine/levels'
+import { colors } from './fruit'
+import { scene } from './world'
+
+const sources = import.meta.glob('../assets/hd/*.webp', { eager: true, import: 'default' }) as Record<
+  string,
+  string
+>
+const pictures = new Map<string, HTMLImageElement>()
+function art(name: string) {
+  const src = sources['../assets/hd/' + name + '.webp'] || name
+  if (!pictures.has(src)) {
+    const img = new Image()
+    img.src = src
+    pictures.set(src, img)
+  }
+  return pictures.get(src)!
+}
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+const frac = (v: number) => v - Math.floor(v)
+const random = (n: number) => frac(19376 * Math.sin(n * 439 + 223))
+const TAU = Math.PI * 2
+const { sin, cos } = Math
+type Brush = CanvasRenderingContext2D
+type Show = 'spin' | 'legendary' | 'royal' | 'jackpot' | 'pump' | 'upgrade'
+const themes: Record<number, number> = { 1: 0, 4: 1, 7: 2, 9: 3 }
+const sides = ['paradise-spin', 'midnight-bloom-spin', 'static-storm-spin', 'eclipse-spin']
+function sprite(
+  g: Brush,
+  name: string,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const img = art(name)
+  if (img.naturalWidth)
+    g.drawImage(img, sx * img.width, sy * img.height, sw * img.width, sh * img.height, x, y, w, h)
+}
+
+function flare(g: Brush, x: number, y: number, r: number, c: string, p: number) {
+  if (p <= 0) return
+  const shade = g.createRadialGradient(x, y, 0, x, y, r)
+  shade.addColorStop(0, c)
+  shade.addColorStop(1, c + '00')
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  g.globalAlpha *= clamp(p)
+  g.fillStyle = shade
+  g.fillRect(x - r, y - r, 2 * r, 2 * r)
+  g.restore()
+}
+
+// Supply the same clock to each pane, with a different phase along the route.
+function spray(g: Brush, w: number, h: number, phase: number, ink: string, down: boolean, burst = false) {
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  const unit = Math.min(w, h)
+  for (let n = 0; n < 65; n++) {
+    const d = frac(phase * (0.8 + random(n + 81) * 0.7) + random(n))
+    const a = TAU * random(n + 22)
+    const x = burst ? w * (0.5 + 0.66 * cos(a) * d) : w * frac(random(n + 13) + 0.03 * sin(5 * d + a))
+    const y = burst ? h * (0.5 + 0.69 * sin(a) * d) : h * (down ? d : 1 - d)
+    const r = unit * (0.003 + 0.013 * random(n + 33))
+    g.globalAlpha = 0.88 * sin(Math.PI * d)
+    g.fillStyle = n % 4 ? ink : '#fff'
+    g.beginPath()
+    g.ellipse(x, y, r * 0.58, r * (down ? 2.45 : 1.12), burst ? a + 1.57 : 0, 0, TAU)
+    g.fill()
+    if (n % 7 === 0) flare(g, x, y, r * 6, ink, 0.68)
+  }
+  g.restore()
+}
+
+function caption(g: Brush, text: string, x: number, y: number, size: number, width: number, ink: string) {
+  g.save()
+  g.font = 'italic 900 ' + size + 'px Exo, sans-serif'
+  g.textAlign = 'center'
+  g.lineJoin = 'round'
+  g.shadowColor = ink
+  g.shadowBlur = size * 0.22
+  g.strokeStyle = '#100729'
+  g.lineWidth = size * 0.135
+  g.strokeText(text, x, y, width)
+  const fill = g.createLinearGradient(0, y - size, 0, y)
+  fill.addColorStop(0, '#fff')
+  fill.addColorStop(0.55, '#ffffee')
+  fill.addColorStop(1, ink)
+  g.fillStyle = fill
+  g.fillText(text, x, y, width)
+  g.restore()
+}
+
+// Independent backing buffers keep even bright additive effects inside the glass.
+class Panel {
+  readonly node = document.createElement('canvas')
+  readonly g = this.node.getContext('2d')!
+  w = 0
+  h = 0
+  constructor() {
+    this.node.hidden = true
+    this.node.className = 'screen-cue'
+    this.node.setAttribute('aria-hidden', 'true')
+    document.querySelector('#gauges')!.before(this.node)
+  }
+  fit(rect: DOMRect, origin: DOMRect, radius: number) {
+    const { width: w, height: h } = rect
+    const scale = Math.min(2, devicePixelRatio, 1800 / Math.max(1, w))
+    this.w = Math.max(1, Math.round(w * scale))
+    this.h = Math.max(1, Math.round(h * scale))
+    if (this.node.width !== this.w) this.node.width = this.w
+    if (this.node.height !== this.h) this.node.height = this.h
+    Object.assign(this.node.style, {
+      left: rect.x - origin.x + 'px',
+      top: rect.y - origin.y + 'px',
+      width: w + 'px',
+      height: h + 'px',
+      borderRadius: radius + 'px',
+    })
+  }
+  draw(alpha: number, paint: (g: Brush, w: number, h: number) => void) {
+    this.node.hidden = alpha <= 0
+    if (this.node.hidden) return
+    this.node.style.opacity = String(clamp(alpha))
+    const g = this.g
+    g.clearRect(0, 0, this.w, this.h)
+    g.save()
+    paint(g, this.w, this.h)
+    g.restore()
+  }
+}
+
+export class Displays {
+  private panels = Array.from({ length: 5 }, () => new Panel())
+  private root = document.querySelector('main')!
+  private portrait = matchMedia('(orientation:portrait)')
+  private reduce = matchMedia('(prefers-reduced-motion:reduce)')
+  private mode?: Show
+  private level = 1
+  private theme = 0
+  private protectedTargets = false
+  private prize = document.querySelector<HTMLElement>('#win-payout')!
+  constructor() {
+    for (const name of ['tracks', 'energy', 'panoramas', 'challenges', 'digital', 'waves', 'eclipse-combo'])
+      art(name)
+    document.querySelector('#gauges')!.before(this.prize)
+    const observer = new ResizeObserver(() => this.resize())
+    for (const el of document.querySelectorAll('#tanks,#tasks,#legendary,header,#deck,#board'))
+      observer.observe(el)
+  }
+  prepare(game: Game) {
+    this.level = levelOf(game)
+    this.theme = themes[this.level] ?? Math.min(3, Math.floor(this.level / 3))
+    art(sides[this.theme])
+  }
+  resize() {
+    const box = (q: string) => document.querySelector(q)!.getBoundingClientRect()
+    const origin = box('#game'),
+      phone = this.portrait.matches
+    const head = box('header'),
+      left = box('#tanks'),
+      board = box('#board'),
+      machine = box('#machine')
+    this.protectedTargets = !document.querySelector<HTMLElement>('#legendary')!.hidden
+    const right = box(this.protectedTargets ? '#legendary' : '#tasks')
+    const keys = box('#deck'),
+      start = box('#soak'),
+      end = box('#spin-area')
+    const deck = new DOMRect(start.left, keys.top, end.right - start.left, end.bottom - keys.top)
+    const r = box('main').width * (phone ? 0.031 : 0.024)
+    Object.assign(this.prize.style, {
+      left: deck.left - origin.left + 'px',
+      top: deck.top - origin.top + 'px',
+      width: deck.width + 'px',
+      height: deck.height + 'px',
+    })
+    const panes = [head, left, board, right, deck]
+    panes.forEach((rect, j) =>
+      this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : j === 4 && !phone ? r * 1.65 : r),
+    )
+    // Pixi also carries legacy ticket particles and win trails between displays.
+    // The mask excludes the metal, allowing just the two installed lamp rails.
+    const path = [head, left, machine, right, deck]
+      .map((p, j) => {
+        const x = p.left - origin.left,
+          y = p.top - origin.top,
+          w = p.width,
+          h = p.height
+        const k = Math.min(r * (j === 4 && !phone ? 1.65 : 1), h / 2, w / 2)
+        return (
+          'M' +
+          (x + k) +
+          ' ' +
+          y +
+          'H' +
+          (x + w - k) +
+          'q' +
+          k +
+          ' 0 ' +
+          k +
+          ' ' +
+          k +
+          'V' +
+          (y + h - k) +
+          'q0 ' +
+          k +
+          ' ' +
+          -k +
+          ' ' +
+          k +
+          'H' +
+          (x + k) +
+          'q' +
+          -k +
+          ' 0 ' +
+          -k +
+          ' ' +
+          -k +
+          'V' +
+          (y + k) +
+          'q0 ' +
+          -k +
+          ' ' +
+          k +
+          ' ' +
+          -k +
+          'Z'
+        )
+      })
+      .join('')
+    for (const layer of document.querySelectorAll<HTMLElement>('#stage,#popups'))
+      layer.style.clipPath = 'path("' + path + '")'
+  }
+  clear() {
+    this.panels.forEach((p) => (p.node.hidden = true))
+    this.mode = undefined
+    delete this.root.dataset.show
+  }
+  private start(mode: Show) {
+    if (this.reduce.matches) {
+      this.clear()
+      return false
+    }
+    if (this.mode !== mode) {
+      this.mode = mode
+      this.root.dataset.show = mode
+      this.resize()
+    }
+    return true
+  }
+  roll(mode: 'spin' | 'legendary' | 'royal' | 'upgrade', t: number, beat: number, won = false) {
+    if (!this.start(mode)) return
+    const [top, left, board, right, deck] = this.panels
+    const royal = mode === 'royal',
+      special = royal || mode === 'legendary'
+    const phone = this.portrait.matches
+    const row = royal ? 2 : 0
+    const ink = royal ? '#50cdff' : special ? '#ffb223' : ['#4ef6ff', '#28ffbf', '#ff3379', '#ffad45'][this.theme]
+    const ending = t >= 1,
+      success = ending && won
+    const fade = clamp(t * 9) * clamp(((special ? 1.46 : 1) - t) * 7)
+    const pulse = 0.5 + 0.5 * cos(TAU * beat)
+    const bright = success ? 1 : clamp(t) * (0.36 + 0.45 * pulse)
+    const phase = t * (special ? 3.5 : 1.15)
+    const sceneArt = scene(this.level)
+    top.draw(fade, (g, w, h) => {
+      g.fillStyle = '#080326'
+      g.fillRect(0, 0, w, h)
+      if (special) {
+        const scale = phone ? 0.49 : 1
+        const rise = royal ? Math.pow(1 - clamp(t * 2.9), 2) : 0
+        sprite(g, 'challenges', 0, (row + 1.018) / 4, 1, 0.237, 0, 0, w, h)
+        g.save()
+        g.globalAlpha = clamp(t * 6)
+        sprite(g, 'challenges', 0.5 - scale / 2, (row + 0.015) / 4, scale, 0.23 + 0.014, 0, rise * h, w, h)
+        g.restore()
+        flare(g, w / 2, h * 0.67, h * 0.97, ink, bright * 0.34)
+        const title = success
+          ? royal
+            ? 'ROYAL WIN'
+            : 'LEGENDARY WIN'
+          : ending
+            ? 'MISSED'
+            : royal
+              ? 'ROYAL'
+              : 'LEGENDARY'
+        if (!phone) {
+          caption(g, title, w * 0.17, h * 0.65, h * 0.43, w * 0.28, ink)
+          caption(
+            g,
+            success ? 'BOTH TARGETS' : ending ? 'FINAL COUNT' : 'CHALLENGE',
+            w * 0.83,
+            h * 0.65,
+            h * 0.4,
+            w * 0.28,
+            ink,
+          )
+        } else caption(g, title, w / 2, h * 0.93, h * 0.22, w * 0.91, ink)
+      } else {
+        const crop = phone ? 0.32 : 1
+        if (themes[this.level] !== undefined)
+          sprite(g, 'panoramas', 0.5 - crop / 2, this.theme * 0.2 + 0.004, crop, 0.19, 0, 0, w, h)
+        else sprite(g, sceneArt.url, 0, 0.24 + 0.09 * t, 1, phone ? 0.53 : 0.28, 0, 0, w, h)
+        if (mode === 'upgrade') caption(g, 'UPGRADE SPIN', w / 2, h * 0.7, h * 0.52, w * 0.82, ink)
+        if (this.level >= 6) {
+          const distortion = Math.max(0, sin(24 * t)) ** 5
+          for (let k = 0; k < distortion * 14; k++) {
+            const y = random(k + Math.floor(t * 40)) * h
+            g.drawImage(g.canvas, 0, y, w, h * 0.04, (random(k + 5) - 0.5) * w * 0.15, y, w, h * 0.04)
+          }
+        }
+      }
+      spray(g, w, h, phase, ink, royal, success)
+    })
+    for (const [j, panel] of [left, right].entries()) {
+      const keep = j === 1 && this.protectedTargets
+      panel.draw(fade * (keep ? 0.095 : 1), (g, w, h) => {
+        g.fillStyle = '#090427'
+        g.fillRect(0, 0, w, h)
+        if (special) {
+          const view = phone ? 0.58 : 0.145
+          const center = royal ? 0.5 + (j ? 1 : -1) * 0.13 : j ? 0.84 : 0.16
+          const offset = (royal ? 0.025 : 0.045) * sin(phase * 3)
+          sprite(
+            g,
+            'challenges',
+            Math.max(0, Math.min(1 - view, center - view / 2 + offset)),
+            (row + 1.02) / 4,
+            view,
+            0.24,
+            0,
+            0,
+            w,
+            h,
+          )
+        } else if (phone) {
+          sprite(g, sides[this.theme], j ? 0.79 : 0.03, 0.36 + 0.084 * sin(phase * 4), 0.178, 0.16, 0, 0, w / 2, h)
+          g.save()
+          g.translate(w, 0)
+          g.scale(-1, 1)
+          sprite(g, sides[this.theme], j ? 0.79 : 0.03, 0.36 + 0.084 * sin(phase * 4), 0.178, 0.16, 0, 0, w / 2, h)
+          g.restore()
+        } else sprite(g, sides[this.theme], j ? 0.787 : 0.029, 0.243, 0.184, 0.491, 0, 0, w, h)
+        const wave = frac(phase - j * 0.22)
+        flare(g, w * 0.5, h * (royal ? wave : 1 - wave), Math.max(w, h) * 0.69, ink, bright * 0.66)
+        spray(g, w, h, phase + j * 0.37, ink, royal || !!j, success)
+      })
+    }
+    board.draw(fade, (g, w, h) => {
+      const n = royal ? 2 : 1
+      for (let j = 0; j < n; j++) {
+        const x = royal ? w * (0.5 + (j ? 1 : -1) * 0.55 * sin(t * 12)) : w * frac(phase)
+        flare(g, x, h * 0.04, h * 0.56, ink, 0.58 * bright)
+        flare(g, w - x, h, h * 0.49, ink, 0.54 * bright)
+      }
+      if (special) {
+        g.globalAlpha = success ? 0.9 : 0.34
+        spray(g, w, h, phase, ink, royal, success)
+      }
+    })
+    deck.draw(mode === 'upgrade' ? 0 : fade, (g, w, h) => {
+      const a = clamp(t)
+      if (special) {
+        sprite(g, 'challenges', 0, (row + 1.02) / 4, 1, 0.24, 0, 0, w, h)
+        const radius = Math.min(w, h) * (0.42 + 0.16 * bright)
+        for (const s of [-1, 1]) {
+          const x = w * (0.5 + s * (0.44 - 0.42 * a))
+          flare(g, x, h / 2, radius * 1.6, ink, 0.73)
+          for (let j = 0; j < 4; j++) {
+            g.beginPath()
+            g.arc(
+              x,
+              h / 2,
+              radius * (0.42 + 0.2 * j),
+              phase * 5 * s + j * 1.4,
+              phase * 5 * s + j * 1.4 + Math.PI * 1.4,
+            )
+            g.strokeStyle = j % 2 ? ink : '#fff'
+            g.lineWidth = h * 0.018
+            g.stroke()
+          }
+        }
+        spray(g, w, h, phase, ink, royal, success)
+      } else {
+        const crop = phone ? 0.58 : 1
+        sprite(g, 'tracks', 0.5 - crop / 2, 0.2 * this.theme + 0.005, crop, 0.19, 0, 0, w, h)
+        g.save()
+        g.globalCompositeOperation = 'lighter'
+        for (let j = 0; j < 96; j++) {
+          const q = frac(random(j) + t * 3) ** 2
+          const dx = w * cos(j) * 0.81,
+            dy = h * sin(j) * 1.13
+          g.beginPath()
+          g.moveTo(w / 2 + dx * q, h * 0.62 + dy * q)
+          g.lineTo(w / 2 + dx * q * 0.73, h * 0.62 + dy * q * 0.73)
+          g.lineWidth = 1 + q * h * 0.023
+          g.strokeStyle = ink
+          g.globalAlpha = 0.92 * q
+          g.stroke()
+        }
+        g.restore()
+      }
+    })
+  }
+  payout(hit: Hit, t: number, juice: boolean) {
+    if (!this.start('jackpot')) return
+    const a = clamp(t * 9) * clamp((1 - t) * 6)
+    const ink = colors[hit.fruit]
+    this.panels.forEach((p, j) =>
+      p.draw(a * (j === 3 && this.protectedTargets ? 0.18 : 1), (g, w, h) => {
+        if (j === 2) {
+          flare(g, w / 2, h / 2, h, '#ffb11b', 0.18)
+          spray(g, w, h, t, '#ffc041', false, true)
+          return
+        }
+        if (j === 0 || j === 4) {
+          sprite(g, 'energy', 0, j === 0 ? 0.806 : 0.604, 1, 0.19, 0, 0, w, h)
+          caption(
+            g,
+            j === 0
+              ? '+' +
+                  Math.round(hit.paid * (1 - (1 - clamp(t * 2)) ** 3)).toLocaleString('en-US') +
+                  (juice ? ' JUICE' : ' COINS')
+              : hit.length === 7
+                ? 'JACKPOT'
+                : hit.length + ' IN A ROW',
+            w / 2,
+            h * 0.69,
+            h * 0.49,
+            w * 0.88,
+            ink,
+          )
+        } else sprite(g, 'eclipse-combo', j === 1 ? 0.028 : 0.79, 0.25, 0.18, 0.48, 0, 0, w, h)
+        spray(g, w, h, t, '#ffda56', false, true)
+      }),
+    )
+  }
+  pump(moves: Transfer[], t: number, force: number) {
+    if (!this.start('pump')) return
+    const [top, left, board, right, deck] = this.panels
+    const ink = colors[moves[0].fruit],
+      wheel = moves[0].wheel
+    const fade = clamp(t * 10) * clamp((1 - t) * 7)
+    const charge = clamp(t / 0.27)
+    const impact = Math.exp(-(((t - 0.34) / 0.083) ** 2))
+    const phone = this.portrait.matches
+    const jet = (g: Brush, w: number, h: number, offset: number) => {
+      for (const m of moves) {
+        const c = colors[m.fruit],
+          x = (w * (wheel + 0.5)) / 7
+        const u = (t - 0.23 - m.row * 0.032) * 4.5 - offset
+        if (u <= 0 || u >= 1.97) continue
+        const reach = offset < 0 ? 1 : (m.row + 0.5) / 3
+        g.save()
+        g.lineCap = 'round'
+        g.beginPath()
+        for (let k = 0; k <= 32; k++) {
+          const q = clamp(u - 0.94 + (k * 0.94) / 32)
+          const bend = sin(q * Math.PI) * sin(q * 7 + m.row * 2 - t * 29)
+          g.lineTo(x + (m.row - 1) * w * 0.023 * (1 - q) + bend * w * 0.043, q * h * reach)
+        }
+        g.shadowColor = c
+        g.shadowBlur = 14
+        g.lineWidth = w * (0.017 + 0.021 * force)
+        g.strokeStyle = c
+        g.stroke()
+        g.lineWidth *= 0.27
+        g.strokeStyle = '#ffffffc8'
+        g.stroke()
+        flare(g, x, h * reach, Math.min(w, h) * 0.32, c, clamp((u - 0.8) * 4) * clamp((1.94 - u) * 4))
+        g.restore()
+      }
+    }
+    top.draw(fade, (g, w, h) => {
+      sprite(g, 'energy', 0, 0.003, 1, 0.19, 0, 0, w, h)
+      for (const s of [-1, 1]) {
+        const m = moves[s < 0 ? 0 : moves.length - 1],
+          r = h * (0.74 + 0.4 * force)
+        g.save()
+        g.translate(w * (0.5 + s * (0.5 - 0.47 * charge)), h * 0.53)
+        g.scale(-s, 1)
+        sprite(g, 'waves', (m.fruit % 3) / 3, Math.floor(m.fruit / 3) / 2, 1 / 3, 0.5, -r * 0.54, -r * 0.48, r, r)
+        g.restore()
+      }
+      for (const m of moves) {
+        const x = (w * (wheel + 0.5)) / 7
+        const release = clamp((t - 0.18 - m.row * 0.032) * 13)
+        g.save()
+        g.globalAlpha = clamp((0.55 - t) * 8)
+        g.lineWidth = h * (0.08 + 0.088 * force)
+        g.strokeStyle = colors[m.fruit]
+        g.shadowColor = g.strokeStyle
+        g.shadowBlur = 16
+        g.beginPath()
+        g.moveTo(w / 2, h * 0.52)
+        g.quadraticCurveTo(x, h * 0.42, w / 2 + (x - w / 2) * release, h * (0.52 + 0.58 * release))
+        g.stroke()
+        g.lineWidth *= 0.25
+        g.strokeStyle = '#fffd'
+        g.stroke()
+        g.restore()
+      }
+      flare(g, w / 2, h * 0.55, h * 1.45, '#ffcf6a', impact)
+      if (t > 0.62) {
+        const gain = moves.reduce((n, m) => n + m.gained, 0)
+        caption(
+          g,
+          'REEL ' + (wheel + 1) + '   +' + gain + (gain === 1 ? ' TIER' : ' TIERS'),
+          w / 2,
+          h * 0.66,
+          h * 0.36,
+          w * 0.86,
+          ink,
+        )
+      }
+    })
+    board.draw(fade, (g, w, h) => jet(g, w, h, 0))
+    for (const [i, p] of [left, right].entries()) {
+      p.draw(fade * (i && this.protectedTargets ? 0.22 : 1), (g, w, h) => {
+        sprite(g, 'energy', i ? 0.53 : 0, 0.204, 0.47, 0.19, 0, 0, w, h)
+        spray(g, w, h, t * 2, colors[moves[i % moves.length].fruit], !!i, t > 0.51)
+        if (!i && phone) jet(g, w, h, -0.22)
+      })
+    }
+    deck.draw(fade, (g, w, h) => {
+      g.fillStyle = '#0c0526'
+      g.fillRect(0, 0, w, h)
+      for (const side of [-1, 1]) {
+        const r = Math.min(w * 0.265, h * 0.83)
+        g.save()
+        g.translate(w * (0.5 + side * (0.33 - 0.13 * charge)), h / 2)
+        flare(g, 0, 0, r, side < 0 ? '#006eff' : '#de1599', 0.64)
+        g.rotate(side * TAU * (t + force * 5 * t * t))
+        sprite(g, 'digital', side < 0 ? 0 : 1 / 3, 0, 1 / 3, 0.5, -r / 2, -r / 2, r, r)
+        g.restore()
+      }
+      for (const m of moves) {
+        const y = h * (0.25 + 0.25 * m.row)
+        g.beginPath()
+        for (let k = 0; k <= 40; k++) {
+          const q = k / 40
+          g.lineTo(
+            w * (0.5 + (q - 0.5) * (0.5 - 0.26 * charge)),
+            y + h * 0.16 * sin(q * Math.PI) * (random(k + Math.floor(t * 71)) - 0.5),
+          )
+        }
+        g.shadowColor = colors[m.fruit]
+        g.shadowBlur = 12
+        g.lineWidth = 0.039 * h
+        g.strokeStyle = g.shadowColor
+        g.stroke()
+        g.lineWidth *= 0.36
+        g.strokeStyle = 'white'
+        g.stroke()
+      }
+      flare(g, w / 2, h / 2, h, '#ffffba', impact)
+    })
+  }
+}

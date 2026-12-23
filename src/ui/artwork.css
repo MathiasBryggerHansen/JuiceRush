@@ -3,9 +3,7 @@
 :root {
   --violet: url('../assets/cabinet/purple.webp');
   --azure: url('../assets/cabinet/blue.webp');
-  --emerald: url('../assets/cabinet/green.webp');
   --plaque: url('../assets/cabinet/plaque.webp');
-  --porthole: url('../assets/cabinet/globe.webp');
 }
 
 .title-art::before {
@@ -42,23 +40,42 @@ nav .icon {
   height: 1.48em;
 }
 
-#machine::after, .panel::before {
+.bezel, .panel::before {
   content: '';
   pointer-events: none;
   position: absolute;
 }
-#machine::after {
+.bezel {
+  container-type: inline-size;
   inset: 0;
-  border-image: url('../assets/cabinet/housing.webp') 285 355 / 6.05cqw 7.5cqw 5.32cqw / .83cqw;
+}
+/* The 1681 x 936 frame has straight lamp channels at y=44–112 and
+   y=820–892. Measure all four slices against the same width as Pixi. */
+.bezel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-image: url('../assets/cabinet/precision-frame.webp') 250 288 /
+    10.75cqw 14.15cqw 10.55cqw / 1.47cqw .71cqw 1.48cqw stretch round;
+}
+/* Two lengths of pipe keep the bubbles round. Join them with the same
+   ferrule used at the ends of the tubes in the source illustration. */
+.bezel::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - .95cqw);
+  inset-inline: .04cqw;
+  height: 2.1cqw;
+  background: url('../assets/cabinet/ferrule.webp') left / 4.1cqw 100% no-repeat,
+    url('../assets/cabinet/ferrule.webp') right / 4.1cqw 100% no-repeat;
 }
 #machine {
-  box-shadow: 0 .6cqw .15cqw .55cqw #1d0c20, 0 1.2cqw 1.6cqw #12041de6;
+  background: #070421;
+  box-shadow: 0 .36cqw .12cqw .26cqw #1d0c20, 0 .85cqw 1.3cqw #12041de6;
 }
 #board {
-  box-shadow: 0 0 .16cqw .15cqw #090219, 0 0 .12cqw .28cqw #54faff;
-}
-#perks button:not(:has(.prize))::before {
-  background: #100526 var(--porthole) center / contain no-repeat;
+  box-shadow: inset 0 0 .34cqw #030416;
 }
 .panel {
   isolation: isolate;
@@ -107,22 +124,6 @@ nav .icon {
   #lives .berries { font-size: 2.85cqw; }
   #lives .berries:has(:nth-child(4)) { font-size: 1.83cqw; }
 }
-#console .hold {
-  background: var(--violet) center / 100% 100% no-repeat;
-  box-shadow: none;
-  padding-bottom: .12em;
-  gap: .22em;
-}
-#console .hold[aria-pressed='true'], #console .hold.can-juice {
-  background-image: var(--azure);
-}
-#console .hold.confirm-pump {
-  background-image: var(--emerald);
-  color: white;
-}
-#console .hold:disabled:not([aria-pressed='true'],.can-juice) {
-  filter: saturate(.35) brightness(.77);
-}
 #lines .line {
   background: url('../assets/cabinet/violet-key.webp') center / 100% 100% no-repeat;
 }
@@ -131,7 +132,31 @@ nav .icon {
   color: #b8ffff;
 }
 #lines .line.juice-line[aria-pressed='true'] {
-  background: url('../assets/cabinet/lime-key.webp') center / 100% 100% no-repeat;
+  background: url('../assets/cabinet/juice-key.webp') center / 104% 105% no-repeat;
+}
+#deck:has(.juice-line) #cost > div {
+  background: url('../assets/cabinet/juice-rail.webp') center / 100% 100% no-repeat;
+  padding-inline: 5%;
+  text-shadow: 0 1px 2px #001c10;
+  box-shadow: none;
+}
+#deck:has(.juice-line) #cost h3 {
+  justify-content: flex-start;
+}
+#deck:has(.juice-line) #cost h3::before {
+  content: '';
+  height: 1.4em;
+  aspect-ratio: 1;
+  background: url('../assets/cabinet/juice-emblem.webp') center / contain no-repeat;
+}
+#deck:has(.juice-line) #ticket-price { margin-left: auto; }
+@media (orientation: landscape) and (height <= 460px) {
+  #deck:has(.juice-line) #cost h3::before { display: none; }
+  #deck:has(.juice-line) #ticket-price { margin-left: 0; }
+}
+@media (orientation: portrait) {
+  #lines .line.juice-line::before { height: 40%; top: -12%; }
+  #deck:has(.juice-line) #cost > div { padding-block: 1.15cqw 1.75cqw; }
 }
 .line-map {
   width: 69%;
@@ -227,10 +252,6 @@ dialog {
   #lives .berries { font-size: 2.45cqw; }
 }
 @media (orientation: portrait) {
-  #machine::after {
-    border-image-outset: 1.32cqw;
-    border-image-width: 9.9cqw 12.35cqw 8.8cqw;
-  }
   .panel::before { border-image-outset: .8cqw; border-image-width: 4.8cqw; }
   #deck::before { border-image-outset: .8cqw; border-image-width: 3.35cqw 3.9cqw; }
   .action { border-image-outset: .85cqw 1.15cqw 1.1cqw; }

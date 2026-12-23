@@ -67,6 +67,7 @@ export function renderLocks(
   many('#perks button').forEach((button, i) => {
     const w = g.wheels[i]
     button.disabled = busy
+    button.classList.toggle('latched', g.locks.includes(i))
     button.innerHTML = w.module ? upgradeArt(w.module) : ''
     button.title = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w)
     button.setAttribute('aria-label', button.title)

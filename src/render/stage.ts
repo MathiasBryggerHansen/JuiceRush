@@ -32,12 +32,14 @@ import {rulesFor,modifier} from '../engine/levels'
 import { loadLevel, pourSequence } from '../fx/pour'
 import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops } from '../fx/challenge'
-import { juiceBall, stream } from '../fx/stream'
+import { juiceBall } from '../fx/stream'
+import { Displays } from './displays'
 import { infusion, liquid, motionBlur, plasma, shader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
 import { taskCard } from '../ui/hud'
 import { heldMessage } from '../ui/panels'
+import juiceEmblem from '../assets/cabinet/juice-emblem.webp'
 
 type Box = { x: number; y: number; width: number; height: number }
 type BasketFlight = Cell & { f: number; to: Point }
@@ -59,6 +61,7 @@ export class Stage {
   private streams = new Graphics()
   private infusions = colors.map((color) => shader('fruit-infusion', infusion, color))
   private beam = new Graphics()
+  private juiceDrops = indices(7).map(() => new Sprite())
   private halo = new Graphics()
   private glow = new BlurFilter({ quality: 3, kernelSize: 9, resolution: 1 })
   private ambient = shader('liquid-sky', plasma, '#ffffff', 0, 0.28)
@@ -88,6 +91,7 @@ export class Stage {
   private mask = new Graphics()
   private fx: Effects
   private lights: Lights
+  private displays = new Displays()
   private opening?: { elapsed: number; complete: () => void }
   private beamTint = 0xffbe1b
   private line = -1
@@ -129,13 +133,21 @@ export class Stage {
       width: innerWidth,
       height: innerHeight,
     })
-    const [textures] = await Promise.all([loadFruitTextures(), renderer, this.lights.load(), this.fx.load()])
+    const drop = new Image()
+    drop.src = juiceEmblem
+    const [textures] = await Promise.all([loadFruitTextures(), renderer, this.lights.load(), this.fx.load(), drop.decode()])
+    const emblem = Texture.from(drop)
+    for (const sprite of this.juiceDrops) {
+      sprite.texture = emblem
+      sprite.anchor.set(.5)
+      sprite.visible = false
+    }
     this.textures = textures
     this.scene.append(this.app.canvas)
     this.sky.filters = [this.ambient.filter]
     this.app.stage.addChild(this.sky, this.camera)
     this.tanks.forEach((t) => this.app.stage.addChild(t.sprite))
-    this.camera.addChild(this.window, this.mask, this.halo, this.beam)
+    this.camera.addChild(this.window, this.mask, this.halo, this.beam, ...this.juiceDrops)
     this.window.mask = this.mask
     this.glow.blendMode = 'add'
     this.halo.filters = [this.glow]
@@ -260,6 +272,7 @@ export class Stage {
     const { clientWidth: w, clientHeight: h } = this.scene
     this.maxResolution = stageResolution(w, h, devicePixelRatio)
     this.app.renderer.resize(w, h, this.quality.resolution(this.maxResolution))
+    this.displays.resize()
     this.sky.width = w
     this.sky.height = h
     const box = this.bounds(this.board)
@@ -280,7 +293,7 @@ export class Stage {
     this.size = Math.min(this.width * 0.88, this.height * 0.96)
     this.glow.strength = this.size * 0.04
     this.glow.padding = Math.ceil(this.glow.strength * 5)
-    this.mask.clear().roundRect(this.x, this.y, box.width, box.height, 10).fill(0xffffff)
+    this.mask.clear().roundRect(this.x, this.y, box.width, box.height, box.width * .022).fill(0xffffff)
     this.tanks.forEach((tank, i) => {
       const b = (tank.box = this.bounds(this.tankEls[i]))
       tank.sprite.position.set(b.x, b.y)
@@ -410,6 +423,7 @@ export class Stage {
         this.active = undefined
         this.finish = undefined
         this.streams.clear()
+        this.displays.clear()
         cabinet.style.removeProperty('--charge')
         this.fx.stop()
         this.power = 0
@@ -423,6 +437,7 @@ export class Stage {
         ease: 'none',
         onUpdate: () => {
           const time = clock.age
+          this.displays.pump(moves, time / duration, peak)
           const ramp = Math.min(1, time / reveal)
           const fade = Math.min(1, Math.max(0, (end + 0.49 - time) / 0.49))
           this.power = peak * ramp ** 2 * fade
@@ -460,7 +475,6 @@ export class Stage {
             u.uFill = loadLevel(balance)
             u.uForce = time < stop ? -0.5 - force : 0
             this.onBalance(f, balance)
-            stream(this.streams, center(tank.box), p, f, this.size, time - delay, stop - delay, force)
             if (time < arrival) return
             const power = displayTier(wheel, slot(wheel, row))
             update(f, fill, power, power > tier, time >= stop)
@@ -498,6 +512,9 @@ export class Stage {
     this.end = end
     this.halo.clear()
     this.beam.clear()
+    this.juiceDrops.forEach((sprite, i) => {
+      sprite.visible = juice && line >= 0 && i < end - start
+    })
     this.reels.forEach((reel, i) =>
       reel.sprites.forEach((s, j) => {
         // Only dim the rest of the board for a win. Browsing paylines
@@ -523,7 +540,13 @@ export class Stage {
     stroke(g, tint, 1.5, 0.9)
     stroke(g, 0xffffff, 0.56, 1)
     nodes.forEach((p, i) => {
-      const pulse = 0.5 + 0.5 * Math.sin(i * 1.4 - this.elapsed * 6)
+      const pulse = this.reduceMotion.matches ? .5 : 0.5 + 0.5 * Math.sin(i * 1.4 - this.elapsed * 6)
+      const drop = this.juiceDrops[i]
+      if (drop.visible) {
+        drop.position.set(p.x, p.y)
+        drop.width = drop.height = w * (5.8 + pulse)
+        return
+      }
       g.circle(p.x, p.y, w * (1.9 + pulse)).fill({ color: tint, alpha: 0.62 })
       g.circle(p.x, p.y, w * (0.72 + pulse * 0.54)).fill(0xffffff)
     })
@@ -920,6 +943,7 @@ export class Stage {
     const result = after.last!
     this.sync(before)
     const bet = result.gamble
+    this.displays.prepare(before)
     const pending = before.juice.map(
       (n, f) =>
         n + (result.collected?.[f] ?? 0) + (result.flavor?.[f] ?? 0) - result.cost[f] - (bet?.fruit === f && !bet.overflow ? bet.stake : 0),
@@ -931,6 +955,7 @@ export class Stage {
       let celebration: ReturnType<Stage['celebrate']> | undefined
       const done = () => {
         celebration?.end()
+        this.displays.clear()
         this.audio.music.finishWin()
         this.active = undefined
         this.finish = undefined
@@ -1108,6 +1133,20 @@ export class Stage {
       }
       const reveal = spinAt + stop
       tl.call(onReveal, [], reveal)
+      if (!this.reduceMotion.matches && moving) {
+        const mode = bet && !bet.overflow ? bet.royal ? 'royal' : 'legendary'
+          : after.levelRoll ? 'upgrade' : 'spin'
+        const tail = bet && !bet.overflow ? (bet.won ? 7 * beat : .92) : 0
+        const elapsed = { time: 0 }
+        tl.to(elapsed, {
+          time: stop + tail, duration: stop + tail, ease: 'none',
+          onUpdate: () => {
+            const t = !tail || elapsed.time <= stop ? elapsed.time / stop : 1 + .46 * (elapsed.time - stop) / tail
+            this.displays.roll(mode, t, (elapsed.time - stop) / beat, !!bet?.won)
+          },
+          onComplete: () => this.displays.clear(),
+        }, spinAt)
+      }
       const expiryEnd = reveal + (result.expired.length ? 0.65 : 0)
       for (const t of result.expired) {
         const index = before.tasks.findIndex((task) => task.fruit === t.fruit)
@@ -1143,15 +1182,18 @@ export class Stage {
       }
       if (result.combo > 1) {
         tl.call(() => {
-          const top = { x: this.x + 3.5 * this.width, y: this.y - this.size * 0.16 }
+          const top = { x: this.x + 3.5 * this.width, y: this.y + this.size * 0.27 }
           this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
         }, [], cursor)
       }
       // Reconstruct the scoring window before post-spin upgrades change the sources.
       const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
-      // Resolve a combo with one fanfare on the last paying match.
-      const finale = isBigWin(result) ? result.hits.filter((hit) => hit.paid > 0).at(-1) : undefined
+      // Only sort the presentation copy. Never reorder the saved receipt.
       const matches = [...result.hits, ...(result.juiceHits ?? [])]
+      if (isBigWin(result)) matches.sort((a,b) => (b.blocked ? 0 : b.paid) - (a.blocked ? 0 : a.paid))
+      const lead = isBigWin(result) ? matches.find(h => !h.blocked && h.paid > 0) : undefined
+      const finale = lead && matches.filter(h => !h.blocked && h.paid > 0 && h.line !== result.juiceLine).at(-1)
+      let paidCount = 0
       const firstWin = matches.find(hit => !hit.blocked)
       for (const hit of matches) {
         const juice = hit.line === result.juiceLine
@@ -1177,6 +1219,8 @@ export class Stage {
           cursor += 0.83
           continue
         }
+        const pace = paidCount++ === 0 ? 1 : Math.max(.31, .76 ** paidCount)
+        const begin = cursor
         for (let j = start; j < start + length; j++) {
           const s = this.reels[j].sprites[LINES[line][j] + 1]
           tl.call(
@@ -1188,7 +1232,7 @@ export class Stage {
             [],
             cursor,
           )
-          cursor += 0.103
+          cursor += 0.103 * pace
         }
         cursor = this.matchEffects(landed, hit, tl, cursor)
         tl.call(
@@ -1217,7 +1261,15 @@ export class Stage {
           pending[f] += hit.paid
           this.fill(f, pending[f], 1)
         }, [], cursor + 0.4)
-        cursor += 0.76
+        cursor += hit === lead ? 1.14 : .76 * pace
+        if (lead && !bet && !this.reduceMotion.matches && hit.paid > 0) {
+          const progress = { t: 0 }
+          tl.to(progress, {
+            t: 1, duration: cursor - begin, ease: 'none',
+            onUpdate: () => this.displays.payout(hit, progress.t, juice),
+            onComplete: () => this.displays.clear(),
+          }, begin)
+        }
       }
       for (const t of result.completed) {
         if (t.kind !== 'match') continue

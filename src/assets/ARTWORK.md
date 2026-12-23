@@ -1,5 +1,7 @@
 # Juice Rush artwork
 
+The [glass, cabinet, controls and lighting](cabinet/ARTWORK.md) have a separate asset list with generation prompts.
+
 These [local WebP assets](./) were made with the built-in ImageGen tool and encoded as WebP with FFmpeg. The initial fruit sheet was used as the input to the transparency pass. The finished cutouts supplied the reference for the enchanted variants. The landscape was the reference image for the phone composition.
 
 | Asset | Game use |

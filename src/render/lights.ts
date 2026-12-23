@@ -46,31 +46,30 @@ function rimTexture(image: HTMLImageElement) {
 
 // Keep the glass, light spill and moving highlights in separate batches.
 function row(frame: Box, inner: boolean, bulb: Texture, fx: Effects['textures'], glass: Container, glow: Container) {
-  const { path, count, size, inset } = lampRow(frame.width, frame.height, inner)
-  const lamps = Array.from({ length: count }, (_, i) => {
-    const turn = (i + (inner ? 0.5 : 0)) / count
-    const p = path.point(turn)
-    const lens = sprite(glass, bulb, size * .82)
+  const { path, size, inset } = lampRow(frame.width, frame.height, inner)
+  // Keep the continuous chase around the corners, but install bulbs only
+  // on the straight enamel rails, between the tips of the palm leaves.
+  const count = inner ? 36 : 37
+  const lamps = Array.from({ length: count * 2 }, (_, i) => {
+    const bottom = i >= count
+    const x = ((i % count) - (count - 1) / 2) * frame.width * .0196
+    const turn = wrap(bottom ? .5 - x / path.length : x / path.length)
+    const lens = sprite(glass, bulb, size * .78)
     const halo = sprite(glow, fx.flare, size * 2.8)
-    // Leave the palm-shaped corners and the two glass pipes uncovered.
-    const dx = Math.min(p.x, frame.width - p.x)
-    const dy = Math.min(p.y, frame.height - p.y)
-    lens.visible = halo.visible = dx > frame.width * .102 ||
-      (dy > frame.width * .092 && (inner || Math.abs(p.y - frame.height / 2) > frame.height * .18))
-    lens.position.set(frame.x + p.x, frame.y + p.y)
+    lens.position.set(frame.x + frame.width / 2 + x, frame.y + (bottom ? frame.height - inset : inset))
     halo.position.copyFrom(lens.position)
     return { turn, lens, halo }
   })
   const trail = Array.from({ length: 28 }, () => sprite(glow, fx.flare, size))
   const star = sprite(glow, fx.spark, size * 2.45)
-  const top = lamps.filter(({ halo }) => halo.visible && halo.y <= frame.y + inset + 0.5)
+  const top = lamps.slice(0, count)
   // Reflect the top bank into the curved lip of the glass. Both the board
   // inset and the lamp pitch scale with the width of the machine.
   const glints = top.map(({ halo }) => {
-    const image = sprite(glow, fx.flare, size * 1.55)
+    const image = sprite(glow, fx.flare, size * 1.36)
     const x = (halo.x - frame.x) / frame.width - .5
-    image.height = size * .72
-    image.position.set(halo.x, frame.y + frame.width * .04 + size * ((inner ? .55 : 1.05) - 1.5 * x * x))
+    image.height = size * .44
+    image.position.set(halo.x, frame.y + frame.width * .04 + size * ((inner ? .26 : .56) - x * x))
     return { halo, image }
   })
   const beam = { x: 0, y: 0, color: gold, power: 0 }

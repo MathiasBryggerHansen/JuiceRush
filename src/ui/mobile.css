@@ -22,7 +22,6 @@
   header .title-art {
     width: min(35cqw, 64svh);
     left: 50%;
-    translate: -50% 0;
   }
   #run-level {
     top: .35cqw;

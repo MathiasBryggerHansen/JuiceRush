@@ -26,7 +26,7 @@ import {
   type Task,
 } from '../engine/game'
 import { colors } from '../render/fruit'
-import { coin, amount, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
+import { coin, amount, pic, strawberries, bonusDrops, drop, el, icon, lifeCount, many } from './layout'
 import { house, renderCoach } from './coach'
 import { boosts } from '../engine/effects'
 import { durationText, renderBoosts } from './perks'
@@ -135,7 +135,7 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
         : `All selected lines count before the reels move. Each crossing adds one plus the fruit’s own tier. Progress carries over.${extra ? ' Includes +' + extra + ' from tiers, baskets or boosts.' : ''}`
   return `
     <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
-    <h4>${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
+    <h4>${pic(t.fruit)}${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
     <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
     <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
     <div class="task-rewards${t.reward >= 1000 ? ' large-prize' : ''}">
