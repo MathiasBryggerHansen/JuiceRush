@@ -217,7 +217,7 @@
   pointer-events: none;
   background: url('../assets/cabinet/glass.webp') center / 100% 100% no-repeat;
   mix-blend-mode: screen;
-  opacity: .8;
+  opacity: .68;
 }
 @media (prefers-reduced-motion: no-preference) {
   main:has(#spin.busy, .juicing) ~ #gauges::after {

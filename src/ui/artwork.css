@@ -11,7 +11,7 @@
 .title-art::before {
   content: '';
   position: absolute;
-  inset: 3% -10% -30%;
+  inset: 3% -7% -25%;
   z-index: -1;
   background: url('../assets/cabinet/splash.webp') center / 100% 100% no-repeat;
 }
@@ -31,7 +31,7 @@ header nav, #run-level, #score {
 #run-level {
   padding-block: .34em;
 }
-#sound, #restart, #close {
+#sound {
   background-image: url('../assets/cabinet/violet-key.webp');
 }
 #restart, #close {
@@ -41,7 +41,6 @@ nav .icon {
   width: 1.48em;
   height: 1.48em;
 }
-#score .treasure { width: 1.45em; }
 
 #machine::after, .panel::before, .action::before {
   content: '';
@@ -50,7 +49,7 @@ nav .icon {
 }
 #machine::after {
   inset: -.83cqw;
-  border-image: url('../assets/cabinet/housing.webp') 285 355 / 6.05cqw 7.5cqw;
+  border-image: url('../assets/cabinet/housing.webp') 285 355 / 6.05cqw 7.5cqw 5.32cqw;
 }
 #machine {
   box-shadow: 0 .6cqw .15cqw .55cqw #1d0c20, 0 1.2cqw 1.6cqw #12041de6;
@@ -83,14 +82,18 @@ nav .icon {
   background-position: center;
 }
 #tanks h2 { background-image: var(--azure); }
-#lives { background-image: url('../assets/cabinet/ruby-key.webp'); }
+#lives {
+  background-image: url('../assets/cabinet/ruby-key.webp');
+  background-size: 134% 147%;
+  white-space: nowrap;
+}
 #tasks h2, #tanks h2, #lives {
   margin-inline: .5cqw;
 }
-#task-help { gap: .3em; }
+#task-help { gap: .29em; font-size: .86em; }
 @media (orientation: landscape) {
-  #lives { font-size: .99cqw; white-space: nowrap; }
-  #lives .berries { font-size: 2.45cqw; }
+  #lives { padding-inline: .5cqw; font-size: .99cqw; }
+  #lives .berries { font-size: 2.85cqw; }
   #lives .berries:has(:nth-child(4)) { font-size: 1.83cqw; }
 }
 #console .hold {
@@ -117,7 +120,7 @@ nav .icon {
   color: #b8ffff;
 }
 #lines .line.juice-line[aria-pressed='true'] {
-  background-image: url('../assets/cabinet/lime-key.webp');
+  background: url('../assets/cabinet/lime-key.webp') center / 100% 100% no-repeat;
 }
 .line-map {
   width: 69%;
@@ -134,7 +137,7 @@ nav .icon {
   border: none;
 }
 #spin:not(.alt,.pump-preview) > span {
-  font-size: 2.92cqw;
+  font-size: 3.04cqw;
   gap: .19em;
 }
 #spin .icon.spin {
@@ -160,6 +163,18 @@ nav .icon {
 .icon.book { background-position: 0 100%; }
 .icon.sound, .icon.muted { background-position: 50% 100%; }
 .icon.muted { filter: grayscale(1); }
+#sound:has(.muted) {
+  position: relative;
+}
+#sound:has(.muted)::after {
+  content: '';
+  position: absolute;
+  width: 60%;
+  height: max(2px, .19em);
+  transform: rotate(-45deg);
+  background: #ff5675;
+  box-shadow: 0 0 1px #27001c;
+}
 .icon.restart { background-position: 100% 100%; }
 
 dialog {
@@ -175,30 +190,37 @@ dialog {
     content: '';
     position: absolute;
     pointer-events: none;
-    inset: -6.1cqw -4cqw auto;
-    height: 7.6cqw;
+    inset: -5.8cqw -4cqw auto;
+    height: 7.25cqw;
     background: url('../assets/cabinet/flare.webp') left / contain no-repeat,
       url('../assets/cabinet/berry.webp') right / contain no-repeat;
     z-index: -1;
   }
 }
 @media (orientation: landscape) and (max-height: 460px) {
-  #run-level { padding-block: 0; }
+  #run-level { padding-block: 0; font-size: .89cqw; }
+  #run-level .level-meter { height: .2em; }
+  #score, #run-level { border-image-width: 16% 4%; }
+  #score { border-width: 0; }
+  #wallet .treasure { width: 1.48cqw; }
+  #spin:not(.alt, .pump-preview):has(> small:only-of-type) { gap: .7cqw; }
   #spin:not(.alt,.pump-preview) > span { font-size: 2.05cqw; }
   #spin small { font-size: .92cqw; }
 }
 @media (orientation: portrait) {
   #machine::after {
     inset: -1.32cqw;
-    border-image-width: 9.9cqw 12.35cqw;
+    border-image-width: 9.9cqw 12.35cqw 8.8cqw;
   }
   .panel::before { inset: -.8cqw; border-image-width: 4.8cqw; }
   #deck::before { border-image-width: 3.35cqw 3.9cqw; }
   #tasks h2, #lives { margin-inline: 0; }
-  #spin:not(.alt,.pump-preview) > span { font-size: 6.92cqw; }
-  #spin small { font-size: 2.35cqw; }
-  .title-art::before { inset: 0 -7% -9%; }
+  #cost:not(.preview-juice) h3 { font-size: 2.85cqw; }
+  #spin:not(.alt,.pump-preview) > span { font-size: 6.6cqw; }
+  #spin small { font-size: 2.32cqw; }
+  .title-art::before { inset: 0 -6% -6%; }
 }
 @container phone (max-aspect-ratio: 1/2) {
-  .title-art::before { inset: 0 -16% -13%; }
+  .title-art::before { inset: 4% -15% -8%; }
+  #run-level { padding-block: .1em; }
 }
