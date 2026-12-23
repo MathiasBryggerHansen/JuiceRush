@@ -414,6 +414,9 @@
   box-shadow: inset 0 0 0 1px #88baff80;
   padding: 0.7cqw 0.85cqw;
 }
+#game main:not([data-show]) #console > :is(#tanks, #tasks) {
+  background: linear-gradient(#14244b, #09082a 26%, #0a0929 78%, #17143e);
+}
 #game #console > :is(#tasks, #legendary) {
   left: 78.15%;
   width: 19.85%;

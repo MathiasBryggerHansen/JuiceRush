@@ -200,6 +200,11 @@ try {
   await tap('#spin')
   await check('spin')
   await skip()
+  for (const panel of ['#tanks', '#tasks']) {
+    const background = await page.locator(panel).evaluate(el => getComputedStyle(el).backgroundImage)
+    assert.match(background, /^linear-gradient\(/)
+    assert.doesNotMatch(background, /url\(/, panel + ' should have no scenery when idle')
+  }
   assert.deepEqual(errors, [])
   console.log('Pump, spin, rotation, touch, cleanup and save checks passed.')
 } finally {
