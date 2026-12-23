@@ -1092,6 +1092,8 @@ export class Stage {
           () => {
             reel.group.filters = []
             reel.blur.uniforms.uForce = 0
+            // Clear the overlay before a sharp symbol begins its landing bounce.
+            this.displays.land(i)
           },
           [],
           spinAt + t,
@@ -1113,7 +1115,6 @@ export class Stage {
               this.paint(i, destination)
               this.audio.stop(i)
               this.lights.land(i)
-              this.displays.land(i)
               if (stops?.[rank + 1]) this.lights.tension = stops[rank + 1].tension
               onLand(i)
               if (baskets?.last === i) baskets.show()

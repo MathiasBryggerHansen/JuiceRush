@@ -1,4 +1,5 @@
 import palms from '../assets/tropic-dusk.webp'
+import verticalPalms from '../assets/tropic-mobile.webp'
 import type { Music } from '../audio/music'
 import { glitchFrame } from '../fx/glitch'
 import { beatPeriod, type LightWave } from '../fx/marquee'
@@ -20,7 +21,12 @@ const names = [
 ]
 export function scene(level: number) {
   const n = level > 9 ? 6 + ((level - 10) % 4) : level
-  return { name: names[n - 1], url: n === 1 ? palms : art['../assets/world-' + n + '.webp'], n }
+  return {
+    name: names[n - 1],
+    url: n === 1 ? palms : art['../assets/world-' + n + '.webp'],
+    portraitUrl: n === 1 ? verticalPalms : art['../assets/world-phone-' + n + '.webp'],
+    n,
+  }
 }
 
 const sky = document.querySelector<HTMLElement>('#sunset')!

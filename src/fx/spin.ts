@@ -1,3 +1,5 @@
+import { mixPlan } from './mix'
+
 export const motions = ['drive', 'tide', 'orbit', 'storm', 'comets', 'warp'] as const
 export type Motion = (typeof motions)[number]
 
@@ -48,7 +50,7 @@ export function spinPlan(seed: number, level: number, turn: number) {
       ? partners[Math.floor(offset * partners.length)]
       : partners[(partners.indexOf(motion) + 1) % partners.length]
   const curl = Math.floor(next() * 3)
-  return { motion, offset, reverse: offset < 0.5, speed, path, partner, curl }
+  return { motion, offset, reverse: offset < 0.5, speed, path, partner, curl, mix: mixPlan(seed, level, turn) }
 }
 
 export type SpinPlan = ReturnType<typeof spinPlan>

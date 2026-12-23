@@ -4,6 +4,7 @@ import type { Game, Hit, Transfer } from '../engine/game'
 import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
 import { scene } from './world'
+import { ScreenMix } from './screenMix'
 
 const sources = import.meta.glob('../assets/hd/*.webp', { eager: true, import: 'default' }) as Record<
   string,
@@ -292,6 +293,7 @@ export class Displays {
   private level = 1
   private theme = 0
   private plan = spinPlan(0, 1, 0)
+  private mix = new ScreenMix()
   private rolling = new Set<number>()
   private protectedTargets = false
   private prize = document.querySelector<HTMLElement>('#win-payout')!
@@ -319,7 +321,7 @@ export class Displays {
     this.plan = spinPlan(game.seed, this.level, game.levelSpins)
     this.rolling = new Set(game.wheels.map((_, i) => i).filter((i) => !game.locks.includes(i)))
     art(world.url)
-    art(world.n <= 5 ? 'horizons' : 'rifts')
+    this.mix.prepare(world.n, world.url, world.portraitUrl, art)
     if (themes[world.n] !== undefined && (this.plan.motion === 'drive' || this.plan.motion === 'storm'))
       art(sides[this.theme])
   }
@@ -343,6 +345,7 @@ export class Displays {
       width: deck.width + 'px',
       height: deck.height + 'px',
     })
+    this.mix.resize({ top: head.height, left: left.height, right: right.height, deck: deck.height })
     const panes = [head, left, board, right, deck]
     panes.forEach((rect, j) =>
       this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : j === 4 && !phone ? r * 1.65 : r),
@@ -406,6 +409,7 @@ export class Displays {
     this.mode = undefined
     delete this.root.dataset.show
     delete this.root.dataset.motion
+    delete this.root.dataset.transition
   }
   private start(mode: Show) {
     if (this.reduce.matches) {
@@ -415,8 +419,13 @@ export class Displays {
     if (this.mode !== mode) {
       this.mode = mode
       this.root.dataset.show = mode
-      if (mode !== 'pump' && mode !== 'jackpot') this.root.dataset.motion = this.plan.motion
-      else delete this.root.dataset.motion
+      if (mode !== 'pump' && mode !== 'jackpot') {
+        this.root.dataset.motion = this.plan.motion
+        this.root.dataset.transition = this.plan.mix.kind
+      } else {
+        delete this.root.dataset.motion
+        delete this.root.dataset.transition
+      }
       this.resize()
     }
     return true
@@ -435,6 +444,7 @@ export class Displays {
     const fade = clamp(t * 9) * clamp(((special ? 1.46 : 1) - t) * 7)
     const pulse = 0.5 + 0.5 * cos(TAU * beat)
     const bright = success ? 1 : clamp(t) * (0.36 + 0.45 * pulse)
+    this.mix.begin(plan, t, phone, this.protectedTargets, mode === 'upgrade', special)
     const phase = t * (special ? 3.5 : 1.15) * plan.speed + plan.offset
     const motion = (g: Brush, w: number, h: number, pane: Pane) => {
       paintMotion(g, w, h, plan, pane, t, ink, special)
@@ -479,9 +489,13 @@ export class Displays {
           )
         } else caption(g, title, w / 2, h * 0.93, h * 0.22, w * 0.91, ink)
       } else {
-        backdrop(g, w, h, 'top', plan, this.level, this.theme, t)
-        motion(g, w, h, 'top')
+        const linked = this.mix.draw(g, w, h, 'top', plan)
+        if (!linked) {
+          backdrop(g, w, h, 'top', plan, this.level, this.theme, t)
+          motion(g, w, h, 'top')
+        }
         if (mode === 'upgrade') caption(g, 'UPGRADE SPIN', w / 2, h * 0.7, h * 0.52, w * 0.82, ink)
+        if (linked) return
         if (this.level >= 6) {
           const distortion = Math.max(0, sin(24 * phase)) ** 5
           for (let k = 0; k < distortion * 14; k++) {
@@ -497,7 +511,10 @@ export class Displays {
       panel.draw(reveal(j ? 'right' : 'left') * (keep ? 0.095 : 1), (g, w, h) => {
         g.fillStyle = '#090427'
         g.fillRect(0, 0, w, h)
+        const linked = !keep && this.mix.draw(g, w, h, j ? 'right' : 'left', plan)
         if (special) {
+          g.save()
+          if (linked) g.globalAlpha = 0.54 + 0.46 * clamp((t - 0.75) * 5)
           const view = phone ? 0.58 : 0.145
           const center = royal ? 0.5 + (j ? 1 : -1) * 0.13 : j ? 0.84 : 0.16
           const offset = (royal ? 0.025 : 0.045) * sin(phase * 3)
@@ -513,7 +530,9 @@ export class Displays {
             w,
             h,
           )
-        } else backdrop(g, w, h, j ? 'right' : 'left', plan, this.level, this.theme, t)
+          g.restore()
+        } else if (linked) return
+        else backdrop(g, w, h, j ? 'right' : 'left', plan, this.level, this.theme, t)
         if (!keep) motion(g, w, h, j ? 'right' : 'left')
         const wave = frac(phase - j * 0.22)
         flare(g, w * 0.5, h * (royal ? wave : 1 - wave), Math.max(w, h) * 0.69, ink, bright * 0.66)
@@ -527,6 +546,7 @@ export class Displays {
       g.beginPath()
       for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
       g.clip()
+      if (plan.mix.extra && !special) this.mix.echo(g, w, h, plan)
       motion(g, w, h, 'board')
       g.restore()
       const n = royal ? 2 : 1
@@ -542,8 +562,12 @@ export class Displays {
     })
     deck.draw(mode === 'upgrade' ? 0 : reveal('deck'), (g, w, h) => {
       const a = clamp(t)
+      const linked = this.mix.draw(g, w, h, 'deck', plan)
       if (special) {
+        g.save()
+        if (linked) g.globalAlpha = 0.54 + 0.46 * clamp((t - 0.75) * 5)
         sprite(g, 'challenges', 0, (row + 1.02) / 4, 1, 0.24, 0, 0, w, h)
+        g.restore()
         const radius = Math.min(w, h) * (0.42 + 0.16 * bright)
         for (const s of [-1, 1]) {
           const x = w * (0.5 + s * (0.44 - 0.42 * a))
@@ -564,7 +588,7 @@ export class Displays {
         }
         spray(g, w, h, phase, ink, royal, success)
         motion(g, w, h, 'deck')
-      } else {
+      } else if (!linked) {
         backdrop(g, w, h, 'deck', plan, this.level, this.theme, t)
         motion(g, w, h, 'deck')
         if (plan.motion !== 'drive') return

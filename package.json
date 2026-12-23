@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run --exclude \".artifacts/**\"",
-    "test:browser": "npm run build && node tests/music.mjs && node tests/soundtrack.mjs && node tests/browser.mjs && node tests/juice-line.mjs && node tests/legendary.mjs && node tests/spin-odds.mjs && node tests/render.mjs && node tests/powers.mjs && node tests/progression.mjs && node tests/guide.mjs && node tests/intro.mjs && node tests/boosts.mjs && node tests/hd-cabinet.mjs && node tests/spin-motion.mjs",
+    "test:browser": "npm run build && node tests/music.mjs && node tests/soundtrack.mjs && node tests/browser.mjs && node tests/juice-line.mjs && node tests/legendary.mjs && node tests/spin-odds.mjs && node tests/render.mjs && node tests/powers.mjs && node tests/progression.mjs && node tests/guide.mjs && node tests/intro.mjs && node tests/boosts.mjs && node tests/hd-cabinet.mjs && node tests/spin-motion.mjs && node tests/transitions.mjs",
     "balance": "node tests/balance.mjs"
   },
   "dependencies": {
