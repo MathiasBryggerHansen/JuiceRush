@@ -1,3 +1,5 @@
+import { spinPlan, type SpinPlan } from '../fx/spin'
+import { paintMotion, accent, type Pane } from './spinMotion'
 import type { Game, Hit, Transfer } from '../engine/game'
 import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
@@ -97,6 +99,151 @@ function caption(g: Brush, text: string, x: number, y: number, size: number, wid
   g.restore()
 }
 
+// The art is cropped inside each atlas cell before motion is applied. Pan across
+// wide scenes on phones; on desktop the side displays see opposite edges.
+function backdrop(
+  g: Brush,
+  w: number,
+  h: number,
+  pane: Exclude<Pane, 'board'>,
+  plan: SpinPlan,
+  level: number,
+  theme: number,
+  t: number,
+) {
+  const { motion, offset, reverse } = plan
+  const world = scene(level),
+    index = world.n - 1
+  const side = pane === 'left' || pane === 'right'
+  const far = pane === 'right'
+  const wide = w / h > 1.3
+  const dx = (reverse ? -1 : 1) * (t - 0.5)
+  const drift = sin(4 * t + offset * TAU)
+  const portal = () => {
+    const width = wide ? (side ? 0.59 : 0.96) : 0.44
+    const height = wide ? Math.max(0.21, Math.min(0.94, (width * 1.52 * h) / w)) : 0.95
+    const x = (1 - width) * (side ? (far ? 0.87 : 0.13) + dx * 0.22 : 0.5)
+    const y = (1 - height) * ((side ? (far ? 0.74 : 0.31) : 0.53) + 0.17 * drift)
+    sprite(
+      g,
+      'portals',
+      ((index % 3) + x + 0.008) / 3,
+      (Math.floor(index / 3) + y + 0.012) / 3,
+      (width - 0.016) / 3,
+      (height - 0.024) / 3,
+      0,
+      0,
+      w,
+      h,
+    )
+  }
+  const horizon = () => {
+    const rows = index < 5 ? 5 : 4
+    const width = Math.min(0.99, Math.max(0.14, w / h / (1.5 * rows))) * (0.92 + 0.07 * drift)
+    const focus = side ? (far ? 0.82 : 0.18) + dx * 0.29 : 0.5 + dx * 0.17
+    sprite(
+      g,
+      index < 5 ? 'horizons' : 'rifts',
+      focus * (1 - width),
+      ((index % 5) + 0.026) / rows,
+      width,
+      0.948 / rows,
+      0,
+      0,
+      w,
+      h,
+    )
+  }
+  const view = () => {
+    const zoom = (wide && side ? 0.61 : 0.98) - 0.19 * t
+    const width = zoom * Math.min(1, (w / h) * 0.61)
+    const height = zoom * Math.min(1, (1.65 * h) / w)
+    const x = side ? (far ? 0.84 : 0.16) + dx * 0.24 : 0.5 + 0.45 * dx
+    sprite(g, world.url, x * (1 - width), (0.42 + 0.24 * drift) * (1 - height), width, height, 0, 0, w, h)
+  }
+  const strip = (name: string, row: number) => {
+    const zoom = 0.99 - 0.11 * t
+    const width = Math.min(1, (w / h) * 0.094) * zoom
+    const height = Math.min(1, (10 * h) / w) * zoom
+    sprite(
+      g,
+      name,
+      (1 - width) * (0.5 + dx * 0.18),
+      0.2 * row + 0.006 + 0.093 * (1 - height),
+      width,
+      0.187 * height,
+      0,
+      0,
+      w,
+      h,
+    )
+  }
+  const hasTrack = themes[world.n] !== undefined
+  const waves = () => {
+    const height = wide ? 0.1 : 0.48
+    const y = 0.245 + (0.49 - height) * (0.5 + 0.43 * drift)
+    sprite(g, sides[theme], far ? 0.789 : 0.031, y, 0.18, height, 0, 0, w, h)
+  }
+  g.fillStyle = '#080326'
+  g.fillRect(0, 0, w, h)
+  if (pane === 'top') {
+    if (motion === 'warp' && hasTrack) strip('tracks', theme)
+    else if (motion === 'drive' && hasTrack) strip('panoramas', theme)
+    else if (motion === 'tide' || motion === 'warp') portal()
+    else if (motion === 'comets') view()
+    else horizon()
+  } else if (pane === 'deck') {
+    switch (motion) {
+      case 'drive':
+        if (hasTrack) strip('tracks', theme)
+        else view()
+        break
+      case 'orbit':
+        strip('energy', 1)
+        break
+      case 'tide':
+        strip('energy', 0)
+        break
+      case 'storm':
+        strip('energy', 2)
+        break
+      case 'comets':
+        portal()
+        break
+      case 'warp':
+        horizon()
+        break
+    }
+  } else {
+    switch (motion) {
+      case 'drive':
+        if (hasTrack) waves()
+        else portal()
+        break
+      case 'tide':
+        horizon()
+        break
+      case 'orbit':
+        wide && !far ? view() : portal()
+        break
+      case 'comets':
+        horizon()
+        break
+      case 'storm':
+        if (wide && far) hasTrack ? waves() : view()
+        else portal()
+        break
+      case 'warp':
+        wide && far ? portal() : view()
+        break
+    }
+  }
+  if (motion === 'storm' || motion === 'warp' || motion === 'comets') {
+    g.fillStyle = motion === 'storm' ? '#10002c82' : '#09042652'
+    g.fillRect(0, 0, w, h)
+  }
+}
+
 // Independent backing buffers keep even bright additive effects inside the glass.
 class Panel {
   readonly node = document.createElement('canvas')
@@ -144,10 +291,21 @@ export class Displays {
   private mode?: Show
   private level = 1
   private theme = 0
+  private plan = spinPlan(0, 1, 0)
+  private rolling = new Set<number>()
   private protectedTargets = false
   private prize = document.querySelector<HTMLElement>('#win-payout')!
   constructor() {
-    for (const name of ['tracks', 'energy', 'panoramas', 'challenges', 'digital', 'waves', 'eclipse-combo'])
+    for (const name of [
+      'tracks',
+      'energy',
+      'panoramas',
+      'portals',
+      'challenges',
+      'digital',
+      'waves',
+      'eclipse-combo',
+    ])
       art(name)
     document.querySelector('#gauges')!.before(this.prize)
     const observer = new ResizeObserver(() => this.resize())
@@ -156,8 +314,17 @@ export class Displays {
   }
   prepare(game: Game) {
     this.level = levelOf(game)
-    this.theme = themes[this.level] ?? Math.min(3, Math.floor(this.level / 3))
-    art(sides[this.theme])
+    const world = scene(this.level)
+    this.theme = themes[world.n] ?? 0
+    this.plan = spinPlan(game.seed, this.level, game.levelSpins)
+    this.rolling = new Set(game.wheels.map((_, i) => i).filter((i) => !game.locks.includes(i)))
+    art(world.url)
+    art(world.n <= 5 ? 'horizons' : 'rifts')
+    if (themes[world.n] !== undefined && (this.plan.motion === 'drive' || this.plan.motion === 'storm'))
+      art(sides[this.theme])
+  }
+  land(wheel: number) {
+    this.rolling.delete(wheel)
   }
   resize() {
     const box = (q: string) => document.querySelector(q)!.getBoundingClientRect()
@@ -241,6 +408,7 @@ export class Displays {
     this.panels.forEach((p) => (p.node.hidden = true))
     this.mode = undefined
     delete this.root.dataset.show
+    delete this.root.dataset.motion
   }
   private start(mode: Show) {
     if (this.reduce.matches) {
@@ -250,6 +418,8 @@ export class Displays {
     if (this.mode !== mode) {
       this.mode = mode
       this.root.dataset.show = mode
+      if (mode !== 'pump' && mode !== 'jackpot') this.root.dataset.motion = this.plan.motion
+      else delete this.root.dataset.motion
       this.resize()
     }
     return true
@@ -261,14 +431,20 @@ export class Displays {
       special = royal || mode === 'legendary'
     const phone = this.portrait.matches
     const row = royal ? 2 : 0
-    const ink = royal ? '#50cdff' : special ? '#ffb223' : ['#4ef6ff', '#28ffbf', '#ff3379', '#ffad45'][this.theme]
+    const plan = this.plan
+    const ink = royal ? '#50cdff' : special ? '#ffb223' : accent(plan.motion)
     const ending = t >= 1,
       success = ending && won
     const fade = clamp(t * 9) * clamp(((special ? 1.46 : 1) - t) * 7)
     const pulse = 0.5 + 0.5 * cos(TAU * beat)
     const bright = success ? 1 : clamp(t) * (0.36 + 0.45 * pulse)
-    const phase = t * (special ? 3.5 : 1.15)
-    const sceneArt = scene(this.level)
+    const phase = t * (special ? 3.5 : 1.15) * plan.speed + plan.offset
+    const motion = (g: Brush, w: number, h: number, pane: Pane) => {
+      g.save()
+      if (special) g.globalAlpha = 0.46
+      paintMotion(g, w, h, plan, pane, special ? t * 2 : t, ink)
+      g.restore()
+    }
     top.draw(fade, (g, w, h) => {
       g.fillStyle = '#080326'
       g.fillRect(0, 0, w, h)
@@ -281,6 +457,7 @@ export class Displays {
         sprite(g, 'challenges', 0.5 - scale / 2, (row + 0.015) / 4, scale, 0.23 + 0.014, 0, rise * h, w, h)
         g.restore()
         flare(g, w / 2, h * 0.67, h * 0.97, ink, bright * 0.34)
+        motion(g, w, h, 'top')
         const title = success
           ? royal
             ? 'ROYAL WIN'
@@ -303,20 +480,18 @@ export class Displays {
           )
         } else caption(g, title, w / 2, h * 0.93, h * 0.22, w * 0.91, ink)
       } else {
-        const crop = phone ? 0.32 : 1
-        if (themes[this.level] !== undefined)
-          sprite(g, 'panoramas', 0.5 - crop / 2, this.theme * 0.2 + 0.004, crop, 0.19, 0, 0, w, h)
-        else sprite(g, sceneArt.url, 0, 0.24 + 0.09 * t, 1, phone ? 0.53 : 0.28, 0, 0, w, h)
+        backdrop(g, w, h, 'top', plan, this.level, this.theme, t)
+        motion(g, w, h, 'top')
         if (mode === 'upgrade') caption(g, 'UPGRADE SPIN', w / 2, h * 0.7, h * 0.52, w * 0.82, ink)
         if (this.level >= 6) {
-          const distortion = Math.max(0, sin(24 * t)) ** 5
+          const distortion = Math.max(0, sin(24 * phase)) ** 5
           for (let k = 0; k < distortion * 14; k++) {
             const y = random(k + Math.floor(t * 40)) * h
             g.drawImage(g.canvas, 0, y, w, h * 0.04, (random(k + 5) - 0.5) * w * 0.15, y, w, h * 0.04)
           }
         }
       }
-      spray(g, w, h, phase, ink, royal, success)
+      if (special || plan.motion === 'drive' || plan.motion === 'orbit') spray(g, w, h, phase, ink, royal, success)
     })
     for (const [j, panel] of [left, right].entries()) {
       const keep = j === 1 && this.protectedTargets
@@ -339,20 +514,22 @@ export class Displays {
             w,
             h,
           )
-        } else if (phone) {
-          sprite(g, sides[this.theme], j ? 0.79 : 0.03, 0.36 + 0.084 * sin(phase * 4), 0.178, 0.16, 0, 0, w / 2, h)
-          g.save()
-          g.translate(w, 0)
-          g.scale(-1, 1)
-          sprite(g, sides[this.theme], j ? 0.79 : 0.03, 0.36 + 0.084 * sin(phase * 4), 0.178, 0.16, 0, 0, w / 2, h)
-          g.restore()
-        } else sprite(g, sides[this.theme], j ? 0.787 : 0.029, 0.243, 0.184, 0.491, 0, 0, w, h)
+        } else backdrop(g, w, h, j ? 'right' : 'left', plan, this.level, this.theme, t)
+        if (!keep) motion(g, w, h, j ? 'right' : 'left')
         const wave = frac(phase - j * 0.22)
         flare(g, w * 0.5, h * (royal ? wave : 1 - wave), Math.max(w, h) * 0.69, ink, bright * 0.66)
-        spray(g, w, h, phase + j * 0.37, ink, royal || !!j, success)
+        if (special || plan.motion === 'drive' || plan.motion === 'tide')
+          spray(g, w, h, phase + j * 0.37, ink, royal || !!j, success)
       })
     }
     board.draw(fade, (g, w, h) => {
+      // Artwork can pass through the moving strips, never a held or settled symbol.
+      g.save()
+      g.beginPath()
+      for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
+      g.clip()
+      motion(g, w, h, 'board')
+      g.restore()
       const n = royal ? 2 : 1
       for (let j = 0; j < n; j++) {
         const x = royal ? w * (0.5 + (j ? 1 : -1) * 0.55 * sin(t * 12)) : w * frac(phase)
@@ -387,13 +564,15 @@ export class Displays {
           }
         }
         spray(g, w, h, phase, ink, royal, success)
+        motion(g, w, h, 'deck')
       } else {
-        const crop = phone ? 0.58 : 1
-        sprite(g, 'tracks', 0.5 - crop / 2, 0.2 * this.theme + 0.005, crop, 0.19, 0, 0, w, h)
+        backdrop(g, w, h, 'deck', plan, this.level, this.theme, t)
+        motion(g, w, h, 'deck')
+        if (plan.motion !== 'drive') return
         g.save()
         g.globalCompositeOperation = 'lighter'
         for (let j = 0; j < 96; j++) {
-          const q = frac(random(j) + t * 3) ** 2
+          const q = frac(random(j) + phase * 3) ** 2
           const dx = w * cos(j) * 0.81,
             dy = h * sin(j) * 1.13
           g.beginPath()

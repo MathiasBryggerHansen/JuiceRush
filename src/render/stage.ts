@@ -376,6 +376,7 @@ export class Stage {
   }
   sync(g: Game, animate = false) {
     this.opening = undefined
+    this.displays.prepare(g)
     if (animate && !this.reduceMotion.matches) this.lights.play('pour', 1.2)
     else this.lights.play('idle')
     this.game = g
@@ -943,7 +944,6 @@ export class Stage {
     const result = after.last!
     this.sync(before)
     const bet = result.gamble
-    this.displays.prepare(before)
     const pending = before.juice.map(
       (n, f) =>
         n + (result.collected?.[f] ?? 0) + (result.flavor?.[f] ?? 0) - result.cost[f] - (bet?.fruit === f && !bet.overflow ? bet.stake : 0),
@@ -1113,6 +1113,7 @@ export class Stage {
               this.paint(i, destination)
               this.audio.stop(i)
               this.lights.land(i)
+              this.displays.land(i)
               if (stops?.[rank + 1]) this.lights.tension = stops[rank + 1].tension
               onLand(i)
               if (baskets?.last === i) baskets.show()

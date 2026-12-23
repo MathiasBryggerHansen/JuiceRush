@@ -4,6 +4,8 @@ import type { Effects } from '../fx/effects'
 import { drumPulse, heartbeat, lightWave, railFocus, railSweep, titleSweep } from '../fx/marquee'
 import { challengeDuration, victoryBeat } from '../audio/timing'
 import { Sunset } from './sunset'
+import type { Motion } from '../fx/spin'
+import { accent } from './spinMotion'
 
 type Cue = 'idle' | 'intro' | 'spin' | 'challenge' | 'pour' | 'win'
 type Box = { x: number; y: number; width: number; height: number }
@@ -252,12 +254,14 @@ export class Lights {
     const challenge = legendary || this.cue === 'challenge' || winning
     const world = Number(this.level.dataset.level) || 1
     const base = palette[world <= 9 ? world - 1 : 5 + ((world - 10) % 4)]
+    const motion = this.cabinet.dataset.motion as Motion | undefined
     let color = base
     if (this.pourColor !== undefined) color = this.pourColor
     else if (overflow) color = 0xff4056
     else if (challenge) color = royal ? 0xab54ff : 0xff801a
     else if (this.cue === 'win' || this.cabinet.dataset.show === 'jackpot') color = gold
     else if (this.cabinet.dataset.show === 'upgrade') color = 0x58ffbc
+    else if (motion && motion !== 'drive') color = parseInt(accent(motion).slice(1), 16)
     let cycles = this.clock * (challenge ? 0.39 : 0.092)
     let power = challenge ? 0.53 : 0
     if (winning) {
@@ -269,7 +273,8 @@ export class Lights {
           cycles = progress * 2
           break
         case 'spin':
-          cycles = this.age * (0.68 + 0.27 * progress)
+          const rate = motion === 'tide' ? .34 : motion === 'orbit' ? .46 : motion === 'warp' ? .88 : .68
+          cycles = this.age * (rate + 0.27 * progress) + (motion === 'comets' ? .5 : 0)
           break
         case 'challenge':
           cycles = this.age * (0.86 - 0.34 * progress)
