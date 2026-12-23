@@ -553,26 +553,34 @@
   background: #0c5578;
   color: #fff978;
 }
-#game #console > :is(#soak, #spin-area, #deck) {
+/* A single lens surrounds the two action keys and the payline readout. */
+#game #console #controls {
   top: 75.35%;
+  left: 1.95%;
+  width: 96.1%;
   height: 16.05%;
+  display: grid;
+  grid-template: 'pump lines spin' minmax(0, 1fr) / 1fr 2.28fr 1fr;
+  overflow: hidden;
+  border-radius: 4cqw;
+  background: #070a22;
+}
+#game #console #controls > * {
   padding: 0;
   box-shadow: none;
-  overflow: hidden;
+  border-radius: 0;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
 }
 #game #console #soak {
-  left: 1.95%;
-  width: 22.45%;
-  border-radius: 4cqw 0 0 4cqw;
+  grid-area: pump;
 }
 #game #console #spin-area {
-  left: 75.6%;
-  width: 22.45%;
-  border-radius: 0 4cqw 4cqw 0;
+  grid-area: spin;
 }
 #game #console #deck {
-  left: 24.4%;
-  width: 51.2%;
+  grid-area: lines;
   padding: 1.3cqw 1.7cqw;
   border-radius: 0;
   background:
@@ -609,13 +617,57 @@
   border: 0;
   border-image: none;
   border-radius: 0;
-  box-shadow: none;
-  background: linear-gradient(105deg, #005fff, #072687);
+  align-self: stretch;
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  background:
+    radial-gradient(ellipse at 18% 110%, #00bfff80, transparent 70%), linear-gradient(110deg, #0067ff, #082380);
+  box-shadow: inset 0 1px #bdeaff45;
   text-shadow: 0 0.1em 0.2em #120342;
 }
 #game #console #spin {
-  background: linear-gradient(105deg, #6a0041, #fa004e);
+  background:
+    radial-gradient(ellipse at 82% 110%, #ff53499c, transparent 70%), linear-gradient(70deg, #810440, #f50457);
   gap: 0.15em;
+}
+#game #console .action.coached:not(:focus-visible) {
+  outline-offset: -2px;
+  --pulse-inset: -2px;
+}
+#game #console #juice[aria-pressed='true'] {
+  filter: none;
+  box-shadow: inset 0 0 0 2px #76faff;
+}
+#game #console .action:active:enabled {
+  filter: brightness(1.25);
+}
+#game #console .action:active:enabled > span {
+  scale: 0.95;
+}
+#game #console #juice {
+  font-size: 3.5cqw;
+}
+#game #console #juice > span {
+  font-size: inherit;
+}
+#game #console #juice .pressure {
+  width: 1.26em;
+  height: 1.26em;
+}
+#game #console #juice .x {
+  top: 50%;
+  right: 4%;
+  translate: 0 -50%;
+  font-size: 0.56em;
+}
+#game #console #spin.pump-preview > span {
+  font-size: min(7.6cqw, 30cqh);
+}
+#game #console #spin.pump-preview > small {
+  font-size: min(5.5cqw, 24cqh);
 }
 #game #console .action:before,
 #game #console .action:after {
@@ -837,6 +889,7 @@
   #game #console .action small {
     font-size: 1.4cqw;
   }
+  #game #console #juice,
   #game #console #spin:not(.alt, .pump-preview, .free-spin) > span {
     font-size: 3.4cqw;
   }
@@ -1062,7 +1115,9 @@
   contain: paint;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #machine .reel-rail { transition: color .16s ease-out; }
+  #machine .reel-rail {
+    transition: color 0.16s ease-out;
+  }
 }
 #machine .reel-rail.upper {
   top: 2.85%;

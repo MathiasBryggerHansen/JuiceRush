@@ -1,5 +1,5 @@
-import { spinPlan, type SpinPlan } from '../fx/spin'
-import { paintMotion, accent, type Pane } from './spinMotion'
+import { spinPlan, type Pane, type SpinPlan } from '../fx/spin'
+import { paintMotion, accent } from './spinMotion'
 import type { Game, Hit, Transfer } from '../engine/game'
 import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
@@ -309,7 +309,7 @@ export class Displays {
       art(name)
     document.querySelector('#gauges')!.before(this.prize)
     const observer = new ResizeObserver(() => this.resize())
-    for (const el of document.querySelectorAll('#tanks,#tasks,#legendary,header,#deck,#board'))
+    for (const el of document.querySelectorAll('#tanks,#tasks,#legendary,header,#controls,#board'))
       observer.observe(el)
   }
   prepare(game: Game) {
@@ -335,10 +335,7 @@ export class Displays {
       board = box('#board')
     this.protectedTargets = !document.querySelector<HTMLElement>('#legendary')!.hidden
     const right = box(this.protectedTargets ? '#legendary' : '#tasks')
-    const keys = box('#deck'),
-      start = box('#soak'),
-      end = box('#spin-area')
-    const deck = new DOMRect(start.left, keys.top, end.right - start.left, end.bottom - keys.top)
+    const deck = box('#controls')
     const r = box('main').width * (phone ? 0.031 : 0.024)
     Object.assign(this.prize.style, {
       left: deck.left - origin.left + 'px',
@@ -440,12 +437,14 @@ export class Displays {
     const bright = success ? 1 : clamp(t) * (0.36 + 0.45 * pulse)
     const phase = t * (special ? 3.5 : 1.15) * plan.speed + plan.offset
     const motion = (g: Brush, w: number, h: number, pane: Pane) => {
-      g.save()
-      if (special) g.globalAlpha = 0.46
-      paintMotion(g, w, h, plan, pane, special ? t * 2 : t, ink)
-      g.restore()
+      paintMotion(g, w, h, plan, pane, t, ink, special)
     }
-    top.draw(fade, (g, w, h) => {
+    const reveal = (pane: Pane) => {
+      if (special) return fade
+      const delay = plan.path.indexOf(pane) * 0.033
+      return clamp((t - delay) * 9) * clamp((1 - t - (0.132 - delay)) * 7)
+    }
+    top.draw(reveal('top'), (g, w, h) => {
       g.fillStyle = '#080326'
       g.fillRect(0, 0, w, h)
       if (special) {
@@ -495,7 +494,7 @@ export class Displays {
     })
     for (const [j, panel] of [left, right].entries()) {
       const keep = j === 1 && this.protectedTargets
-      panel.draw(fade * (keep ? 0.095 : 1), (g, w, h) => {
+      panel.draw(reveal(j ? 'right' : 'left') * (keep ? 0.095 : 1), (g, w, h) => {
         g.fillStyle = '#090427'
         g.fillRect(0, 0, w, h)
         if (special) {
@@ -522,7 +521,7 @@ export class Displays {
           spray(g, w, h, phase + j * 0.37, ink, royal || !!j, success)
       })
     }
-    board.draw(fade, (g, w, h) => {
+    board.draw(reveal('board'), (g, w, h) => {
       // Artwork can pass through the moving strips, never a held or settled symbol.
       g.save()
       g.beginPath()
@@ -541,7 +540,7 @@ export class Displays {
         spray(g, w, h, phase, ink, royal, success)
       }
     })
-    deck.draw(mode === 'upgrade' ? 0 : fade, (g, w, h) => {
+    deck.draw(mode === 'upgrade' ? 0 : reveal('deck'), (g, w, h) => {
       const a = clamp(t)
       if (special) {
         sprite(g, 'challenges', 0, (row + 1.02) / 4, 1, 0.24, 0, 0, w, h)

@@ -34,6 +34,28 @@ const skip = async () => {
   await page.waitForSelector('main:not([data-show])')
   await page.waitForSelector('.screen-cue:visible', { state: 'hidden' })
 }
+async function checkControls() {
+  const aligned = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect()
+    const a = box('#juice'),
+      b = box('#spin'),
+      deck = box('#deck')
+    const portrait = matchMedia('(orientation:portrait)').matches
+    const meets = (x, y) => Math.abs(x - y) < 0.1
+    return (
+      meets(a.width, b.width) &&
+      meets(a.top, b.top) &&
+      meets(a.bottom, b.bottom) &&
+      meets(a.bottom, box('#controls').bottom) &&
+      b.bottom <= innerHeight + 1 &&
+      getComputedStyle(document.querySelector('#deck')).boxShadow === 'none' &&
+      (portrait
+        ? meets(a.right, b.left) && meets(deck.bottom, a.top)
+        : meets(a.right, deck.left) && meets(b.left, deck.right))
+    )
+  })
+  assert(aligned, 'Button edges and payline panel must meet without overlap')
+}
 async function check(mode) {
   await page.waitForSelector('main[data-show="' + mode + '"]')
   await page.waitForTimeout(mode === 'pump' ? 530 : 1380)
@@ -61,20 +83,15 @@ async function check(mode) {
         bottom.height < 3
       )
         return false
-      const buttons = [box('#spin'), box('#juice')]
       const logo = box('.logo')
       if (logo.width && Math.abs(logo.x + logo.width / 2 - innerWidth / 2) > 1) return false
-      return (
-        buttons[0].bottom <= innerHeight + 1 &&
-        Math.abs(buttons[0].width - buttons[1].width) < 1 &&
-        Math.abs(buttons[0].height - buttons[1].height) < 1 &&
-        Array.from(document.querySelectorAll('.screen-cue')).every((c) => {
-          const b = c.getBoundingClientRect()
-          return b.x >= 0 && b.y >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1
-        })
-      )
+      return Array.from(document.querySelectorAll('.screen-cue')).every((c) => {
+        const b = c.getBoundingClientRect()
+        return b.x >= 0 && b.y >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1
+      })
     })
     assert(fit)
+    await checkControls()
     if (width === 1280) await shot(mode + '-desktop')
   }
 }
@@ -82,6 +99,7 @@ try {
   await mkdir('.artifacts', { recursive: true })
   await page.goto(process.argv[2] || server.resolvedUrls.local[0])
   await ready()
+  await checkControls()
   await page.evaluate(() =>
     localStorage.setItem('juice-rush.guide', JSON.stringify({ enabled: false, learned: [] })),
   )
@@ -97,6 +115,7 @@ try {
     await load(g)
     await shot(mode + '-offer')
     await tap('#accept')
+    await checkControls()
     await shot(mode + '-stake')
     await tap('#spin')
     const result = spin(g, wager)
@@ -112,8 +131,18 @@ try {
   }
   const g = createGame(52)
   await load(g)
+  for (const q of ['#juice', '#spin']) {
+    await page.hover(q)
+    await page.mouse.down()
+    await page.waitForTimeout(80)
+    await checkControls()
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+  }
   await tap('#juice')
+  await checkControls()
   await tap('.hold')
+  await checkControls()
   await tap('.hold')
   await check('pump')
   await skip()

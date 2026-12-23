@@ -1,12 +1,10 @@
-import type { Motion, SpinPlan } from '../fx/spin'
+import type { Motion, Pane, SpinPlan } from '../fx/spin'
 
 type Brush = CanvasRenderingContext2D
-export type Pane = 'top' | 'left' | 'right' | 'deck' | 'board'
 const { cos, sin, PI } = Math
 const tau = PI * 2
 const fraction = (v: number) => v - Math.floor(v)
 const random = (n: number) => fraction(9614 * sin(n * 42.72 + 137))
-const delay = { top: 0, left: 0.12, board: 0.22, right: 0.32, deck: 0.44 }
 const accents: Record<Motion, string> = {
   drive: '#32eeff',
   tide: '#27f2cb',
@@ -171,25 +169,58 @@ function tunnel(g: Brush, w: number, h: number, t: number, tint: string) {
   }
 }
 
-export function paintMotion(
+// Tapered ribbons unfurl at the handoff. Keep the coils round on
+// tall side screens, but let the tails stretch down the long axis.
+function swirl(g: Brush, w: number, h: number, u: number, offset: number, ink: string, echo: string) {
+  const size = Math.min(w, h)
+  const x = w * (0.5 + 0.21 * sin(offset * tau + u * 3.2))
+  const y = h * (0.5 + 0.17 * cos(offset * tau + u * 3.2))
+  const tight = offset > 0.56
+  const colors = tight ? [ink, echo, '#63eaff'] : [ink, echo]
+  const reach = tight ? 0.91 - 0.61 * u : 0.36 + 0.55 * u
+  const head = tau * (offset + u * (tight ? -0.75 : 1.2))
+  g.save()
+  g.translate(x, y)
+  for (const [arm, color] of colors.entries()) {
+    const a = head + (arm * tau) / colors.length
+    const radius = (q: number) => size * reach * (0.065 + q * q)
+    const point = (q: number, edge: number) => {
+      const angle = a - q * (tight ? 4.8 : 6.9)
+      const r = radius(q) + edge * size * 0.054 * sin(q * PI) ** 2
+      const spread = q * q * 0.58
+      g.lineTo((r + spread * (w - size)) * cos(angle), (r + spread * (h - size)) * sin(angle))
+    }
+    g.beginPath()
+    for (let k = 0; k <= 48; k++) point(k / 48, 0)
+    light(g, color, size * 0.016, 0.93)
+    for (let k = 48; k >= 0; k--) point(k / 48, 1)
+    g.fillStyle = color + '88'
+    g.fill()
+  }
+  const r = size * 0.24
+  const core = g.createRadialGradient(0, 0, 0, 0, 0, r)
+  core.addColorStop(0, 'white')
+  core.addColorStop(0.18, ink)
+  core.addColorStop(1, echo + '00')
+  g.fillStyle = core
+  g.fillRect(-r, -r, 2 * r, 2 * r)
+  g.restore()
+}
+
+function layer(
   g: Brush,
   w: number,
   h: number,
-  plan: SpinPlan,
+  motion: Motion,
   pane: Pane,
-  phase: number,
+  t: number,
+  seed: number,
   ink: string,
+  alpha: number,
 ) {
-  const { motion, offset, reverse, speed } = plan
-  if (motion === 'drive') return
-  const t = phase * speed + offset - delay[pane]
-  const seed = Math.floor(offset * 5000) + Math.floor(delay[pane] * 100)
+  if (alpha < 0.025) return
   g.save()
-  g.globalCompositeOperation = 'lighter'
-  if (reverse !== (pane === 'right' && motion !== 'comets')) {
-    g.translate(w, 0)
-    g.scale(-1, 1)
-  }
+  g.globalAlpha *= alpha
   if (pane === 'board') {
     // A soft edge glow follows the motion across the moving columns.
     const clip = g.createLinearGradient(0, 0, 0, h)
@@ -198,7 +229,7 @@ export function paintMotion(
     clip.addColorStop(0.83, ink + '00')
     clip.addColorStop(1, ink + '68')
     g.fillStyle = clip
-    g.globalAlpha = 0.38 + 0.21 * sin(12 * t)
+    g.globalAlpha *= 0.38 + 0.21 * sin(12 * t)
     g.fillRect(0, 0, w, h)
     g.globalAlpha *= 0.79
   }
@@ -209,6 +240,42 @@ export function paintMotion(
   if (motion === 'warp') {
     if (pane === 'deck' || pane === 'top') meteors(g, w, h, t, seed, ink)
     else tunnel(g, w, h, t, ink)
+  }
+  g.restore()
+}
+
+export function paintMotion(
+  g: Brush,
+  w: number,
+  h: number,
+  plan: SpinPlan,
+  pane: Pane,
+  progress: number,
+  ink: string,
+  special: boolean,
+) {
+  const { motion, partner, path, offset, speed } = plan
+  const rank = path.indexOf(pane)
+  const t = progress * speed * (special ? 2 : 1) + offset - rank * 0.11
+  const seed = Math.floor(offset * 5000) + rank * 11
+  // Neighbouring screens overlap, with one dominant foreground at a time.
+  const u = (progress - 0.12 - 0.16 * rank) / 0.42 + 0.5
+  const focus = u > 0 && u < 1 ? sin(PI * u) ** 2 : 0
+  const echo = accent(partner)
+  const curl = rank === plan.curl || (plan.curl === 1 && rank === 4)
+  const blend = rank % 2 === 1 || motion === 'drive'
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  if (plan.reverse !== (pane === 'right' && motion !== 'comets')) {
+    g.translate(w, 0)
+    g.scale(-1, 1)
+  }
+  if (special) g.globalAlpha *= 0.46
+  layer(g, w, h, motion, pane, t, seed, ink, 0.22 + focus * (blend || curl ? 0.23 : 0.78))
+  if (blend) layer(g, w, h, partner, pane, t + 0.38, seed + 79, echo, focus * (curl ? 0.36 : 0.94))
+  if (curl && focus > 0.01) {
+    g.globalAlpha *= focus * (pane === 'board' ? 0.68 : 1)
+    swirl(g, w, h, u, rank === 4 ? 1 - offset : offset, ink, echo)
   }
   g.restore()
 }

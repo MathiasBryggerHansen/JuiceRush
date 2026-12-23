@@ -13,7 +13,7 @@
     );
   }
   #game header,
-  #game #console > :is(#tanks, #tasks, #machine, #legendary, #deck) {
+  #game #console > :is(#tanks, #tasks, #machine, #legendary, #controls) {
     left: 1.9%;
     width: 96.2%;
     box-shadow:
@@ -292,11 +292,14 @@
     height: 17%;
     justify-content: center;
   }
-  #game #console #deck {
+  #game #console #controls {
     top: 83.45%;
-    height: 7.15%;
-    padding: 0.5cqw 2.45cqw;
-    border-radius: 3cqw 3cqw 0 0;
+    height: 13.35%;
+    grid-template: 'lines lines' 53.55% 'pump spin' minmax(0, 1fr) / 1fr 1fr;
+    border-radius: 3.1cqw;
+  }
+  #game #console #deck {
+    padding: 0.78cqw 2.45cqw 0.5cqw;
   }
   #game #deck h3 {
     font-size: 3.1cqw;
@@ -305,22 +308,32 @@
   #game #cost > div {
     height: 6.6cqw;
   }
-  #game #console :is(#soak, #spin-area) {
-    top: 90.6%;
-    height: 6.2%;
-    width: 48.1%;
-  }
-  #game #console #soak {
-    left: 1.9%;
-    border-radius: 0 0 0 3cqw;
-  }
   #game #console #spin-area {
-    left: 50%;
-    border-radius: 0 0 3cqw 0;
+    box-shadow: -1px 0 #c4bfff5e;
   }
-  #game #console #spin:not(.alt, .pump-preview, .free-spin) > span {
-    font-size: 5.7cqw;
-    line-height: 0.96;
+  #game #deck #cost.coached:not(:focus-visible) {
+    outline-offset: -1px;
+    --pulse-inset: -1px;
+    outline-width: 1px;
+    padding-inline: 1.15cqw;
+  }
+  #game #console #juice,
+  #game #console #spin:not(.alt, .pump-preview, .free-spin) > span,
+  #game #console #spin.free-spin > span {
+    font-size: 5.65cqw;
+    line-height: 1;
+  }
+  #game #console #spin:has(.icon.spin):has(> small:only-of-type) {
+    flex-direction: row;
+    gap: 1.9cqw;
+  }
+  #game #console #spin:has(.icon.spin) > small:only-of-type {
+    max-width: 9.8cqw;
+    border-left: 1px solid #ffe4ff6b;
+    padding-left: 1.65cqw;
+    line-height: 1.06;
+    white-space: normal;
+    font-size: 2.17cqw;
   }
   #game #spin small {
     font-size: 2.36cqw;
@@ -364,9 +377,6 @@
   #game #console #spin.alt > span {
     font-size: 4.4cqw;
   }
-  #game #console #spin.pump-preview > span {
-    font-size: 3.32cqw;
-  }
   #game #tanks .tank .tank-odds {
     font-size: 2.53cqw;
   }
@@ -380,13 +390,6 @@
   }
   #game main:not(.legend-win):not(:has(.risk-slot > :not([hidden], #win-payout))) #tanks .tank .fruit {
     width: 8cqw;
-  }
-  #game #console #spin-area,
-  #game #console #soak {
-    box-shadow: 0 1px 3px #010219;
-  }
-  #game #console #deck {
-    padding-top: 0.78cqw;
   }
   #game .tank-odds[hidden] {
     display: none;
@@ -527,8 +530,5 @@
   }
   #game #console #spin.free-spin > span {
     font-size: 4.7cqw;
-  }
-  #game #console #juice .pressure {
-    max-height: 7.7cqw;
   }
 }

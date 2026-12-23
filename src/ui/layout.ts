@@ -126,26 +126,28 @@ export function layout() {
         <h2><button id="task-help" data-open="tasks" aria-haspopup="dialog" title="How Collect and Match tasks work">${icon('tasks')} Active tasks ${icon('info')}</button></h2>
         <div class="stack"></div>
       </section>
-      <div id="soak">
-        <button class="action" id="juice" aria-pressed="false" aria-controls="holds gauges">
-          <span>
-            <svg class="pressure" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-              ${Array.from({length:20},(_,i)=>`<path transform="rotate(${-140+i*280/19} 50 50)" stroke="${i<10?'#61faff':i<15?'#ffe059':'#ff5074'}" d="M50 5V16"/>`).join('')}
-              <path d="M32 65L74 31M58 31H74V46" stroke="white"/>
-            </svg>
-            <strong>Pump</strong>
-          </span>
-          ${icon('x')}
-        </button>
-      </div>
-      <section class="panel" id="deck">
-        <div id="lines"><h3>Paylines <small id="selection"></small></h3>
-          <div>${LINES.map((_, i) => `<button class="line" aria-label="${NAMES[i]} payline" title="${NAMES[i]}" data-line="${i}">${lineMap(i)}</button>`).join('')}</div>
+      <div id="controls">
+        <div id="soak">
+          <button class="action" id="juice" aria-pressed="false" aria-controls="holds gauges">
+            <span>
+              <svg class="pressure" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+                ${Array.from({length:20},(_,i)=>`<path transform="rotate(${-140+i*280/19} 50 50)" stroke="${i<10?'#61faff':i<15?'#ffe059':'#ff5074'}" d="M50 5V16"/>`).join('')}
+                <path d="M32 65L74 31M58 31H74V46" stroke="white"/>
+              </svg>
+              <strong>Pump</strong>
+            </span>
+            ${icon('x')}
+          </button>
         </div>
-        <div id="cost"><h3>Spin cost</h3><div></div></div>
-      </section>
-      <div id="spin-area">
-        <button class="action" id="spin"></button>
+        <section class="panel" id="deck">
+          <div id="lines"><h3>Paylines <small id="selection"></small></h3>
+            <div>${LINES.map((_, i) => `<button class="line" aria-label="${NAMES[i]} payline" title="${NAMES[i]}" data-line="${i}">${lineMap(i)}</button>`).join('')}</div>
+          </div>
+          <div id="cost"><h3>Spin cost</h3><div></div></div>
+        </section>
+        <div id="spin-area">
+          <button class="action" id="spin"></button>
+        </div>
       </div>
     </div>
     <footer><button id="tips"></button><button id="help">${icon('info')} How to play</button><button id="reels" aria-haspopup="dialog">${icon('map')} Reel map</button><em></em><span>${icon('mouse')} Inspect fruit</span><em></em><span><kbd>Space</kbd> Spin</span>

@@ -1,6 +1,17 @@
 export const motions = ['drive', 'tide', 'orbit', 'storm', 'comets', 'warp'] as const
 export type Motion = (typeof motions)[number]
 
+// Each path hands the foreground to a different display. On phones the two
+// side displays are stacked above and below the reels.
+const paths = [
+  ['top', 'left', 'board', 'right', 'deck'],
+  ['right', 'board', 'left', 'deck', 'top'],
+  ['deck', 'right', 'board', 'left', 'top'],
+  ['left', 'top', 'board', 'deck', 'right'],
+  ['board', 'deck', 'left', 'top', 'right'],
+] as const
+export type Pane = (typeof paths)[number][number]
+
 // Shuffle only the artwork. Use the pre-spin counters so even a reload midway
 // through a level preserves the order without reading a stop, payout or game RNG.
 export function spinPlan(seed: number, level: number, turn: number) {
@@ -27,7 +38,17 @@ export function spinPlan(seed: number, level: number, turn: number) {
   const motion = order[turn % motions.length]
   state = seed ^ Math.imul(turn + 1, 0x85ebca6b) ^ Math.imul(level, 0x9e3779b1)
   const offset = next()
-  return { motion, offset, reverse: offset < 0.5, speed: 0.85 + next() * 0.35 }
+  const speed = 0.85 + next() * 0.35
+  const path: readonly Pane[] = paths[((seed >>> 0) + level + 2 * turn) % paths.length]
+  // Pair the five light effects in a cycle so each has a different partner.
+  // Drive has its own speed lines, so it can borrow any of the five.
+  const partners = order.filter((m) => m !== 'drive')
+  const partner =
+    motion === 'drive'
+      ? partners[Math.floor(offset * partners.length)]
+      : partners[(partners.indexOf(motion) + 1) % partners.length]
+  const curl = Math.floor(next() * 3)
+  return { motion, offset, reverse: offset < 0.5, speed, path, partner, curl }
 }
 
 export type SpinPlan = ReturnType<typeof spinPlan>
