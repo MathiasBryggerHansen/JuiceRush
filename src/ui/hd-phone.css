@@ -251,8 +251,22 @@
     display: inline;
     margin-left: 0.5em;
   }
+  /* Share the four rows so a wrapped title moves all three counters together. */
+  @supports (grid-template-rows: subgrid) {
+    #game #console #tasks .stack {
+      grid-template-rows: repeat(4, auto);
+      align-content: space-evenly;
+    }
+    #game #tasks .task {
+      display: grid;
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+    }
+  }
   #game #tasks .task {
-    padding: 0.75cqw 1cqw;
+    padding: 0.16cqw 1cqw;
     font-size: 2.42cqw;
     gap: 0;
     border-left: 1px solid #959aea55;
@@ -264,7 +278,9 @@
   #game #tasks .task h4 {
     font-size: 2.72cqw;
     line-height: 1.02;
-    min-height: 0;
+    height: auto;
+    flex: none;
+    margin-bottom: 0.5cqw;
   }
   #game .task h4 > .fruit {
     width: 6.25cqw;
@@ -275,6 +291,7 @@
     line-height: 1.06;
   }
   #game #tasks .task .task-rewards {
+    padding-top: 0;
     font-size: 2.14cqw;
   }
   #game #tasks .task .task-rewards small {

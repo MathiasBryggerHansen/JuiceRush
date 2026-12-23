@@ -103,6 +103,33 @@ try {
   await page.evaluate(() =>
     localStorage.setItem('juice-rush.guide', JSON.stringify({ enabled: false, learned: [] })),
   )
+  // A three-line objective and three bonus drops compete for the same card height.
+  const tasks = createGame(1)
+  tasks.juice = [8, 10, 30, 12, 24, 6]
+  tasks.tasks[0] = { kind: 'include', fruit: 5, goal: 3, progress: 2, left: 2, reward: 44 }
+  await load(tasks)
+  await page.evaluate(() => document.fonts.ready)
+  const blueberry = page.locator('.task').first()
+  assert.match(await blueberry.locator('h4').textContent(), /Blueberries in one spin/)
+  assert.equal(await blueberry.locator('.bonus-drops .droplet').count(), 3)
+  for (const [width, height] of [
+    [320, 505],
+    [384, 657],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const fits = await blueberry.evaluate((card) => {
+      const title = document.createRange()
+      title.selectNodeContents(card.querySelector('h4'))
+      const counter = card.querySelector('.counter').getBoundingClientRect()
+      const rewards = card.querySelector('.task-rewards').getBoundingClientRect()
+      return (
+        title.getBoundingClientRect().bottom < counter.top &&
+        rewards.bottom <= card.closest('#tasks').getBoundingClientRect().bottom
+      )
+    })
+    assert(fits, 'Task title, progress and prizes must fit at ' + width + '×' + height)
+  }
   for (const [seed, n, mode, roll] of [
     [121, 7, 'royal', 94],
     [52, 1, 'legendary', 19],
