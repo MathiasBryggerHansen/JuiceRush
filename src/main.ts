@@ -212,6 +212,24 @@ async function pour(i: number) {
   }
 }
 
+async function showInstallation() {
+  const id = ++epoch
+  modal().close()
+  save()
+  busy = true
+  renderIdle()
+  audio.chord(4)
+  try {
+    await stage.installUpgrade(game)
+  } finally {
+    if (id === epoch) {
+      busy = false
+      renderIdle()
+      levelPanel(game)
+    }
+  }
+}
+
 async function playUpgrade(stake: number) {
   const before = structuredClone(game)
   if (!spinLevel(game, stake)) return
@@ -577,10 +595,7 @@ document.addEventListener('click', (e) => {
           node.dataset.choice ? Number(node.dataset.choice) : undefined,
         )
       ) {
-        stage.sync(game, true)
-        act()
-        audio.chord(4)
-        return levelPanel(game)
+        return void showInstallation()
       }
     }
   }

@@ -297,6 +297,10 @@ main.overflow-mode #legendary {
     0 0 0.4em #ff4d9e;
   text-transform: uppercase;
 }
+/* The upgrade canvas outlines landed targets with moving liquid. */
+.level-rolling[data-show="upgrade"] .cell.secured {
+  box-shadow: none;
+}
 .level-rolling #cost h3 {
   color: var(--gold);
 }

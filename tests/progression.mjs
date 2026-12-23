@@ -132,7 +132,7 @@ async function checkScore() {
   assert.equal(await hud.locator('span').innerText(), '97,501 / 97,500')
   assert.equal(await hud.locator('small').innerText(), 'Tasks 3/6')
 }
-async function upgrade() {
+async function upgrade(animated = false) {
   assert.equal(await page.locator('[data-stake]').count(), 0)
   await page.waitForSelector('[data-roll="0"]')
   await checkDialog(page)
@@ -140,8 +140,17 @@ async function upgrade() {
   await page.keyboard.press('Escape')
 
   const before = await save()
+  if (animated) await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.click('[data-roll]')
+  if (animated) {
+    await page.waitForSelector('main.level-rolling[data-show="upgrade"]')
+    await page.waitForTimeout(450)
+    assert.equal(await page.locator('.screen-cue:visible').count(), 5)
+    await shot('upgrade-spin')
+  }
   await page.waitForSelector('[data-module]')
+  assert.equal(await page.locator('.screen-cue:visible').count(), 0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await checkDialog(page)
   const rolled=await save()
   assert.equal(rolled.coins,before.coins)
@@ -152,8 +161,16 @@ async function upgrade() {
   await page.click('[data-module]')
   if (await page.locator('[data-focus]').count()) await page.click('[data-focus]')
   await checkDialog(page)
+  if (animated) await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.click('[data-install]:enabled')
+  if (animated) {
+    await page.waitForSelector('main[data-show="upgrade"]')
+    assert.equal((await save()).levelRoll.installed, 0)
+    await page.click('#skip')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+  }
   await page.waitForSelector('[data-card]')
+  assert.equal(await page.locator('.screen-cue:visible').count(), 0)
   await checkDialog(page)
   assert.equal((await save()).wheels[0].module,rolled.levelRoll.options[0])
 }
@@ -210,7 +227,7 @@ try {
     assert.equal(await page.locator('.upgrade-panel .decide button:visible').count(), 2)
     assert.equal(await page.locator('.odds-grid > div:visible').count(), 4)
   }
-  await upgrade()
+  await upgrade(true)
   assert.equal(await page.locator('.perk').count(), 3)
   await shot('cards')
   const labels = await page.locator('.perks').innerText()

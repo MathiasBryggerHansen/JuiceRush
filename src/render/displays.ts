@@ -1,66 +1,19 @@
 import { spinPlan, type Pane, type SpinPlan } from '../fx/spin'
 import { paintMotion, accent } from './spinMotion'
-import type { Game, Hit, Transfer } from '../engine/game'
+import type { Game, Hit } from '../engine/game'
 import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
 import { scene } from './world'
 import { ScreenMix } from './screenMix'
 import { paintVictory } from './victory'
 
-const sources = import.meta.glob('../assets/hd/*.webp', { eager: true, import: 'default' }) as Record<
-  string,
-  string
->
-const pictures = new Map<string, HTMLImageElement>()
-function art(name: string) {
-  const src = sources['../assets/hd/' + name + '.webp'] || name
-  if (!pictures.has(src)) {
-    const img = new Image()
-    img.src = src
-    pictures.set(src, img)
-  }
-  return pictures.get(src)!
-}
+import { art, caption, clamp, flare, frac, random, sprite, TAU, type Brush } from './panelArt'
+import { type Upgrade, type Flow, pumpBoard, tankStreams, pumpFruit, liquid, splash, streams } from './upgradeFlow'
 
-const clamp = (v: number) => Math.min(1, Math.max(0, v))
-const frac = (v: number) => v - Math.floor(v)
-const random = (n: number) => frac(19376 * Math.sin(n * 439 + 223))
-const TAU = Math.PI * 2
 const { sin, cos } = Math
-type Brush = CanvasRenderingContext2D
 type Show = 'spin' | 'legendary' | 'royal' | 'jackpot' | 'pump' | 'upgrade'
 const themes: Record<number, number> = { 1: 0, 4: 1, 7: 2, 9: 3 }
 const sides = ['paradise-spin', 'midnight-bloom-spin', 'static-storm-spin', 'eclipse-spin']
-function sprite(
-  g: Brush,
-  name: string,
-  sx: number,
-  sy: number,
-  sw: number,
-  sh: number,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-) {
-  const img = art(name)
-  if (img.naturalWidth)
-    g.drawImage(img, sx * img.width, sy * img.height, sw * img.width, sh * img.height, x, y, w, h)
-}
-
-function flare(g: Brush, x: number, y: number, r: number, c: string, p: number) {
-  if (p <= 0) return
-  const shade = g.createRadialGradient(x, y, 0, x, y, r)
-  shade.addColorStop(0, c)
-  shade.addColorStop(1, c + '00')
-  g.save()
-  g.globalCompositeOperation = 'lighter'
-  g.globalAlpha *= clamp(p)
-  g.fillStyle = shade
-  g.fillRect(x - r, y - r, 2 * r, 2 * r)
-  g.restore()
-}
-
 // Supply the same clock to each pane, with a different phase along the route.
 function spray(g: Brush, w: number, h: number, phase: number, ink: string, down: boolean, burst = false) {
   g.save()
@@ -79,25 +32,6 @@ function spray(g: Brush, w: number, h: number, phase: number, ink: string, down:
     g.fill()
     if (n % 7 === 0) flare(g, x, y, r * 6, ink, 0.68)
   }
-  g.restore()
-}
-
-function caption(g: Brush, text: string, x: number, y: number, size: number, width: number, ink: string) {
-  g.save()
-  g.font = 'italic 900 ' + size + 'px Exo, sans-serif'
-  g.textAlign = 'center'
-  g.lineJoin = 'round'
-  g.shadowColor = ink
-  g.shadowBlur = size * 0.22
-  g.strokeStyle = '#100729'
-  g.lineWidth = size * 0.135
-  g.strokeText(text, x, y, width)
-  const fill = g.createLinearGradient(0, y - size, 0, y)
-  fill.addColorStop(0, '#fff')
-  fill.addColorStop(0.55, '#ffffee')
-  fill.addColorStop(1, ink)
-  g.fillStyle = fill
-  g.fillText(text, x, y, width)
   g.restore()
 }
 
@@ -295,6 +229,7 @@ export class Displays {
   private theme = 0
   private plan = spinPlan(0, 1, 0)
   private mix = new ScreenMix()
+  private tankCenters: { x: number; y: number }[] = []
   private rolling = new Set<number>()
   private protectedTargets = false
   private prize = document.querySelector<HTMLElement>('#win-payout')!
@@ -302,6 +237,8 @@ export class Displays {
     for (const name of [
       'tracks',
       'energy',
+      'upgrade-liquid',
+      'upgrade-surge',
       'panoramas',
       'portals',
       'challenges',
@@ -351,6 +288,12 @@ export class Displays {
       height: deck.height + 'px',
     })
     this.mix.resize({ top: head.height, left: left.height, right: right.height, deck: deck.height })
+    if (this.mode === 'pump') {
+      this.tankCenters = Array.from(document.querySelectorAll('#tanks .tank .fruit'), (node) => {
+        const r = node.getBoundingClientRect()
+        return { x: (r.x + r.width / 2 - left.x) / left.width, y: (r.y + r.height / 2 - left.y) / left.height }
+      })
+    }
     const panes = [head, left, board, right, deck]
     panes.forEach((rect, j) =>
       this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : j === 4 && !phone ? r * 1.65 : r),
@@ -443,7 +386,7 @@ export class Displays {
     this.prize.style.setProperty('--hit', String(hit))
     paintVictory(this.panels, mode === 'royal', beats, art(mode + '-victory'), art('victory-treasures'))
   }
-  roll(mode: 'spin' | 'legendary' | 'royal' | 'upgrade', t: number, beat: number) {
+  roll(mode: 'spin' | 'legendary' | 'royal' | 'upgrade', t: number, beat: number, upgrade?: Upgrade) {
     if (!this.start(mode)) return
     const [top, left, board, right, deck] = this.panels
     const royal = mode === 'royal',
@@ -462,6 +405,7 @@ export class Displays {
       paintMotion(g, w, h, plan, pane, t, ink, special)
     }
     const reveal = (pane: Pane) => {
+      if (upgrade) return clamp(t * 10)
       if (special) return fade
       const delay = plan.path.indexOf(pane) * 0.033
       return clamp((t - delay) * 9) * clamp((1 - t - (0.132 - delay)) * 7)
@@ -490,7 +434,7 @@ export class Displays {
           backdrop(g, w, h, 'top', plan, this.level, this.theme, t)
           motion(g, w, h, 'top')
         }
-        if (mode === 'upgrade') caption(g, 'UPGRADE SPIN', w / 2, h * 0.7, h * 0.52, w * 0.82, ink)
+        if (upgrade) return upgrade.top(g, w, h)
         if (linked) return
         if (this.level >= 6) {
           const distortion = Math.max(0, sin(24 * phase)) ** 5
@@ -527,8 +471,9 @@ export class Displays {
             h,
           )
           g.restore()
-        } else if (linked) return
-        else backdrop(g, w, h, j ? 'right' : 'left', plan, this.level, this.theme, t)
+        } else if (linked && !upgrade) return
+        else if (!linked) backdrop(g, w, h, j ? 'right' : 'left', plan, this.level, this.theme, t)
+        if (upgrade) return upgrade.side(g, w, h, j)
         if (!keep) motion(g, w, h, j ? 'right' : 'left')
         const wave = frac(phase - j * 0.22)
         flare(g, w * 0.5, h * (royal ? wave : 1 - wave), Math.max(w, h) * 0.69, ink, bright * 0.66)
@@ -537,6 +482,7 @@ export class Displays {
       })
     }
     board.draw(reveal('board'), (g, w, h) => {
+      if (upgrade?.finish) return upgrade.board(g, w, h)
       // Artwork can pass through the moving strips, never a held or settled symbol.
       g.save()
       g.beginPath()
@@ -545,6 +491,7 @@ export class Displays {
       if (plan.mix.extra && !special) this.mix.echo(g, w, h, plan)
       motion(g, w, h, 'board')
       g.restore()
+      if (upgrade) return upgrade.board(g, w, h)
       const n = royal ? 2 : 1
       for (let j = 0; j < n; j++) {
         const x = royal ? w * (0.5 + (j ? 1 : -1) * 0.55 * sin(t * 12)) : w * frac(phase)
@@ -556,7 +503,8 @@ export class Displays {
         spray(g, w, h, phase, ink, royal)
       }
     })
-    deck.draw(mode === 'upgrade' ? 0 : reveal('deck'), (g, w, h) => {
+    deck.draw(reveal('deck'), (g, w, h) => {
+      if (upgrade) return upgrade.deck(g, w, h)
       const a = clamp(t)
       const linked = this.mix.draw(g, w, h, 'deck', plan)
       if (special) {
@@ -639,125 +587,124 @@ export class Displays {
       }),
     )
   }
-  pump(moves: Transfer[], t: number, force: number) {
+  pump(moves: Flow[], time: number, duration: number, reveal: number, frames: ReturnType<Flow['sample']>[]) {
     if (!this.start('pump')) return
     const [top, left, board, right, deck] = this.panels
-    const ink = colors[moves[0].fruit],
-      wheel = moves[0].wheel
-    const fade = clamp(t * 10) * clamp((1 - t) * 7)
-    const charge = clamp(t / 0.27)
-    const impact = Math.exp(-(((t - 0.34) / 0.083) ** 2))
-    const phone = this.portrait.matches
-    const jet = (g: Brush, w: number, h: number, offset: number) => {
-      for (const m of moves) {
-        const c = colors[m.fruit],
-          x = (w * (wheel + 0.5)) / 7
-        const u = (t - 0.23 - m.row * 0.032) * 4.5 - offset
-        if (u <= 0 || u >= 1.97) continue
-        const reach = offset < 0 ? 1 : (m.row + 0.5) / 3
-        g.save()
-        g.lineCap = 'round'
-        g.beginPath()
-        for (let k = 0; k <= 32; k++) {
-          const q = clamp(u - 0.94 + (k * 0.94) / 32)
-          const bend = sin(q * Math.PI) * sin(q * 7 + m.row * 2 - t * 29)
-          g.lineTo(x + (m.row - 1) * w * 0.023 * (1 - q) + bend * w * 0.043, q * h * reach)
-        }
-        g.shadowColor = c
-        g.shadowBlur = 14
-        g.lineWidth = w * (0.017 + 0.021 * force)
-        g.strokeStyle = c
-        g.stroke()
-        g.lineWidth *= 0.27
-        g.strokeStyle = '#ffffffc8'
-        g.stroke()
-        flare(g, x, h * reach, Math.min(w, h) * 0.32, c, clamp((u - 0.8) * 4) * clamp((1.94 - u) * 4))
-        g.restore()
-      }
-    }
+    const wheel = moves[0].wheel,
+      inks = moves.map((m) => colors[m.fruit])
+    const fade = clamp(time * 12) * clamp((duration - time) * 5)
+    const pressure = clamp(time / reveal)
+    const impact = Math.max(...frames.map((m) => m.pulse))
+    const power = pressure * 0.65 + 0.35 * impact
+    const gain = moves.reduce((n, m) => n + m.gained, 0)
     top.draw(fade, (g, w, h) => {
-      sprite(g, 'energy', 0, 0.003, 1, 0.19, 0, 0, w, h)
+      const x = (w * (wheel + 0.5)) / 7
+      g.fillStyle = '#080326'
+      g.fillRect(0, 0, w, h)
+      g.globalAlpha = 0.46
+      sprite(g, 'upgrade-surge', 0, 0.502, 1, 0.496, 0, 0, w, h)
+      g.globalAlpha = 1
       for (const s of [-1, 1]) {
-        const m = moves[s < 0 ? 0 : moves.length - 1],
-          r = h * (0.74 + 0.4 * force)
+        const m = moves[s < 0 ? 0 : moves.length - 1]
+        const width = w * (0.56 + 0.17 * power)
         g.save()
-        g.translate(w * (0.5 + s * (0.5 - 0.47 * charge)), h * 0.53)
+        g.translate(w * 0.5 + s * w * (0.13 - 0.16 * clamp(time / 0.33)), h * 0.5)
         g.scale(-s, 1)
-        sprite(g, 'waves', (m.fruit % 3) / 3, Math.floor(m.fruit / 3) / 2, 1 / 3, 0.5, -r * 0.54, -r * 0.48, r, r)
+        const height = Math.max(width * 0.52, h) * (1 + 0.12 * impact)
+        g.rotate(0.06 * sin(time * 6 + s))
+        sprite(
+          g,
+          'waves',
+          (m.fruit % 3) / 3,
+          Math.floor(m.fruit / 3) / 2,
+          1 / 3,
+          0.5,
+          -width,
+          -height * 0.5,
+          width,
+          height,
+        )
         g.restore()
       }
-      for (const m of moves) {
-        const x = (w * (wheel + 0.5)) / 7
-        const release = clamp((t - 0.18 - m.row * 0.032) * 13)
-        g.save()
-        g.globalAlpha = clamp((0.55 - t) * 8)
-        g.lineWidth = h * (0.08 + 0.088 * force)
-        g.strokeStyle = colors[m.fruit]
-        g.shadowColor = g.strokeStyle
-        g.shadowBlur = 16
-        g.beginPath()
-        g.moveTo(w / 2, h * 0.52)
-        g.quadraticCurveTo(x, h * 0.42, w / 2 + (x - w / 2) * release, h * (0.52 + 0.58 * release))
-        g.stroke()
-        g.lineWidth *= 0.25
-        g.strokeStyle = '#fffd'
-        g.stroke()
-        g.restore()
+      for (const [i, ink] of inks.entries()) {
+        const p = frac(time * 1.6 + i * 0.32)
+        const to = x + w * 0.043 * (moves[i].row - 1)
+        liquid(
+          g,
+          ink,
+          3,
+          w / 2 + (to - w / 2) * p,
+          h * (0.42 + 0.7 * p * p),
+          h * 0.88,
+          Math.atan2(h * p, to - w / 2),
+          1,
+        )
+        splash(g, ink, w / 2, h * 0.54, h * 1.25, 1 - impact, i)
       }
-      flare(g, w / 2, h * 0.55, h * 1.45, '#ffcf6a', impact)
-      if (t > 0.62) {
-        const gain = moves.reduce((n, m) => n + m.gained, 0)
+      if (time >= reveal) {
+        g.fillStyle = '#0c05288f'
+        g.fillRect(0, 0, w, h)
         caption(
           g,
           'REEL ' + (wheel + 1) + '   +' + gain + (gain === 1 ? ' TIER' : ' TIERS'),
           w / 2,
-          h * 0.66,
-          h * 0.36,
+          h * 0.65,
+          h * (0.38 + 0.09 * impact),
           w * 0.86,
-          ink,
+          '#ffb634',
         )
       }
     })
-    board.draw(fade, (g, w, h) => jet(g, w, h, 0))
-    for (const [i, p] of [left, right].entries()) {
-      p.draw(fade * (i && this.protectedTargets ? 0.22 : 1), (g, w, h) => {
-        sprite(g, 'energy', i ? 0.53 : 0, 0.204, 0.47, 0.19, 0, 0, w, h)
-        spray(g, w, h, t * 2, colors[moves[i % moves.length].fruit], !!i, t > 0.51)
-        if (!i && phone) jet(g, w, h, -0.22)
-      })
-    }
+    board.draw(fade, (g, w, h) => pumpBoard(g, w, h, moves, time))
+    left.draw(fade * clamp((reveal + 0.25 - time) * 4), (g, w, h) =>
+      tankStreams(g, w, h, moves, time, this.tankCenters, this.portrait.matches),
+    )
+    right.draw(fade * (this.protectedTargets ? 0.22 : 1), (g, w, h) => {
+      const d = Math.min(w, h)
+      const n = inks.length - 1
+      const src = (moves[n].fruit % 3) / 3
+      g.fillStyle = '#080326'
+      g.fillRect(0, 0, w, h)
+      const size = Math.max(w, h) * (1.14 + 0.15 * impact)
+      g.save()
+      g.translate(w * 0.5, h * 0.5)
+      g.rotate(-0.12 * sin(time * 3))
+      g.scale(-1, 1)
+      sprite(g, 'waves', src, Math.floor(moves[n].fruit / 3) / 2, 1 / 3, 0.5, -size * 0.5, -size * 0.5, size, size)
+      g.restore()
+      g.fillStyle = '#09032497'
+      g.fillRect(0, 0, w, h)
+      for (const [j, m] of moves.entries()) {
+        const q = (j + 0.5) / moves.length
+        const x = w * (w > h ? q : 0.5 + 0.1 * sin(time * 5 + j)),
+          y = h * (w > h ? 0.5 + 0.07 * sin(time * 5 + j) : q)
+        const r = Math.min(d, Math.max(w, h) / moves.length)
+        const pulse = frames[j].pulse
+        liquid(g, inks[j], 0, x, y, r * (0.94 + 0.28 * pulse), -(time * 3 + j), 1)
+        splash(g, inks[j], x, y, r * 1.47, 1 - pulse, j)
+        pumpFruit(g, m.fruit, x, y, r * (0.5 + 0.18 * pulse), time)
+      }
+    })
     deck.draw(fade, (g, w, h) => {
       g.fillStyle = '#0c0526'
       g.fillRect(0, 0, w, h)
-      for (const side of [-1, 1]) {
-        const r = Math.min(w * 0.265, h * 0.83)
-        g.save()
-        g.translate(w * (0.5 + side * (0.33 - 0.13 * charge)), h / 2)
-        flare(g, 0, 0, r, side < 0 ? '#006eff' : '#de1599', 0.64)
-        g.rotate(side * TAU * (t + force * 5 * t * t))
-        sprite(g, 'digital', side < 0 ? 0 : 1 / 3, 0, 1 / 3, 0.5, -r / 2, -r / 2, r, r)
-        g.restore()
+      streams(g, w, h, inks, time, power)
+      flare(g, w / 2, h / 2, h * 0.86, inks[0], 0.37 + 0.4 * impact)
+      const completed = frames.reduce((n, f) => n + f.index, 0)
+      for (const [j, ink] of inks.entries()) {
+        splash(g, ink, w / 2, h / 2, h * 1.6, 1 - frames[j].pulse, j)
       }
-      for (const m of moves) {
-        const y = h * (0.25 + 0.25 * m.row)
-        g.beginPath()
-        for (let k = 0; k <= 40; k++) {
-          const q = k / 40
-          g.lineTo(
-            w * (0.5 + (q - 0.5) * (0.5 - 0.26 * charge)),
-            y + h * 0.16 * sin(q * Math.PI) * (random(k + Math.floor(t * 71)) - 0.5),
-          )
-        }
-        g.shadowColor = colors[m.fruit]
-        g.shadowBlur = 12
-        g.lineWidth = 0.039 * h
-        g.strokeStyle = g.shadowColor
-        g.stroke()
-        g.lineWidth *= 0.36
-        g.strokeStyle = 'white'
-        g.stroke()
-      }
-      flare(g, w / 2, h / 2, h, '#ffffba', impact)
+      g.fillStyle = '#0a032370'
+      g.fillRect(0, 0, w, h)
+      caption(
+        g,
+        completed ? completed + ' / ' + gain + (gain === 1 ? ' TIER' : ' TIERS') : 'PUMP',
+        w * 0.5,
+        h * 0.66,
+        h * (0.45 + 0.09 * impact),
+        w * 0.49,
+        '#ffb733',
+      )
     })
   }
 }

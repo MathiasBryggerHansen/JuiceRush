@@ -34,6 +34,7 @@ import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops } from '../fx/challenge'
 import { juiceBall } from '../fx/stream'
 import { Displays } from './displays'
+import { Upgrade } from './upgradeFlow'
 import { infusion, liquid, motionBlur, plasma, shader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
@@ -438,7 +439,6 @@ export class Stage {
         ease: 'none',
         onUpdate: () => {
           const time = clock.age
-          this.displays.pump(moves, time / duration, peak)
           const ramp = Math.min(1, time / reveal)
           const fade = Math.min(1, Math.max(0, (end + 0.49 - time) / 0.49))
           this.power = peak * ramp ** 2 * fade
@@ -449,6 +449,7 @@ export class Stage {
           }
           this.streams.clear()
           const frames = flows.map((flow) => flow.sample(time))
+          this.displays.pump(flows, time, duration, reveal, frames)
           let changed = false
           flows.forEach(({ fruit, row, gained }, i) => {
             const frame = frames[i],
@@ -550,6 +551,32 @@ export class Stage {
       }
       g.circle(p.x, p.y, w * (1.9 + pulse)).fill({ color: tint, alpha: 0.62 })
       g.circle(p.x, p.y, w * (0.72 + pulse * 0.54)).fill(0xffffff)
+    })
+  }
+  async installUpgrade(game: Game) {
+    this.sync(game, true)
+    const wheel = game.levelRoll!.installed!
+    if (this.reduceMotion.matches) return
+    const effect = new Upgrade(game, [], 0, this.audio.music.beat)
+    const clock = { age: 0 }
+    this.lights.pour(effect.tail, wheel, '#ffc24c')
+    return new Promise<void>((resolve) => {
+      const tl = (this.active = gsap.timeline())
+      this.finish = () => {
+        this.active = undefined
+        this.finish = undefined
+        this.displays.clear()
+        this.sync(game)
+        resolve()
+      }
+      tl.to(clock, {
+        age: effect.tail, duration: effect.tail, ease: 'none',
+        onUpdate: () => {
+          effect.update(clock.age)
+          this.displays.roll('upgrade', 1, 0, effect)
+        },
+        onComplete: this.finish,
+      })
     })
   }
   skip() {
@@ -1066,6 +1093,7 @@ export class Stage {
       const beat = this.audio.music.beat
       const stops = bet && !this.reduceMotion.matches ? challengeStops(before, after.wheels, bet, beat) : undefined
       let order = 0
+      const lands = before.wheels.map(() => 0)
       let stop = 0.12
       if (moving) tl.call(() => this.audio.lever(), [], spinAt)
       this.reels.forEach((reel, i) => {
@@ -1077,7 +1105,7 @@ export class Stage {
         const rank = order++
         const motion = reelMotion(rank, moving, offset, length, stops?.[rank])
         const { duration: t, distance, ease, land, ticks } = motion
-        stop = land
+        lands[i] = stop = land
         for (const time of ticks) tl.call(() => this.audio.ratchet(i), [], spinAt + time)
         tl.to(
           reel,
@@ -1145,20 +1173,25 @@ export class Stage {
       }
       const reveal = spinAt + stop
       tl.call(onReveal, [], reveal)
-      if (!this.reduceMotion.matches && moving) {
+      const upgrade = after.levelRoll && !this.reduceMotion.matches
+        ? new Upgrade(after, lands, stop, beat) : undefined
+      if (!this.reduceMotion.matches && (moving || upgrade)) {
         const mode = bet && !bet.overflow ? bet.royal ? 'royal' : 'legendary'
           : after.levelRoll ? 'upgrade' : 'spin'
-        const tail = bet && !bet.overflow && !bet.won ? .92 : 0
+        const tail = upgrade?.tail ?? (bet && !bet.overflow && !bet.won ? .92 : 0)
         const elapsed = { time: 0 }
         tl.to(elapsed, {
           time: stop + tail, duration: stop + tail, ease: 'none',
           onUpdate: () => {
-            const t = !tail || elapsed.time <= stop ? elapsed.time / stop : 1 + .46 * (elapsed.time - stop) / tail
-            this.displays.roll(mode, t, (elapsed.time - stop) / beat)
+            const t = !tail || upgrade || elapsed.time <= stop
+              ? Math.min(1, elapsed.time / stop)
+              : 1 + .46 * (elapsed.time - stop) / tail
+            upgrade?.update(elapsed.time)
+            this.displays.roll(mode, t, (elapsed.time - stop) / beat, upgrade)
           },
-          // Keep the last challenge frame until the victory tween takes over.
+          // Keep the last frame until the win or upgrade handoff.
           onComplete: () => {
-            if (!bet?.won || bet.overflow) this.displays.clear()
+            if (!upgrade && (!bet?.won || bet.overflow)) this.displays.clear()
           },
         }, spinAt)
       }
@@ -1174,7 +1207,7 @@ export class Stage {
           tl.to(card, { opacity: 0, duration: 0.18, ease: 'power1.in' }, expiryEnd - 0.18)
         tl.call(() => replaceTask(index), [], expiryEnd)
       }
-      let cursor = reveal + (bet?.won ? 0 : 0.05)
+      let cursor = reveal + (upgrade?.tail ?? (bet?.won ? 0 : 0.05))
       if (bet) {
         const mid = this.pos(3, 1)
         if (bet.won) {
