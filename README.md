@@ -56,6 +56,8 @@ Both types of Collect task count all three selected lines, including fruit in Gr
 
 New task targets reflect the reel strips at level entry, including upgrades and basket contents. Cherry Match counts distinct Cherries in paid streaks each spin, including wilds. Blueberry Match counts winning spins with a Blueberry streak or a paid streak next to a live Blueberry.
 
+On Normal, new tasks get easier if you fall behind. Level 1 checks for one, two and three completed tasks after spins 7, 11 and 15. Levels 2–10 use spins 10, 14 and 18. Each task behind pace reduces new juice targets by 20% or other targets by one. A winning streak still needs at least three fruit. Active tasks keep their goals. Once you catch up, new tasks use the usual targets again.
+
 The opening Cherry task and around one in five replacements are **Legendary**. Look for the gold bolt. Choose any three paylines and change them between spins. Legendary tasks have a higher target or a shorter deadline and grant a power starting on the next regular spin. The banner shows each effect and its remaining spins. Different powers combine. Repeating one extends it. Challenge and upgrade spins pause the countdown.
 
 | Fruit | Legendary power | Regular spins |

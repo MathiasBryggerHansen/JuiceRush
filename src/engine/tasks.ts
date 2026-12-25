@@ -1,6 +1,17 @@
 import type { Game, Task } from './game'
 import { taskSupply } from './collection'
-import { modifier, RULES, taskReward } from './levels'
+import { levelLength, modifier, RULES, taskReward, taskTarget } from './levels'
+
+// Replacements start next turn. The spin issuing them hasn't been counted yet.
+function catchUp(g: Game) {
+  const turn = g.levelSpins + 1
+  if (g.hard || turn >= levelLength) return 0
+  // The opening three free spins pause tasks. Start at its first deadline
+  // (turn 7), or halfway through later levels. Expect one more every four turns.
+  const first = g.cards.length ? 10 : 7
+  const pace = Math.min(taskTarget(g), 1 + Math.floor((turn - first) / 4))
+  return Math.max(0, pace - g.levelTasks)
+}
 
 export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean): Task {
   const supply = g.supply ??= taskSupply(g)
@@ -34,6 +45,12 @@ export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean
   if (!g.hard && g.cards.length) {
     if (kind === 'collect') goal = Math.round(goal * 0.8)
     if (kind === 'include') goal--
+  }
+  const help = catchUp(g)
+  if (help) {
+    if (kind === 'collect') goal = Math.round(goal * (1 - 0.2 * help))
+    else if (kind === 'include' || objective) goal -= help
+    else goal = Math.max(3, goal - help)
   }
   goal = Math.max(1, goal)
   const t: Task = { kind, fruit: f, goal, left, progress: 0, reward: 0 }

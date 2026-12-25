@@ -104,6 +104,7 @@ function taskRules(g: Game) {
         <h4>Match · after the spin</h4><p>Land a winning streak on a coin line. <b>Best</b> shows your longest streak for this task. Separate pairs can’t add up to four. Cherry tasks count each real Cherry in paid wins once per spin, including wilds. Blueberry tasks count separate spins with a Blueberry win or a paid match beside a live Blueberry, even a fresh one.</p>
       </div>
     </div>
+    ${g.hard ? '' : '<p>On Normal, new tasks get easier if you fall behind. Catch up and new goals return to normal. Goals already on the board stay the same.</p>'}
     <h4>How new prizes work</h4><p>Each task also pays ${taskCoins(g)} coins.</p>
     <p>${g.taskHistory.length < taskWindow
       ? `<b>${g.taskHistory.length}/${taskWindow} paid spins</b> recorded. New tasks use the level minimum until you have ${taskWindow}.`
