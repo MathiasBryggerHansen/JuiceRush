@@ -19,10 +19,10 @@ function thirdLevel() {
 }
 
 describe('level score', () => {
-  it('uses the ten level curve and keeps Hard at 150%', () => {
+  it('uses separate ten-level curves for Normal and Hard', () => {
     const levels = Array.from({ length: 10 }, (_, i) => i + 1)
     expect(levels.map(ticketFor)).toEqual([21,26,33,41,51,64,80,100,125,156])
-    expect(levels.map(l => payoutTarget(l))).toEqual([300,619,1170,2275,4225,7150,11700,20800,36400,65000])
+    expect(levels.map(l => payoutTarget(l))).toEqual([150,200,325,500,800,1250,1900,2800,4200,6500])
     expect(payoutTarget(10, true)).toBe(97500)
     expect(payoutTarget(2, true)).toBe(929)
   })
@@ -49,7 +49,7 @@ describe('level score', () => {
   it('ends a missed level with lives and coins left, including after reload', () => {
     const g = thirdLevel()
     g.juice.fill(10000)
-    g.levelScore = 999
+    g.levelScore = 324
     g.wheels.forEach((w, i) => w.strip.fill(i % 6))
     expect(spin(g)?.offer).toBeUndefined()
     expect(gameOver(g)).toBe(true)
@@ -62,7 +62,7 @@ describe('level score', () => {
     const saved = thirdLevel()
     saved.levelSpins++
     saved.stats.spins++
-    saved.levelScore = 999
+    saved.levelScore = 324
     expect(gameOver(restore(serialize(saved))!)).toBe(true)
   })
 
@@ -112,6 +112,6 @@ describe('level score', () => {
     const paid = restore(serialize(saved))!
     expect(install(paid, 0, paid.levelRoll!.options[0], 5)).toBe(true)
     expect(chooseCard(paid, 0)).toBe(true)
-    expect(levelTarget(paid)).toBe(2275)
+    expect(levelTarget(paid)).toBe(500)
   })
 })

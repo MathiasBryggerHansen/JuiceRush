@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cost, spinLevel, coinCost,
+  cost, spinLevel, coinCost, pumpCoinFee, coinPercent, overflowRisks,
   counts,
   createGame,
   createRun,
@@ -13,7 +13,8 @@ import {
   sum,
   type Game,
 } from '../game'
-import { chooseCard, draft, levelOf, offeredCards, pending, rulesFor, levelLength, taskReward, typicalWin } from '../levels'
+import { chooseCard, draft, levelOf, offeredCards, pending, rulesFor, levelLength, levelTarget, taskTarget, taskReward, typicalWin } from '../levels'
+import { newTask } from '../tasks'
 import { restore, serialize } from '../save'
 import {install} from '../modules'
 function finishLevel(g: Game,index: number) {
@@ -24,6 +25,58 @@ function finishLevel(g: Game,index: number) {
   return install(g,i,g.levelRoll!.options[0],5) && chooseCard(g,index)
 }
 import { bestCollectionPlan } from '../legendary'
+
+it.each([false, true])('keeps the economy and level rewards specific to the difficulty, Hard=%s', hard => {
+  const g = createRun(12, hard)
+  expect(g.coins).toBe(hard ? 260 : 400)
+  delete g.freeSpins
+  for (let level = 1; level <= 10; level++) {
+    expect([1, 2, 3, 4, 5].map(t => pumpCoinFee(g, t))).toEqual(
+      hard ? [25, 75, 225, 675, 2025] : [5, 20, 80, 320, 1280])
+    expect(taskTarget(g)).toBe(hard ? (level === 1 ? 4 : level <= 5 ? 5 : 6) : 3)
+    if (level === 3) expect(levelTarget(g)).toBe(hard ? 1755 : 325)
+    const before = g.coins
+    g.stats.spins += levelLength
+    g.levelSpins = levelLength
+    expect(finishLevel(g, 0)).toBe(level < 10)
+    expect(chooseCard(g, 0)).toBe(false)
+    expect(g.coins).toBe(before + (hard || level === 10 ? 0 : 400))
+    expect(restore(serialize(g))?.coins).toBe(g.coins)
+  }
+})
+
+it('eases only new Normal Collect goals after the first level', () => {
+  const g = createGame(1)
+  const opening = structuredClone(g.tasks)
+  g.levelSpins = g.stats.spins = levelLength
+  expect(finishLevel(g, 0)).toBe(true)
+  expect(g.tasks).toEqual(opening)
+  const hard = { ...g, hard: true as const }
+  for (const special of [true, false]) {
+    const baseline = newTask(hard, 'collect', 0, special)
+    expect(newTask(g, 'collect', 0, special).goal).toBe(Math.round(baseline.goal * 0.8))
+    expect(newTask(g, 'include', 1, special).goal).toBe(newTask(hard, 'include', 1, special).goal - 1)
+    expect(newTask(g, 'match', 2, special)).toEqual(newTask(hard, 'match', 2, special))
+  }
+})
+
+it.each([false, true])('scales tank thresholds and quotes forced stakes independently, Hard=%s', hard => {
+  const g = createGame(2, hard)
+  g.levelSpins = g.stats.spins = levelLength
+  expect(finishLevel(g, 0)).toBe(true)
+  g.juice[5] = hard ? 199 : 399
+  expect(overflowRisks(g).risks).toHaveLength(0)
+  g.juice[5]++
+  expect(overflowRisks(g).risks[0].rate).toBe(4)
+  g.juice[5] = 50000
+  const offer = spin(g)!.offer!
+  expect(offer.overflow).toBeGreaterThan(0)
+  expect(coinPercent(g)).toBe(55)
+  expect(offer.coinStake).toBe(Math.floor(g.coins * (hard ? 55 : 50) / 100))
+  const quoted = offer.coinStake
+  offer.coinStake = Math.floor(g.coins * 55 / 100)
+  expect(restore(serialize(g))?.last?.offer?.coinStake).toBe(quoted)
+})
 
 function onLastSpin(seed = 1) {
   const g = createGame(seed)
@@ -240,7 +293,7 @@ describe('persistent level progression', () => {
     g.cards = [['pumpUp', 'Blueberry']]
     g.juice.fill(35)
     const plan = lockPreview(g, 3)
-    expect(plan.coinFee).toBe(75)
+    expect(plan.coinFee).toBe(3 * 5)
     expect(plan.transfers.every((t) => t.amount === 20)).toBe(true)
     expect(juiceWheel(g, 3)).toEqual(plan.transfers)
   })

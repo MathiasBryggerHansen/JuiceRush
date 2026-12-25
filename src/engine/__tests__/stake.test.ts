@@ -79,6 +79,8 @@ describe('legendary collection', () => {
     expect(triggerRates(5, risks).rates).toEqual([85, 100, 100, 100, 100])
     expect(triggerRates(0, risks).boost).toBe(0)
     g.cards = [['calm', 'Lemon']]
+    expect(triggerRates(1, overflowRisks(g).risks).boost).toBe(0)
+    g.juice[1] = 560
     expect(triggerRates(1, overflowRisks(g).risks).boost).toBe(4)
   })
   it('uses the pre-spin tank for a paid match and gives forced Overflow priority', () => {

@@ -8,7 +8,7 @@ import {
   levelTarget,
   milestones,
   payoutTarget,
-  targetMissed, taskTarget, taskTargets, upgradeSteps, nextMilestone, wonRun, lastLevel,
+  targetMissed, taskTarget, tasksFor, clearBonus, upgradeSteps, nextMilestone, wonRun, lastLevel,
   ticketFor,
   offeredCards,
   pending,
@@ -189,10 +189,10 @@ export function levelPanel(g: Game) {
       <b>Level ${level} · ${g.hard ? 'Hard' : 'Normal'}</b><strong>${world.name}</strong>
       <span>${choosing ? 'Base ticket rises to ' + ticketFor(level) + ' coins' : spins}</span>
     </div>
-    ${choosing ? `<div class="level-goal"><strong>Score ${exact(payoutTarget(level, g.hard))} points and complete ${taskTargets[level - 1]} tasks in ${levelLength} spins.</strong></div>` : levelGoals(g, paid)}
+    ${choosing ? `<div class="level-goal"><strong>Score ${exact(payoutTarget(level, g.hard))} points and complete ${tasksFor(level, g.hard)} tasks in ${levelLength} spins.</strong></div>` : levelGoals(g, paid)}
     ${
       choosing
-        ? `<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card.</p>
+        ? `<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card${g.hard ? '' : ' to collect your ' + clearBonus + ' coin bonus'}.</p>
       <div class="perks">${cards}</div>
       <details class="previous"><summary>Current prices &amp; active cards</summary>${history(g)}</details>
       <button id="review-board">Inspect the machine first</button>`

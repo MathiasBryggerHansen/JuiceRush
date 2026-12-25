@@ -70,14 +70,14 @@ async function checkScore() {
   await load(createRun(1))
   const hud = page.locator('#run-level')
   const spinColor = () => hud.locator('> strong').evaluate(el => getComputedStyle(el).color)
-  assert.match(await hud.innerText(), /level score\s+0 \/ 300/i)
-  assert.match(await hud.innerText(), /Tasks 0\/4\s+20 spins left/)
+  assert.match(await hud.innerText(), /level score\s+0 \/ 150/i)
+  assert.match(await hud.innerText(), /Tasks 0\/3\s+20 spins left/)
   assert.equal(await spinColor(), 'rgb(105, 255, 156)')
   await page.click('#run-level')
   const goals = page.locator('.level-goal')
   assert.match(await page.innerText('.world-banner'), /3 free \+ 17 paid/)
-  assert.match(await goals.innerText(), /average of 18 points per paid spin/)
-  assert.match(await goals.innerText(), /Optional upgrade bonus[\s\S]*600 total points/)
+  assert.match(await goals.innerText(), /average of 9 points per paid spin/)
+  assert.match(await goals.innerText(), /Optional upgrade bonus[\s\S]*300 total points/)
   for (const [width, height] of [[320,568], [568,320], [390,844], [1280,800]]) {
     await page.setViewportSize({ width, height })
     // Wait for the responsive dialog to repaginate after a rotation.
@@ -87,10 +87,10 @@ async function checkScore() {
   }
   await page.click('#close')
   const g = setup(1, 3, 19)
-  g.levelScore = 1169
+  g.levelScore = 324
   await load(g)
   assert.equal(await spinColor(), 'rgb(255, 98, 107)')
-  assert.match(await page.innerText('#run-level'), /1,169 \/ 1,170/)
+  assert.match(await page.innerText('#run-level'), /324 \/ 325/)
   await page.click('#run-level')
   assert.match(await goals.innerText(), /1 more point on your last spin/)
   assert.equal(await goals.locator('.done strong').innerText(), 'Tasks')
@@ -99,7 +99,7 @@ async function checkScore() {
   await page.click('#skip')
   await page.waitForSelector('#confirm-hard')
   assert.match(await page.innerText('#modal'), /Target missed/i)
-  assert.equal((await save()).levelScore, 1169)
+  assert.equal((await save()).levelScore, 324)
   await page.reload()
   await page.waitForSelector('#confirm-hard')
   await page.click('#cancel')
@@ -107,6 +107,7 @@ async function checkScore() {
   await page.click('#spin')
   await page.click('#confirm-hard')
   assert.equal((await save()).hard, true)
+  assert.equal((await save()).coins, 260)
   assert.equal((await save()).levelScore, 0)
   const late = setup(5, 10, 13)
   late.hard = true
@@ -241,8 +242,11 @@ try {
   assert.equal(await page.locator('.perks').innerText(), labels)
   await page.click('#review-board')
   await page.click('#spin')
+  const beforeBonus = (await save()).coins
+  assert.match(await page.innerText('.level-goal'), /200 points and complete 3 tasks/)
   await page.click('[data-card="1"]')
   const next = await save()
+  assert.equal(next.coins, beforeBonus + 400)
   assert.equal(next.cards.length, 1)
   assert.equal(next.levelSpins, 0)
   assert.deepEqual(next.tasks.map(t => t.reward), [28, 24, 70])
@@ -381,7 +385,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const danger = setup(88, 7, 19)
   danger.juice.fill(100)
-  danger.juice[5] = 10000
+  danger.juice[5] = 50000
   assert(spin(danger).offer.overflow)
   assert.equal(offeredCards(danger).length, 0)
   await load(danger)
@@ -401,6 +405,7 @@ try {
   await page.click('#restart')
   await page.click('#confirm')
   assert.deepEqual((await save()).cards, [])
+  assert.equal((await save()).coins, 400)
   assert.equal(await page.locator('#sunset.painted').count(), 0)
   assert.deepEqual(errors, [])
   console.log('Passed level choices, reload, prices, phone, animated Overflow and restart.')

@@ -116,7 +116,7 @@ describe('wheel progression', () => {
     expect(lockPreview(g, 0).discount).toBe(50)
     g.juice.fill(14)
     expect(juiceWheel(g, 0).map((t) => t.amount)).toEqual([13, 13, 13])
-    expect(g.coins).toBe(260 - 75)
+    expect(g.coins).toBe(400 - 15)
   })
   it('keeps Fresh Squeeze income separate from the Kiwi cooldown boost', () => {
     const g = createGame(12)

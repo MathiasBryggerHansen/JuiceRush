@@ -50,7 +50,7 @@ describe('coin economy', () => {
     delete old.coins
     delete old.bet
     old.wheels[1].passive = { tier: 3, fruits: [4, 3] }
-    expect(restore(JSON.stringify(old))).toEqual({ ...g, coins: 260 })
+    expect(restore(JSON.stringify(old))).toEqual({ ...g, coins: 400 })
     expect(restore(serialize({ ...g, coins: -1 }))).toBeNull()
     expect(restore(JSON.stringify({ ...g, bet: 3 }))).toBeNull()
     expect(restore(JSON.stringify({ ...g, bet: 10 }))).toEqual(g)
@@ -80,7 +80,7 @@ describe('level spin', () => {
     const g = createGame(2)
     const free = thresholdsFor(g)
     ;[1, 2, 4, 8, 16].forEach((multiple, i) => {
-      g.levelScore = 300 * multiple
+      g.levelScore = 150 * multiple
       expect(thresholdsFor(g)).toEqual([0, Math.max(1, free[1] - i), free[2] - i, free[3] - i])
     })
     g.levelSpins = g.stats.spins = 20

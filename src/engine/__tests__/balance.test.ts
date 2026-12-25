@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { betQuote, coinPercent, createGame, gameOver, hold, juiceWheel, lockPreview, spin, spinLevel } from '../game'
+import { betQuote, coinPercent, createGame, createRun, gameOver, hold, juiceWheel, lockPreview, spin, spinLevel } from '../game'
 import { nextMilestone, offeredCards, pending, upgradeSteps, wonRun } from '../levels'
 import { restore, serialize } from '../save'
 
@@ -57,11 +57,28 @@ it('returns coins on a forced win without adding score or tiers', () => {
   expect(g.levelScore).toBe(before)
 })
 
+it('prices a mixed Pump by destination even on a free spin and preserves juice costs', () => {
+  const g = createRun(4)
+  g.coins = 2000
+  // First reel has Cherry, Orange and Kiwi. A full tier jump pays only once.
+  g.juice[3] = 225
+  g.juice[1] = 675
+  g.juice[4] = 2025
+  const plan = lockPreview(g, 0)
+  expect(plan.transfers.map(t => t.amount)).toEqual([225, 675, 2025])
+  expect(plan.coinFee).toBe(80 + 320 + 1280)
+  const before = g.coins
+  expect(juiceWheel(g, 0)).toEqual(plan.transfers)
+  expect(g.coins).toBe(before - plan.coinFee)
+  expect(g.wheels[0].tiers.slice(0, 3)).toEqual([3, 4, 5])
+  expect(restore(serialize(g))).toEqual(g)
+})
+
 it('rejects an unaffordable Pump atomically and charges each destination once', () => {
   const g = createGame(4)
   g.juice.fill(225)
   const plan = lockPreview(g, 0)
-  expect(plan.coinFee).toBe(225 * plan.transfers.length)
+  expect(plan.coinFee).toBe(80 * plan.transfers.length)
   g.coins = plan.coinFee - 1
   const before = structuredClone(g)
   expect(juiceWheel(g, 0)).toEqual([])
@@ -73,7 +90,7 @@ it('rejects an unaffordable Pump atomically and charges each destination once', 
 
 it('requires tasks even when score is far ahead and ends the run at ten levels', () => {
   const g = createGame(9)
-  g.levelTasks = g.stats.completed = 3
+  g.levelTasks = g.stats.completed = 2
   g.levelScore = 100000
   g.levelSpins = g.stats.spins = 20
   expect(gameOver(g)).toBe(true)
@@ -94,7 +111,7 @@ it('requires tasks even when score is far ahead and ends the run at ten levels',
 
 it('increases free upgrade odds only when a milestone is crossed', () => {
   const g = createGame(8)
-  for (const [step, score] of [600, 1200, 2400, 4800].entries()) {
+  for (const [step, score] of [300, 600, 1200, 2400].entries()) {
     g.levelScore = score - 1
     expect(nextMilestone(g)).toBe(score)
     expect(upgradeSteps(g)).toBe(step)

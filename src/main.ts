@@ -49,7 +49,7 @@ import { changeGuide } from './ui/coach'
 import { boostDetails, wheelDetails } from './ui/perks'
 
 const KEY = 'juice-rush.v1'
-const randomRun = () => createRun(crypto.getRandomValues(new Uint32Array(1))[0])
+const randomRun = (hard = false) => createRun(crypto.getRandomValues(new Uint32Array(1))[0], hard)
 let game = randomRun()
 let busy = false,
   ready = false
@@ -163,7 +163,7 @@ function panel(name: string) {
       `${name === 'empty' ? '<p>You can’t afford a spin. Restart with three fresh strawberries or cancel to review your options.</p>' : ''}
       ${name === 'win' ? '<p>You finished with <b>' + game.coins.toLocaleString('en-US') + ' coins</b> and completed <b>' + game.stats.completed + ' tasks</b> this run.</p>' : ''}
       ${name === 'miss' ? '<p>You scored <b>' + game.levelScore.toLocaleString('en-US') + '</b> of ' + levelTarget(game).toLocaleString('en-US') + ' points and completed ' + game.levelTasks + ' of ' + taskTarget(game) + ' tasks in 20 spins. Your run has ended.</p>' : ''}
-      <p>Start a new run. Reach both targets in 20 spins per level. Hard raises each score target by 50%.</p>
+      <p>Meet both goals in 20 spins per level. Normal starts with 400 coins. Hard starts with 260 and has higher goals and Pump fees.</p>
       <p>This erases your current run, including all juice, upgrades, tasks and stats. Sound preferences are kept.</p>
     <div class="decide"><button id="cancel" class="secondary">Cancel</button><button id="confirm" class="primary">Normal</button><button id="confirm-hard" class="secondary">Hard</button></div>`,
       'confirm',
@@ -648,8 +648,7 @@ document.addEventListener('click', (e) => {
     epoch++
     stage.skip()
     busy = false
-    game = randomRun()
-    if (node.id === 'confirm-hard') game.hard = true
+    game = randomRun(node.id === 'confirm-hard')
     game.sound = audio.enabled
     audio.music.setLevel(levelOf(game))
     modal().close()

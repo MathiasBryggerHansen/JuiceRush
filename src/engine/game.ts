@@ -148,10 +148,11 @@ function openingTask(kind: Task['kind'], fruit: number, goal: number, left: numb
   return { kind, fruit, goal, progress: 0, left, reward: taskReward({ kind, fruit, goal }) }
 }
 
-export function createGame(seed: number): Game {
+export function createGame(seed: number, hard = false): Game {
   const g: Game = {
     version: 4,
-    coins: startingCoins,
+    coins: startingCoins(hard),
+    ...(hard && { hard: true as const }),
     levelScore: 0,
     levelTasks: 0,
     levelSpins: 0,
@@ -198,8 +199,8 @@ export function createGame(seed: number): Game {
 }
 
 // Keep the regular board constructor available for balance studies and fixtures.
-export function createRun(seed: number) {
-  const g = createGame(seed)
+export function createRun(seed: number, hard = false) {
+  const g = createGame(seed, hard)
   g.freeSpins = 3
   g.tasks[0].special = true
   g.tasks[0].goal = 13
@@ -255,6 +256,11 @@ export function cost(g: Game, lines = g.lines) {
 export function baseTicket(g: Game) {
   return ticketFor(g.cards.length + 1)
 }
+const normalPumpFees = [0, 5, 20, 80, 320, 1280]
+export function pumpCoinFee(g: Game, destinationTier: number) {
+  return g.hard ? tierCost(destinationTier - 1) : normalPumpFees[destinationTier]
+}
+
 // Fixed base, plus the per-fruit surcharges on active level cards.
 export function coinCost(g: Game, lines = g.lines) {
   if (g.freeSpins) return 0
@@ -427,7 +433,7 @@ export function lockPreview(g: Game, index: number, percent = 0) {
       })
     }
   }
-  const coinFee = sum(transfers.map(t => tierCost(wheel.tiers[slot(wheel, t.row)] - 1)))
+  const coinFee = sum(transfers.map(t => pumpCoinFee(g, wheel.tiers[slot(wheel, t.row)])))
   const reserved = g.last?.offer?.coinStake ?? 0
   return { wheel, juice, transfers, ticket, ready, shortfalls, discount, coinFee, canPay: g.coins >= coinFee + reserved }
 }
@@ -837,7 +843,10 @@ export function decline(g: Game) {
 }
 
 export const juicePercent = (o: Offer) => o.royal ? 50 : RULES.stakePercent
-export const coinPercent = (g: Game, o?: Offer) => o?.royal ? 50 : Math.min(95, 50 + 5 * g.cards.length)
+const legendaryPercent = (g: Game) => Math.min(95, 50 + 5 * g.cards.length)
+export const overflowPercent = (g: Game) => g.hard ? legendaryPercent(g) : 50
+export const coinPercent = (g: Game, o?: Offer) =>
+  o?.royal ? 50 : o?.overflow ? overflowPercent(g) : legendaryPercent(g)
 const coinStakeFor = (g: Game, o: Offer) => Math.floor(g.coins * coinPercent(g, o) / 100)
 
 // Wagers follow physical copies, even offscreen. Ties use reel and strip order.

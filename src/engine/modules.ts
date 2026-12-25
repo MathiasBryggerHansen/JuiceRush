@@ -9,7 +9,7 @@ export function stakesFor(g: Game) {
   const first = Math.round(ticketFor(levelOf(g)) * 30 / 21)
   return [0, first, 3 * first, 9 * first, 27 * first]
 }
-export const startingCoins = 260
+export const startingCoins = (hard = false) => hard ? 260 : 400
 export const modules = {
   golden: [0, 'Golden Reel', 'Double coin wins through this reel.'],
   ride: [0, 'Free Ride', 'Save one seventh of the base ticket and all surcharges here.'],

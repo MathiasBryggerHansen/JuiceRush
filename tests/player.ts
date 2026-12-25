@@ -18,6 +18,7 @@ import {
   sum,
   tierAt,
   tierCost,
+  pumpCoinFee,
   juicePercent,
   type Game,
 } from '../src/engine/game'
@@ -265,7 +266,7 @@ export function chooseStake(g: Game, offer: Offer, chance: number) {
   // Compare the cost of replacing a lost tier with the cost saved on a win.
   const value = (tier: number) => !tier ? 0 :
     Math.log1p(tierCost(tier - 1, rulesFor(g)) / (1 + g.juice[offer.fruit])) +
-    Math.log1p(tierCost(tier - 1) / (1 + g.coins))
+    Math.log1p(pumpCoinFee(g, tier) / (1 + g.coins))
   const loss = q.atRisk ? value(q.atRisk.tier) - value(q.atRisk.tier - 1) : 0
   const gain = sum(q.awards.map(a => value(a.tier + a.gained) - value(a.tier)))
   const gap = Math.max(0, levelTarget(g) - g.levelScore)

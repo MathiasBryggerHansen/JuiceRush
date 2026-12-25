@@ -263,7 +263,7 @@ describe('Fruit powers', () => {
     expect(juiceWheel(g, 0)).toEqual(p.transfers)
     expect(g.juice[5]).toBe(0)
     expect(pourSequence(w, p.transfers[0]).steps.map((s) => s.used)).toEqual([0, 25, 75])
-    expect(restore(serialize(g))!.coins).toBe(185)
+    expect(restore(serialize(g))!.coins).toBe(380)
   })
   it('preserves receipts from discounted purchases made before Concentrate', () => {
     const g = createGame(1)

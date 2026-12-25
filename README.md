@@ -42,11 +42,11 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 
 ## Coins and juice
 
-- Start with **260 coins**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 26, 33, 41, 51, 64, 80, 100, 125 and 156** coins for Levels 1–10. Cards can add charges on live crossings.
+- Start with **400 coins on Normal** or **260 on Hard**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 26, 33, 41, 51, 64, 80, 100, 125 and 156** coins for Levels 1–10. Cards can add charges on live crossings.
 - Before each regular or free spin, one of the five lines turns green at random. Choose any three. Include the **Juice Line** to harvest each visible fruit on it for 1 juice plus its tier and 1 per basket extra when you press **Spin** or **Space**. After rolling, its matches pay their full coin value in matching juice. Skip it to play three coin lines. Locks, Pump, challenges and reloading keep the same designation.
 - Only coin lines build combos, trigger offers, advance Match tasks and pay coins. The combo also multiplies juice wins. A three-Blueberry match starts at 500 coins or 500 Blueberry juice. Each real matching fruit adds 5% per tier to the streak, before special powers. **Last Win** opens the receipt. Skip or Space finishes the animation.
 - **Reel map** shows all 105 positions. **Lock** keeps a wheel in place for one spin. Normally it must move on the next spin. Tap a fruit to inspect its price and powers. Each physical symbol remembers its own tier offscreen.
-- **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Each fruit costs juice plus a fixed coin fee of **25, 75, 225, 675 or 2,025** for its destination tier. Jumping straight to Tier 4 costs 675 coins. The Orange task boost discounts the juice only. Pump once per turn, including on consecutive turns. The game reserves the quoted coins and accepted juice stake.
+- **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Each fruit costs juice plus a fixed fee for its destination tier. On Normal, Tiers 1–5 cost **5, 20, 80, 320 or 1,280 coins** at every level. Hard charges **25, 75, 225, 675 or 2,025 coins**. Jumping straight to Tier 4 on Normal costs 320 coins and 675 juice before discounts. The Orange task boost discounts the juice only. Pump once per turn, including on consecutive turns. The game reserves the quoted coins and accepted juice stake.
 - When a ticket costs too much, try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, running out of tickets ends the run with **Game Over**. Restart requires confirmation.
 
 ## Tasks and boosts
@@ -68,12 +68,14 @@ The opening Cherry task and around one in five replacements are **Legendary**. L
 
 ## Levels
 
-Each level lasts **20 regular spins**. Reach both goals by the last spin to advance. The first three free spins count toward the opening level. Hard increases score goals by 50%. Score and task counts reset between levels. An older save in the middle of a level can finish that level without the new goals.
+Each level lasts **20 regular spins**. Reach both goals by the last spin to advance. The first three free spins count toward the opening level. On Normal, choosing a level card after Levels 1–9 adds 400 coins to your balance. From Level 2, new Normal Collect tasks require 20% less juice (rounded) or one fewer fruit in a single spin (minimum one). Score and task counts reset between levels. An older save in the middle of a level can finish that level without the new goals.
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Normal score | 300 | 619 | 1,170 | 2,275 | 4,225 | 7,150 | 11,700 | 20,800 | 36,400 | 65,000 |
-| Tasks | 4 | 5 | 5 | 5 | 5 | 6 | 6 | 6 | 6 | 6 |
+| Normal score | 150 | 200 | 325 | 500 | 800 | 1,250 | 1,900 | 2,800 | 4,200 | 6,500 |
+| Normal tasks | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Hard score | 450 | 929 | 1,755 | 3,413 | 6,338 | 10,725 | 17,550 | 31,200 | 54,600 | 97,500 |
+| Hard tasks | 4 | 5 | 5 | 5 | 5 | 6 | 6 | 6 | 6 | 6 |
 
 Each coin paid by a direct match on a paid regular spin earns one point. Winning an optional challenge also adds the profit on the coin stake. Spending coins leaves score intact. Free spins, Overflow, challenge matches, task coins and refunds give no score.
 
@@ -133,11 +135,11 @@ With starting balances and three straight lines, an ordinary spin offers a Legen
 
 Upgraded Grape baskets can make the usual goals guaranteed with locks. If none of the five partner fruits gives a suitable challenge, the game considers up to 21 crossings per fruit and picks the playable pair with the best chance on your current lines before locks. The starting chance can be below 6%. Try other lines and locks to improve it. The best setup must still have a 20–96% win chance. This also applies to Overflow.
 
-Overflow gets first priority. If no tank overflows, each matching fruit adds its own pre-spin Overflow rate to its base chance, up to 100%. For example, three Oranges have a 4% base chance. At 500 Orange juice under standard rules, the 12% Overflow rate raises that chance to 16% if Overflow misses. Level cards that change the thresholds affect both checks. The ticket and winnings from this spin do not change the rate. Only one challenge can appear per spin.
+Overflow gets first priority. If no tank overflows, each matching fruit adds its own pre-spin Overflow rate to its base chance, up to 100%. For example, three Oranges have a 4% base chance. At 500 Orange juice in Level 1, the 12% Overflow rate raises that chance to 16% if Overflow misses. Level cards that change the thresholds affect both checks. The ticket and winnings from this spin do not change the rate. Only one challenge can appear per spin.
 
 A paid match can light up the cabinet orange. The match is already paid. Accept or decline the offer. Legendary risks 80% of the matching juice and 50% of your coins at Level 1, rising by five percentage points per level to 95%. Royal risks 50% of both. The game rounds stakes down and quotes the coin amount when the offer appears. Press **Gamble** to commit.
 
-A win returns the juice payout and coins equal to the coin stake multiplied by the average of 1 and the juice multiplier, rounded to the nearest coin. Legendary also awards one tier and Royal awards three, starting with the strongest matching fruit with room to grow. A miss costs the stakes and one tier on the strongest matching fruit, even offscreen, if any is upgraded. Overflow uses the Legendary coin percentage and the same loss rule, with no tier or score prize.
+A win returns the juice payout and coins equal to the coin stake multiplied by the average of 1 and the juice multiplier, rounded to the nearest coin. Legendary also awards one tier and Royal awards three, starting with the strongest matching fruit with room to grow. A miss costs the stakes and one tier on the strongest matching fruit, even offscreen, if any is upgraded. Overflow risks 50% of coins on Normal and the Legendary coin percentage on Hard. The same loss rule applies, with no tier or score prize.
 
 Land both targets in one spin. Choose three paylines and any available locks before committing. Locked fruit already counts. An orange glow marks qualifying fruit as you lock each wheel and as the other wheels stop. Each payline through a fruit counts it once, so a ×3 crossing adds three. The fruit can be anywhere along those lines. The displayed odds update with the selection. Hover or focus a lock or a new line to preview its effect.
 
@@ -152,6 +154,8 @@ A win returns the displayed amount including the stake. A miss loses the stake. 
 The receiving fruit price is the level number plus that fruit’s crossing surcharge. Any paid Blueberry win can unlock Royal when the hardest available goal has a best chance below 45%.
 
 ## Legendary Overflow
+
+On Normal, multiply the base thresholds below by your level before card effects. The first warning starts at 200 juice in Level 1, 400 in Level 2 and 600 in Level 3. Hard keeps the same base thresholds throughout.
 
 The warning above the reels shows the chance of a forced challenge on your next ordinary spin. Tap it to see each tank’s effective chance, stake and Legendary boost. Choose **Pump** and hover or focus a wheel button to see whether upgrading would lower your risk.
 
@@ -251,7 +255,7 @@ Edit `RULES` at the top of `src/engine/levels.ts`. Arrays follow Lemon, Orange, 
 | `start` / `cost` | 45, 43, 38, 40, 33, 28 starting balances. The price index begins at 1 per fruit. |
 | `base` / `streak` | 12, 21, 36, 50, 70, 100 base awards. Lengths 3–7 multiply by 1, 3, 8, 24 and 80. |
 | `extraLine` / `fee` | +0.5× per additional distinct paying line. Entirely held streaks pay a 25% fee rounded up. |
-| `firstTier` / `tierGrowth` | The next tier costs 25, then 75, 225 and so on. A jump costs only the final tier’s price. |
+| `firstTier` / `tierGrowth` | Juice costs 25, then 75, 225 and so on. A jump costs only the final tier’s price. |
 | `press` | 18 extra coins on top of three base tickets. |
 | `pressLives` | 3 refills per run, activated manually. |
 | `taskPercent` / `matchPercent` / `taskGrowth` | Collect uses 10% of the median and Match uses 30%, capped at 1.5 times the minimum. Minimum prizes and bonus drops gain 0.125 of their starting value each level. |

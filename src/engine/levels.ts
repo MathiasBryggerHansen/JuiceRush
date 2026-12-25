@@ -26,17 +26,24 @@ export const RULES = {
   royal: [1, 1.25, 1.5, 2, 3, 6],
 }
 export const levelLength = 20
-export const scores = [300, 619, 1170, 2275, 4225, 7150, 11700, 20800, 36400, 65000]
-export const taskTargets = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
+export const scores = [150, 200, 325, 500, 800, 1250, 1900, 2800, 4200, 6500]
+export const clearBonus = 400
+// Hard keeps its original curve. Old Normal rolls also use these base scores.
+export const previousScores = [300, 619, 1170, 2275, 4225, 7150, 11700, 20800, 36400, 65000]
+const hardTasks = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
 export const lastLevel = scores.length
 export function ticketFor(level: number) {
   return Math.round(21 * 1.25 ** (Math.min(level, lastLevel) - 1))
 }
 export function payoutTarget(level: number, hard = false) {
-  return Math.round(scores[Math.min(level, lastLevel) - 1] * (hard ? 1.5 : 1))
+  const i = Math.min(level, lastLevel) - 1
+  return hard ? Math.round(previousScores[i] * 1.5) : scores[i]
+}
+export function tasksFor(level: number, hard = false) {
+  return hard ? hardTasks[Math.min(level, lastLevel) - 1] : 3
 }
 export const levelTarget = (g: Game) => g.legacyLevel ? 0 : payoutTarget(levelOf(g), g.hard)
-export const taskTarget = (g: Game) => g.legacyLevel ? 0 : taskTargets[Math.min(levelOf(g), lastLevel) - 1]
+export const taskTarget = (g: Game) => g.legacyLevel ? 0 : tasksFor(levelOf(g), g.hard)
 export const goalsMet = (g: Game) => g.levelScore >= levelTarget(g) && g.levelTasks >= taskTarget(g)
 export const targetMissed = (g: Game) => g.levelSpins === levelLength && !goalsMet(g)
 const cleared = (g: Game) => g.levelSpins === levelLength && !g.last?.offer && goalsMet(g)
@@ -188,12 +195,13 @@ export function rulesFor(g: Pick<Game, 'cards'>): Rules {
   return r
 }
 export function modifier(g: Game, field: 'reward' | 'time' | 'payout' | 'overflow') {
+  const scale = field === 'overflow' && !g.hard ? levelOf(g) : 1
   for (const pair of g.cards)
     for (const id of pair) {
       const value = effects[id][field]
-      if (value !== undefined) return value
+      if (value !== undefined) return value * scale
     }
-  return field === 'time' ? 0 : 1
+  return field === 'time' ? 0 : scale
 }
 export const taskScale = (g: Pick<Game, 'cards'>) => 1 + RULES.taskGrowth * g.cards.length
 
@@ -223,6 +231,7 @@ export function chooseCard(g: Game, index: number) {
   const pair = offeredCards(g)[index]
   if (!pair) return false
   g.cards = [...g.cards, pair]
+  if (!g.hard) g.coins = Math.min(Number.MAX_SAFE_INTEGER, g.coins + clearBonus)
   for (const task of g.tasks) {
     for (const id of pair) task.left = Math.max(1, task.left + (effects[id].time ?? 0))
   }

@@ -1,5 +1,5 @@
 import './guide.css'
-import { FRUITS, LINES, NAMES, OVERFLOW, UPGRADES, livesLeft, baseTicket, pressValue, taskCoins, sum, tierCost, type Game } from '../engine/game'
+import { FRUITS, LINES, NAMES, OVERFLOW, UPGRADES, livesLeft, baseTicket, pressValue, taskCoins, sum, tierCost, pumpCoinFee, MAX_TIER, type Game } from '../engine/game'
 import { levelLength, levelOf, modifier, rulesFor, taskScale, taskWindow, typicalWin } from '../engine/levels'
 import { amount, icon, lifeCount, pic, strawberries } from './layout'
 import { modal, openDialog } from './panels'
@@ -143,7 +143,7 @@ function topicBody(g: Game, page: Topic) {
       <div class="rule-actions">
         <div>${pic(1)}<h4>Lock</h4><p>Hold all three fruit on a wheel for one spin. You still pay for crossings. The wheel must move on the following spin.</p></div>
         <div>${pic(1, 2)}<h4>Pump</h4><p>Buy the highest affordable tier for each fruit type on a wheel. Upgrades stay with that copy, even offscreen.</p></div>
-        <div>${icon('up')}<h4>Prices</h4><p>Per fruit, pay 25, 75, 225, 675 or 2,025 coins for Tier 1–5, plus the same standard juice cost.</p></div>
+        <div>${icon('up')}<h4>Prices</h4><p>Tiers 1–5 cost ${Array.from({ length: MAX_TIER }, (_, i) => pumpCoinFee(g, i + 1)).join(', ')} coins per fruit, respectively. Juice starts at ${r.firstTier} and triples each tier.</p></div>
       </div>
       <p>Use Pump once per turn, including on consecutive turns. For Pump, tap the button under a wheel. The arrow shows how much juice will remain. Stripes mark the drop on the bar and, at higher balances, in the round tank. Tap the same button again to confirm, or tap away, use × or press Escape to cancel. Your locks stay in place.</p>
       <h4>Reel upgrades</h4><p>Earn a permanent upgrade between levels. Tap a reel badge for its effect.</p>
@@ -167,7 +167,7 @@ function topicBody(g: Game, page: Topic) {
       <p>Swap lines to avoid surcharges.</p>
       <p>When no ticket is affordable, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives, the run ends.</p>
       <div class="rule-links">${link('wheels', 'How to Pump')}<button data-guide="4">Try Kiwi Flavor →</button>${open('lives', 'Juice Press details')}</div>`
-    case 'levels': return `<p class="rule-lead">Clear 10 levels. Meet both the score and task targets in 20 spins per level. Each paid match coin and each coin of profit from a voluntary gamble adds a point. Losses keep your score intact. Score and task count reset each level. Hard raises score targets by 50%.</p>
+    case 'levels': return `<p class="rule-lead">Clear 10 levels. Meet both the score and task targets in 20 spins per level. Each paid match coin and each coin of profit from a voluntary gamble adds a point. Losses keep your score intact. Score and task count reset each level. Normal awards 400 coins when you choose a card after each level. Hard has higher goals and no clear bonus.</p>
       <div class="rule-example"><h4>Level ${levelOf(g)} · ${g.levelSpins}/${levelLength} regular spins</h4>
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>
@@ -188,7 +188,7 @@ function topicBody(g: Game, page: Topic) {
       <div class="rule-example"><h4>Chance per tank before payment</h4>
       <div class="rule-rates">${OVERFLOW.map(([min, rate]) => `<span>${amount(Math.round(min * modifier(g, 'overflow')))}+<b>${rate}%</b></span>`).join('')}</div></div>
       <h4>Before the spin</h4><p>Spending juice on upgrades can lower your risk. The game checks the fullest tank first and stops at the first Overflow.</p>
-      <h4>If a tank overflows</h4><p>After paying the ticket, the tank keeps its starting balance. Risk the excess juice, the same coin percentage as Legendary and one tier if available. No score or extra tiers are awarded. Winnings from this spin stay safe.</p>
+      <h4>If a tank overflows</h4><p>After paying the ticket, the tank keeps its starting balance. Risk the excess juice, ${g.hard ? 'the same coin percentage as Legendary' : '50% of your coins'} and one tier if available. No score or extra tiers are awarded. Winnings from this spin stay safe.</p>
       <p>Play the challenge next. Choose locks and lines to land both targets. A win returns the displayed amount including the stake. A miss loses the stake. There’s no second charge.</p>
       <div class="rule-links">${open('risk', 'Your Overflow risk')}${link('challenges')}${link('wheels', 'How to Pump')}</div>`
   }

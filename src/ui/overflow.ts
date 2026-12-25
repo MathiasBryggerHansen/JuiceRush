@@ -1,7 +1,7 @@
 import './overflow.css'
 import { levelLength, modifier } from '../engine/levels'
 import { triggerRates } from '../engine/legendary'
-import { coinPercent, betQuote, challengeBonus, FRUITS, OVERFLOW, overflowRisks, type Game } from '../engine/game'
+import { overflowPercent, betQuote, challengeBonus, FRUITS, OVERFLOW, overflowRisks, type Game } from '../engine/game'
 import { colors } from '../render/fruit'
 import { amount, treasure, bonusDrops, el, icon, many, pic } from './layout'
 
@@ -133,7 +133,7 @@ export function riskDetails(g: Game) {
       <h3>${FRUITS[f]} Overflow · ${o.multiplier}×</h3>
       <p>One mandatory spin. Land <b>${FRUITS[f]} ×${o.goal}</b> and <b>${FRUITS[o.other]} ×${o.otherGoal}</b> across three paylines. Locked fruit already counts.</p>
       <div class="stakes"><div>Miss loses<b>−${exact(o.overflow)}</b></div><div>Win returns<b>${exact(bet.payout)}</b></div></div>
-      <p>Risk <b>${exact(bet.coinStake)} coins</b> (${coinPercent(g)}%)${bet.atRisk ? ' and one ' + FRUITS[f] + ' tier' : ''}. Win to get ${exact(bet.coinReturn)} coins back. Overflow adds no score.</p>
+      <p>Risk <b>${exact(bet.coinStake)} coins</b> (${overflowPercent(g)}%)${bet.atRisk ? ' and one ' + FRUITS[f] + ' tier' : ''}. Win to get ${exact(bet.coinReturn)} coins back. Overflow adds no score.</p>
       <p>Win bonus ${bonusDrops(challengeBonus(g, o, bet.stake))} · Each gets 3× its level price plus 2% of the stake.</p>
       <p>Your stake of <b>${exact(o.overflow)} ${FRUITS[f]} juice</b> is already set aside. You keep <b>${exact(g.juice[f])}</b> either way. The return includes the stake. No extra spin cost.</p>
       <button class="primary" id="cancel">Choose locks &amp; lines</button>`
@@ -151,7 +151,7 @@ export function riskDetails(g: Game) {
     <p>Pressure also boosts each fruit’s Legendary roll by the points shown, only if no tank overflows and you land a paid match. A guaranteed Overflow blocks Legendary. New juice stays safe.</p>`
         : ''
     }
-    <div class="notice"><b>If a tank overflows</b><br>You risk its excess juice, ${coinPercent(g)}% of your coins and one tier of that fruit if available. Land both targets in one spin to recover your stake with a multiplier of at least 1.2×. Miss and you lose the stake. Choose your locks and lines to improve your chances.</div>
+    <div class="notice"><b>If a tank overflows</b><br>You risk its excess juice, ${overflowPercent(g)}% of your coins and one tier of that fruit if available. Land both targets in one spin to recover your stake with a multiplier of at least 1.2×. Miss and you lose the stake. Choose your locks and lines to improve your chances.</div>
     <h3>Risk per tank</h3>
     <div class="thresholds">${OVERFLOW.map(([min, rate]) => `<span>${exact(Math.round(min * modifier(g, 'overflow')))}+<b>${rate}%</b></span>`).join('')}</div>
     <p>The round tanks show pressure. The glass starts to crack at ${exact(Math.round(crackAt * modifier(g, 'overflow')))} juice. Checks use the balance before payment, fullest tank first. The first Overflow stops the checks, so later tanks have a lower chance. Challenge spins skip all checks.</p>`

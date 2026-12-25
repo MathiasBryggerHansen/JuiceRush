@@ -16,7 +16,7 @@ import {
   overflowRisks,
   slot,
   upgradeCost,
-  tierCost, pressValue,
+  pumpCoinFee, pressValue,
   type JuiceMode,
   type Game,
   type Hit,
@@ -182,10 +182,10 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
         return `The ${names[destination.row].toLowerCase()} ${FRUITS[f]} gets the juice first.`
       const target = displayTier(plan.wheel, k)
       const result = target === tier ? `Base tier ${plan.wheel.tiers[k]} (power stays at Tier ${tier})` : `Tier ${target}`
-      return `Pump for ${exact(destination.amount)} juice and ${exact(tierCost(plan.wheel.tiers[k] - 1))} coins → ${result}. ${exact(plan.juice[f])} left in the tank.${destination.saved ? ` Save ${exact(destination.saved)} juice.` : ''}`
+      return `Pump for ${exact(destination.amount)} juice and ${exact(pumpCoinFee(g, plan.wheel.tiers[k]))} coins → ${result}. ${exact(plan.juice[f])} left in the tank.${destination.saved ? ` Save ${exact(destination.saved)} juice.` : ''}`
     }
     if (spent) return `Absorbed ${exact(spent.amount)} juice. This copy keeps the upgrade when it moves.`
-    return 'Pump once per turn on any reel. The coin cost is fixed by the destination tier.'
+    return 'Pump once per turn on any reel. The coin fee depends on the destination tier.'
   }
   return `<div class="identify" style="--juice:${colors[f]}">${pic(f, tier)}
     <div><h3>${FRUITS[f]}</h3><b>Wheel ${i + 1} · ${names[row]}</b>
@@ -194,7 +194,7 @@ export function inspect(g: Game, i: number, row: number, percent = 0, choosing: 
       <div><b>${tier ? UPGRADES[f] + ' · Tier ' + tier : 'Fresh'}</b><span>${next === null ? 'Max tier' : `Next · ${amount(next)} ${drop(f)}`}</span></div>
       ${tier > base ? `<small>Base tier ${base} · Pump uses this tier. The blue badge shows the boosted power.</small>` : ''}
       ${discount && next !== null ? `<small class="saving">Task boost · ${discount}% off Pump juice</small>` : ''}
-      ${next === null ? '' : `<small>Next tier · ${exact(tierCost(base))} coins plus juice</small>`}
+      ${next === null ? '' : `<small>Next tier · ${exact(pumpCoinFee(g, base + 1))} coins plus juice</small>`}
       <small>${hint()}</small>
       ${w.module ? `<small>Wheel · ${perkLabel(w)}</small>` : ''}
     </div>

@@ -147,13 +147,13 @@ describe('balance players', () => {
     const g = createGame(21)
     const offer = spin(g)!.offer!
     expect(chooseStake(g, offer, 0.1)).toBe(0)
-    expect(chooseStake(g, offer, 0.75)).toBe(80)
+    expect(chooseStake(g, offer, 0.65)).toBe(80)
     // With every matching copy maxed the same odds risk an expensive tier
     // and offer no new growth. Near-certainty still justifies the gamble.
     for (const w of g.wheels) w.strip.forEach((f, k) => {
       if (f === offer.fruit) w.tiers[k] = 5
     })
-    expect(chooseStake(g, offer, 0.75)).toBe(0)
+    expect(chooseStake(g, offer, 0.65)).toBe(0)
     expect(chooseStake(g, offer, 0.99)).toBe(80)
     offer.overflow = 200
     const plan = planChallenge(g, offer)

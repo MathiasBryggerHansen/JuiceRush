@@ -32,8 +32,7 @@ export function upgrade(g: Game, stake: number, ranked: boolean) {
 export const goal = (i: number) => i < 2 ? 0 : 14 + 2 * (i - 2)
 
 export function run(seed: number, mode: string, prices?: number[], gate = false, firstTarget = 1000) {
-  const g = createRun(seed)
-  if (firstTarget === 1500) g.hard = true
+  const g = createRun(seed, firstTarget === 1500)
   const planner = mode !== 'random'
   const ranked = planner && mode !== 'planner'
   let state = seed ^ 0x7f4a7c15

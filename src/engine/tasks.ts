@@ -31,6 +31,10 @@ export function newTask(g: Game, kind: Task['kind'], f: number, special: boolean
     else left = Math.round(left * (kind === 'match' ? .7 : .8))
   }
   left = Math.max(1, left + modifier(g, 'time'))
+  if (!g.hard && g.cards.length) {
+    if (kind === 'collect') goal = Math.round(goal * 0.8)
+    if (kind === 'include') goal--
+  }
   goal = Math.max(1, goal)
   const t: Task = { kind, fruit: f, goal, left, progress: 0, reward: 0 }
   if (objective) t.objective = objective
