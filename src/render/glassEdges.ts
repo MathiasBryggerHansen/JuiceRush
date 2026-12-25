@@ -1,4 +1,5 @@
-import { clamp, random, TAU, type Brush } from './panelArt'
+import type { SpinPlan } from '../fx/spin'
+import { art, clamp, flare, random, TAU, type Brush } from './panelArt'
 import { lens } from './lightGlass'
 
 const { sin, cos, min, max } = Math
@@ -95,6 +96,97 @@ export function breakers(g: Brush, w: number, h: number, time: number, pulse: nu
   g.restore()
 }
 
+// Deflect the concept's waterline in narrow adjacent strips. Preserve the
+// reflection at the foot of the glass, and skip the price printed on the art.
+function conceptWater(
+  g: Brush,
+  w: number,
+  h: number,
+  t: number,
+  press: number,
+  origin: number,
+  plan?: SpinPlan,
+  amount = 1,
+) {
+  const img = art('spin-concept')
+  if (!img.naturalWidth) return
+  const impulse = clamp(1 - press / 1.15)
+  const travel = origin - press * 1.14
+  const phase = t * 4.4
+  const u = (plan?.reverse ? -1 : 1) * (plan?.speed ?? 1) * press
+  const front = 0.5 + 0.48 * cos(u * 4.6)
+  g.save()
+  g.globalCompositeOperation = 'screen'
+  const strips = min(320, Math.ceil(w / 3))
+  for (let i = 0; i < strips; i++) {
+    const s = i / strips
+    const x = Math.floor(w * s)
+    const dx = Math.floor((w * (i + 1)) / strips) - x
+    const source = 18 + s * 1825
+    const inset = max(
+      7 * clamp((488 - source) / 38),
+      13 * clamp((source - 1320) / 60) * clamp((1670 - source) / 40),
+      24 * clamp((source - 1440) / 40) * clamp((1670 - source) / 40),
+    )
+    const edge = clamp(min(s, 1 - s) * 32)
+    const low = sin(21 * s + phase)
+    let current = 0
+    switch (plan?.motion) {
+      case 'drive':
+        current = sin(16 * s + u * 7.8)
+        break
+      case 'tide':
+        current = 1.5 * sin(9 * s + u * 3.4)
+        break
+      case 'orbit':
+        current = 1.9 * Math.exp(-(((s - front) / 0.13) ** 2)) - 0.5
+        break
+      case 'storm':
+        current = sin(27 * s + u * 7) * cos(14 * s - u * 4) * 1.6
+        break
+      case 'comets':
+        current = 1.6 * max(0, sin(17 * s - u * 6)) ** 5
+        break
+      case 'warp':
+        current = sin(Math.abs(s - 0.5) * 18 - u * 5)
+        break
+    }
+    const lift =
+      edge *
+      (0.017 * low +
+        0.014 * cos(43 * s - 3.85 * t) +
+        current * 0.031 * amount +
+        impulse * 0.11 * Math.exp(-(((s - travel) / 0.11) ** 2)))
+    const y = h * (0.601 + inset / 167 - lift)
+    g.drawImage(img, source, 730 + inset, 1825 / strips, 68 - inset, x, y, dx, h - y)
+  }
+  g.lineWidth = max(0.7, h * 0.008)
+  g.shadowColor = '#ff10b3'
+  g.shadowBlur = 6
+  for (let i = 0; i < 3; i++) {
+    const a = impulse > 0 ? 1 - Math.exp(-max(0, press - i * 0.086) * 2.65) : (t * 0.76 + i / 3) % 1
+    g.strokeStyle = '#ff97ef'
+    g.globalAlpha = (1 - a) * 0.82
+    g.beginPath()
+    g.ellipse(
+      (impulse > 0 ? origin : 0.954) * w,
+      0.696 * h,
+      (0.066 + impulse * 0.15) * w * a,
+      (0.11 + 0.69 * impulse) * h * a,
+      0,
+      0,
+      TAU,
+    )
+    g.stroke()
+  }
+  g.restore()
+  if (impulse > 0) {
+    flare(g, w * travel, h * 0.8, w * 0.14, '#ff278d', impulse)
+    flare(g, w * (travel + 0.04), h * 0.95, w * 0.075, '#30dcff', impulse * 0.75)
+    flare(g, w * origin, h * 0.7, h * 0.76, '#ff78ea', impulse ** 3)
+  }
+}
+
 // Use separate transparent backings under the live controls. Stop painting
 // while they are covered by a win, or when reduced motion is requested.
 export class RestingGlass {
@@ -107,6 +199,28 @@ export class RestingGlass {
   })
   readonly deck = this.layers[1]
   private last = -1
+  private press = performance.now() / 1000 - 2
+  private origin = 0.95
+  constructor() {
+    document.querySelector<HTMLButtonElement>('#spin')!.addEventListener('pointerdown', (e) => {
+      this.touch = e.clientX
+    })
+    art('spin-concept').addEventListener('load', () => {
+      this.last = -1
+    })
+  }
+  tap() {
+    const rect = this.deck.canvas.getBoundingClientRect()
+    this.origin = this.touch && rect.width ? clamp((this.touch - rect.left) / rect.width) : 0.95
+    this.touch = 0
+    this.press = performance.now() / 1000
+  }
+  private touch = 0
+  water(plan?: SpinPlan, amount = 1) {
+    const t = performance.now() / 1000
+    const { width, height } = this.deck.canvas
+    conceptWater(this.deck, width, height, t, t - this.press, this.origin, plan, amount)
+  }
   resize(head: DOMRect, deck: DOMRect) {
     for (const [i, box] of [head, deck].entries()) {
       const scale = min(1440 / max(1, box.width), devicePixelRatio, 2)
@@ -129,7 +243,10 @@ export class RestingGlass {
       g.save()
       const height = i === 1 && phone ? h * 0.47 : h
       if (i === 1 && phone) g.setTransform(1, 0, 0, 1, 0, h * 0.53)
-      if (i) breakers(g, w, height, t * 0.72, 0.35, 0.21, 0.91)
+      if (i) {
+        if (phone) breakers(g, w, height, t * 0.72, 0.35, 0.21, 0.91)
+        else this.water()
+      }
       g.globalAlpha = 1
       foam(g, w, height, t * 0.63, 0, i === 0, i ? 0.28 : 0.08)
       g.restore()

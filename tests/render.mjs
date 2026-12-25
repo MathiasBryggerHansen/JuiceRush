@@ -84,7 +84,16 @@ try {
   assert(settled.length >= 29 && settled.length <= 32, 'Settled frames ' + settled.length)
   // During the juice flight, the board must stay clear of Legendary outlines.
   await page.locator('#spin').dispatchEvent('click')
-  await page.clock.runFor(50)
+  await page.clock.runFor(280)
+  const counter = page.locator('.task .counter span').first()
+  assert.equal(await counter.textContent(), 'Total 0/100')
+  assert.equal(await page.locator('.cell.wanted, .cell.secured').count(), 0)
+  // The basket releases its fruit on the music cue. Advance the paused
+  // clock to that frame before measuring the flight and task counter.
+  const launch = page.locator('[data-power-fx="2"]')
+  for (let frame = 0; frame < 60 && !(await launch.count()); frame++) {
+    await page.clock.runFor(50)
+  }
   const baskets = await page.evaluate(() => ({
     labels: Array.from(document.querySelectorAll('[data-power-fx="2"]'), (el) => el.ariaLabel),
     origins: Array.from(document.querySelectorAll('.power-fruit'), (el) => el.style.left + ',' + el.style.top),
@@ -94,8 +103,6 @@ try {
   assert.equal(new Set(baskets.origins).size, 2)
   await page.clock.runFor(230)
   assert.equal(await page.locator('.cell.wanted, .cell.secured').count(), 0)
-  const counter = page.locator('.task .counter span').first()
-  assert.equal(await counter.textContent(), 'Total 0/100')
   await page.clock.runFor(300)
   assert.equal(await counter.textContent(), 'Total ' + regularTicket(game).collected[3] + '/100')
   // With the clock still paused, reduced motion should need no intro frames.

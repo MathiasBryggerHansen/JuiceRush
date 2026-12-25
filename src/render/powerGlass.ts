@@ -910,18 +910,13 @@ function background(g: Brush, w: number, h: number, ink: string, t: number) {
   }
 }
 function rim(g: Brush, w: number, h: number, ink: string, phone: boolean) {
-  const r = phone ? w * 0.032 : min(0.15 * w, 0.37 * h)
+  const r = phone ? w * 0.032 : w > h * 2 ? w * 0.018 : w * 0.086
   g.lineWidth = 2.3
   g.beginPath()
   g.roundRect(4, 4, w - 8, h - 8, max(1, r - 4))
   g.strokeStyle = ink
   g.shadowColor = ink
   g.shadowBlur = 12
-  g.stroke()
-  if (phone) return
-  g.setLineDash([3, 5])
-  g.lineWidth = 1.1
-  g.strokeStyle = '#d5ffffa6'
   g.stroke()
 }
 

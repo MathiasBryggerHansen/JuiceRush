@@ -1,6 +1,6 @@
 import type { Chain } from '../fx/chain'
 import { LINES } from '../engine/game'
-import { clamp, random, TAU, type Brush } from './panelArt'
+import { clamp, flare, random, TAU, type Brush } from './panelArt'
 import type { Current } from './current'
 
 // Curl across the glass in local coordinates. The panel clips every trace.
@@ -24,6 +24,31 @@ export function pigment(
     const x = (col + 0.5) * u,
       y = ((row + 0.5) * h) / 3
     const ink = chain ? dye : harvest[j].ink
+    // A brief, staggered current pulls the Juice Line colors off the fruit.
+    // The clipping mask drops each trail as its reel lands.
+    if (!chain) {
+      const age = (t - 0.047 * j) / 0.84
+      if (age > 0 && age < 1) {
+        const strength = clamp(age * 5) * clamp((1 - age) * 4)
+        const drift = f.pattern === 2 ? -1 : 1
+        g.save()
+        g.translate(x, y)
+        for (let n = 9; n >= 0; n--) {
+          const a = age - 0.014 * n
+          const dx = (f.pattern === 1 ? 1 : -1) * u * (1.3 * a + 0.16 * sin(7 * a))
+          const dy = drift * h * (0.32 * a - (0.16 + 0.011 * j) * sin(Math.PI * a))
+          flare(g, dx, dy, u * 0.22, ink, strength * (1 - n / 10) * 0.5)
+          if (!n) {
+            g.globalAlpha = strength
+            g.fillStyle = '#fffaff'
+            g.beginPath()
+            g.arc(dx, dy, u * 0.027, 0, TAU)
+            g.fill()
+          }
+        }
+        g.restore()
+      }
+    }
     const angle = (j % 2 ? 1 : -1) * (0.58 + heat * 1.95)
     const sign = f.pattern === 2 ? 1 : -1
     g.save()

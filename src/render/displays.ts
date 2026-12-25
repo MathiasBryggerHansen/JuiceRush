@@ -294,6 +294,9 @@ export class Displays {
   idle(time: number) {
     if (!this.mode && !document.hidden) this.resting.paint(time, this.portrait.matches, this.reduce.matches)
   }
+  tap() {
+    this.resting.tap()
+  }
   land(wheel: number) {
     this.rolling.delete(wheel)
   }
@@ -308,7 +311,8 @@ export class Displays {
     const right = box(this.protectedTargets ? '#legendary' : '#tasks')
     const deck = box('#controls')
     this.resting.resize(head, deck)
-    const r = box('main').width * (phone ? 0.031 : 0.024)
+    const cabinetWidth = box('main').width
+    const radius = (j: number) => cabinetWidth * (phone ? 0.031 : j === 0 ? 0.0163 : 0.0192)
     Object.assign(this.prize.style, {
       left: deck.left - origin.left + 'px',
       top: deck.top - origin.top + 'px',
@@ -324,7 +328,7 @@ export class Displays {
     }
     const panes = [head, left, board, right, deck]
     panes.forEach((rect, j) =>
-      this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : j === 4 && !phone ? r * 1.65 : r),
+      this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : radius(j)),
     )
     // Pixi also carries legacy ticket particles and win trails between displays.
     // Clip the central effects to the glass and lock area. Leave the light strips clear.
@@ -335,7 +339,7 @@ export class Displays {
           y = p.top - origin.top,
           w = p.width,
           h = p.height
-        const k = Math.min(j === 2 ? board.width * 0.018 : r * (j === 4 && !phone ? 1.65 : 1), h / 2, w / 2)
+        const k = Math.min(j === 2 ? board.width * 0.018 : radius(j), h / 2, w / 2)
         return (
           'M' +
           (x + k) +
@@ -627,7 +631,7 @@ export class Displays {
     const fade =
       clamp(time * (phone ? 9 : 4)) * (payout !== undefined ? clamp((1 - payout) * (phone ? 36 : 5)) : chain ? 1 : clamp((1 - roll) * 9))
     const rim = (g: Brush, w: number, h: number) => {
-      const r = phone ? w * 0.032 : Math.min(w * 0.15, h * 0.37)
+      const r = phone ? w * 0.032 : w > h * 2 ? w * 0.018 : w * 0.086
       const glow = g.createLinearGradient(0, 0, w, h)
       glow.addColorStop(0, '#1cf4ff')
       glow.addColorStop(0.5 + 0.18 * sin(time * 3), '#9865ff')
@@ -642,17 +646,10 @@ export class Displays {
       g.beginPath()
       g.roundRect(4, 4, w - 8, h - 8, Math.max(1, r - 4))
       g.stroke()
-      if (!phone) {
-        g.setLineDash([5, 6])
-        g.lineWidth = 1.5
-        g.beginPath()
-        g.roundRect(10, 10, w - 20, h - 20, Math.max(1, r - 10))
-        g.stroke()
-      }
       g.restore()
     }
     for (const [j, panel] of [left, right].entries()) {
-      panel.draw(fade, (g, w, h) => {
+      panel.draw(fade * (phone || chain ? 1 : 0.14), (g, w, h) => {
         // Keep circles round on cabinet layouts with different aspect ratios.
         const sw = Math.min(pane, (depth * w) / h) * (1 - 0.05 * power * pulse),
           sh = (sw * h) / w
@@ -666,9 +663,12 @@ export class Displays {
       g.beginPath()
       for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
       g.clip()
-      if (!chain) paintMotion(g, w, h, this.plan, 'board', roll, accent(this.plan.motion), false)
+      if (!chain) {
+        paintMotion(g, w, h, this.plan, 'board', roll, accent(this.plan.motion), false)
+        pigment(g, w, h, frame, chain, this.harvest)
+      }
       g.restore()
-      pigment(g, w, h, frame, chain, this.harvest)
+      if (chain) pigment(g, w, h, frame, chain, this.harvest)
       flare(g, w * 0.5, 0, w * 0.58, ink, 0.09 + 0.24 * pulse * power)
       flare(g, w * 0.5, h, w * 0.52, '#28bfff', 0.14 * pulse)
     })
@@ -688,31 +688,22 @@ export class Displays {
       g.restore()
     }
     top.draw(fade, (g, w, h) => {
-      const zoom = 1 + 0.04 * pulse + 0.035 * sin(time * 1.6) ** 2
-      g.fillStyle = '#080326'
-      g.fillRect(0, 0, w, h)
-      if (this.level === 1) {
-        const view = phone ? Math.min(1, (0.194 * w) / (1.5 * h)) : 1
-        sprite(g, 'horizons', (1 - view) * 0.5, 0, view, 0.194, ((1 - zoom) * w) / 2, ((1 - zoom) * h) / 2, w * zoom, h * zoom)
-      } else backdrop(g, w, h, 'top', this.plan, this.level, this.theme, roll)
-      // Keep the wordmark in front of the current at every zoom.
-      const swell = (phone ? 0.31 : 0.48) + 0.13 * power
-      tide(g, w, h * swell, h * (1 - swell), 0.61 + 0.23 * pulse)
-      foam(g, w, h, time, pulse, true, 1 + 0.21 * power)
-      const size = Math.min(h * 2.85, w * (phone ? 0.72 : 0.42)) * (1 + pulse * (0.042 + power * 0.055))
-      flare(g, w / 2, h / 2, size * 0.68, ink, 0.18 + 0.42 * pulse)
-      sprite(g, 'logo', 0, 0, 1, 1, (w - size) / 2, h / 2 - size / 6, size, size / 3)
+      // The glass is transparent so the live logo and score stay in view.
+      flare(g, w / 2, h * 0.58, h * 1.44, ink, 0.075 + 0.18 * pulse)
+      if (chain) tide(g, w, h * 0.28, h * 0.72, 0.45 * frame.win)
+      foam(g, w, h, time * this.plan.speed, pulse, true, (phone ? 0.65 : 0.4) + 0.4 * power)
       rim(g, w, h)
     })
     // Keep foam behind the controls. The payout covers the whole phone deck.
     const base = this.resting.deck
     const width = base.canvas.width, height = base.canvas.height
-    const rise = (phone ? 0.255 : 0.38) * (1 + 0.16 * pulse)
+    const rise = 0.255 * (1 + 0.16 * pulse)
     base.clearRect(0, 0, width, height)
-    tide(base, width, height * rise, height * (1 - rise), 0.84 * fade)
+    if (phone) tide(base, width, height * rise, height * (1 - rise), 0.84 * fade)
+    else this.resting.water(this.plan, fade)
     base.save()
     if (phone) base.translate(0, height * 0.53)
-    foam(base, width, phone ? height * 0.47 : height, time, pulse, false, 0.69)
+    foam(base, width, phone ? height * 0.47 : height, time * this.plan.speed, pulse, false, phone || chain ? 0.69 : 0.38)
     base.restore()
     deck.draw(fade, (g, w, h) => {
       if (chain) {
@@ -744,10 +735,10 @@ export class Displays {
           return
         }
         const shade = g.createLinearGradient(0, 0, w, 0)
-        shade.addColorStop(0.195, '#09072800')
-        shade.addColorStop(0.235, '#090728')
-        shade.addColorStop(0.765, '#090728')
-        shade.addColorStop(0.805, '#09072800')
+        shade.addColorStop(0.235, '#09072800')
+        shade.addColorStop(0.269, '#090728')
+        shade.addColorStop(0.731, '#090728')
+        shade.addColorStop(0.765, '#09072800')
         g.fillStyle = shade
         g.fillRect(0, 0, w, h)
         caption(g, label, w / 2, h * 0.62, h * 0.4 * scale, w * 0.35, ink)
@@ -756,7 +747,7 @@ export class Displays {
           g.lineCap = 'round'
           g.lineWidth = w * 0.002
           for (let i = 0; i < 21; i++) {
-            const x = w * (0.5 + sign * (0.18 + i * 0.0034))
+            const x = w * (0.5 + sign * (0.174 + i * 0.0028))
             const len = h * (0.04 + (0.045 + 0.12 * pulse) * (0.5 + 0.5 * cos(i * 0.55 - time * 9)))
             g.strokeStyle = i < count * 3 ? 'hsl(' + (187 + i * 5 + time * 44) + ' 100% 70%)' : '#ffffff41'
             g.beginPath()

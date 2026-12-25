@@ -1197,6 +1197,7 @@ export class Stage {
     return Math.max(basketEnd,offset + (baskets.length ? 0.68 : duration))
   }
   async play(before: Game, after: Game, onLand: (wheel: number) => void, onReveal: () => void) {
+    this.displays.tap()
     const opening = this.audio.music.fadeIntro()
     this.preview(-1)
     const result = after.last!
@@ -1353,7 +1354,7 @@ export class Stage {
             },
             onUpdate: () => {
               const speed = motion.speed(tl.time() - spinAt)
-              reel.blur.uniforms.uForce = 0.85 * speed ** 1.5
+              reel.blur.uniforms.uForce = 0.59 * speed ** 1.5
               this.paint(i, w, true)
             },
           },

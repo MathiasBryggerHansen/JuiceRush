@@ -1,7 +1,7 @@
 @media (orientation: portrait) {
   #game main {
-    width: min(100cqw, 63cqh);
-    height: min(100cqh, 217cqw);
+    width: min(100cqw, 66cqh);
+    height: 100cqh;
     background: repeating-linear-gradient(
       90deg,
       #090819,

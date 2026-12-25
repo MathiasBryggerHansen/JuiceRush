@@ -1,0 +1,395 @@
+/* Spin Concept uses a 1862 x 845 source. Only show the chrome between
+   apertures. Game counters, reel symbols, text and hit regions stay live. */
+#game {
+  background: #070619;
+  --concept: url('../assets/hd/spin-concept.webp');
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game main[data-liquid] header .title-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(116deg, transparent 46%, #b1faffb8 50%, transparent 54%) 110% 0 / 300% 100%
+      no-repeat;
+    mask: url('../assets/hd/logo.webp') center / contain no-repeat;
+    mix-blend-mode: screen;
+    animation: logo-reflection 3.582s linear infinite;
+  }
+}
+@keyframes logo-reflection {
+  0% {
+    background-position: 110% 0;
+  }
+  35%,
+  100% {
+    background-position: -10% 0;
+  }
+}
+#game main header {
+  box-shadow:
+    inset 0 0 0 1px #bc98ff6b,
+    inset 0 0 1cqw #4c0dbb45;
+}
+@media (orientation: landscape) {
+  #game main::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--concept) center / 100% 100% no-repeat;
+    clip-path: polygon(
+      evenodd,
+      0 0,
+      100% 0,
+      100% 96%,
+      0 96%,
+      0 0,
+      1.15% 1.8%,
+      98.8% 1.8%,
+      98.8% 16%,
+      1.15% 16%,
+      1.15% 1.8%,
+      0 0,
+      1.55% 20.25%,
+      23% 20.25%,
+      23% 71.3%,
+      1.55% 71.3%,
+      1.55% 20.25%,
+      0 0,
+      25.55% 23.95%,
+      74.6% 23.95%,
+      74.6% 70.7%,
+      25.55% 70.7%,
+      25.55% 23.95%,
+      0 0,
+      77% 20.25%,
+      98.6% 20.25%,
+      98.6% 71.3%,
+      77% 71.3%,
+      77% 20.25%,
+      0 0,
+      1.1% 75%,
+      98.9% 75%,
+      98.9% 94.4%,
+      1.1% 94.4%,
+      1.1% 75%,
+      0 0
+    );
+  }
+  #game header {
+    background-size: max(100%, 216cqh) 100%;
+    background-position: 32.3% center;
+    left: 1%;
+    top: 1.54%;
+    height: 14.72%;
+    width: 98%;
+    border-radius: 1.63cqw / 3.65cqh;
+  }
+  #game header .title-art {
+    width: min(25.5cqw, 54cqh);
+  }
+  #game #run-level {
+    font-size: min(1.27cqw, 2.52cqh);
+  }
+  #game #run-level > span {
+    left: 12.3%;
+  }
+  #game #run-level > small {
+    left: 69.8%;
+    top: 37%;
+  }
+  #game #run-level .level-meter,
+  #game #run-level .task-meter {
+    width: 26.5%;
+    top: 78%;
+  }
+  #game #score {
+    left: 69.8%;
+    font-size: min(1.03cqw, 2.08cqh);
+  }
+  #game #run-level > .spins-left {
+    font-size: 1.13em;
+  }
+  #game header nav {
+    width: 13%;
+    right: 1.9%;
+    top: 36%;
+  }
+  #game #paytable span {
+    color: #ffeb65;
+    font-weight: 900;
+    font-style: italic;
+  }
+  #game main .risk-slot {
+    top: 16.5%;
+    height: 3.5%;
+  }
+  #game #console > :is(#tanks, #tasks, #legendary) {
+    left: 1.35%;
+    top: 19.96%;
+    width: 21.87%;
+    height: 51.62%;
+    border-radius: 1.92cqw / 4.2cqh;
+    padding: min(0.63cqw, 1.3cqh) 1.24cqw;
+    box-shadow:
+      inset 0 0 0 1px #81baff91,
+      inset 0 0 1.2cqw #0d65cc47;
+  }
+  #game main #console > :is(#tanks, #tasks) {
+    background: linear-gradient(140deg, #111934, #05051a 36%, #05041a 78%, #121039);
+  }
+  #game #console > :is(#tasks, #legendary) {
+    left: 76.7%;
+    width: 22.15%;
+  }
+  #game #console #machine {
+    left: 24.83%;
+    width: 50.45%;
+    top: 20.33%;
+    height: 52.14%;
+    padding: 3.65cqh 0.78cqw 2.12cqh;
+    --station-height: min(4.55cqw, 7.3cqh);
+    --socket-height: min(1.1cqw, 1.82cqh);
+    background: #050519;
+    border-radius: 1.95cqw / 4.2cqh;
+    box-shadow:
+      inset 0 0 0 1px #3a85ffab,
+      inset 0 0 1cqw #09136c;
+  }
+  /* Use more of the inner bezel on narrower landscape screens. */
+  @media (max-aspect-ratio: 7/4) {
+    #game #console #machine {
+      left: 24.5%;
+      width: 51%;
+      padding-inline: 0.46cqw;
+    }
+  }
+  #game #machine .reel-rail {
+    left: 5%;
+    width: 90%;
+    height: max(3px, 1.35cqh);
+  }
+  #game #machine .upper {
+    top: 2.5%;
+  }
+  #game #machine .lower {
+    bottom: 0.63%;
+  }
+  #game #machine #holds {
+    overflow: hidden;
+    border-radius: 0 0 1.18cqw 1.18cqw;
+  }
+  #game #machine #holds .hold {
+    font-size: min(1.1cqw, 2.46cqh);
+  }
+  #game #tanks h2 {
+    height: min(4.55cqw, 8.35cqh);
+    font-size: min(1.54cqw, 3.2cqh);
+    gap: 0.11em;
+  }
+  #game #spin-odds {
+    font-size: min(1.24cqw, 2.44cqh);
+  }
+  #game #tanks .tank {
+    --fruit-size: min(3cqw, 5.88cqh);
+    --gauge-size: min(1.53cqw, 2.88cqh);
+    grid-template-rows: min(1.81cqw, 3.38cqh) min(1.61cqw, 2.91cqh);
+    row-gap: 0.08cqw;
+  }
+  #game #tanks .tank .level b {
+    font-style: italic;
+    font-weight: 900;
+    font-size: min(1.08cqw, 2.3cqh);
+  }
+  #game #tanks .tank .level strong {
+    font-size: min(1.7cqw, 3.4cqh, 5.6cqw / var(--digits));
+  }
+  #game #tanks .tank .glass {
+    height: min(0.89cqw, 1.62cqh);
+  }
+  #game #tanks .tank .tank-odds {
+    font-size: min(1.04cqw, 2.14cqh);
+  }
+  #game #lives {
+    height: min(2.4cqw, 4.52cqh);
+    font-size: min(1.18cqw, 2.36cqh);
+  }
+  #game #lives .berries {
+    font-size: min(2.3cqw, 4.4cqh);
+  }
+  #game #tasks h2 {
+    font-size: min(1.5cqw, 3.1cqh);
+    height: min(2.5cqw, 5cqh);
+  }
+  #game #console #tasks .stack:not(:has(.house)) {
+    grid-auto-rows: minmax(0, 1fr);
+    padding: 0;
+  }
+  #game #tasks .task {
+    font-size: min(1cqw, 2.02cqh);
+    min-height: 0;
+    gap: 0.36cqh;
+    padding: 0 0.24cqw;
+    justify-content: space-evenly;
+  }
+  #game #tasks .task :is(.counter, small) {
+    font-size: min(1cqw, 2cqh);
+  }
+  #game #tasks .task small + small {
+    font-size: min(1.12cqw, 2.23cqh);
+  }
+  #game #tasks .task .track {
+    height: min(0.67cqw, 1.3cqh);
+  }
+  #game #tasks .task .task-boost {
+    font-size: 0.72em;
+  }
+  #game #tasks .task .task-rewards {
+    padding: 0 0.25cqw;
+  }
+  #game #tasks .task .counter {
+    padding: 0 0.25cqw;
+  }
+  #game #tasks .task h4 {
+    font-size: min(1.19cqw, 2.51cqh);
+  }
+  #game #tasks .task h4 > .fruit {
+    width: min(2.9cqw, 5.7cqh);
+  }
+  #game #console #controls {
+    top: 74.7%;
+    left: 0.92%;
+    width: 98.16%;
+    height: 19.97%;
+    border-radius: 1.94cqw / 4.15cqh;
+    grid-template-columns: 26.4% 47.2% 26.4%;
+  }
+  #game main:not(.betting) #console #controls {
+    background:
+      radial-gradient(ellipse 29% 99% at 0% 92%, #004d9a8f, transparent),
+      radial-gradient(ellipse 29% 99% at 100% 92%, #a9005599, transparent),
+      linear-gradient(105deg, #001232, #05051b 29%, #130426 69%, #320326);
+  }
+  #game #console #deck {
+    padding: 1.23cqh 1.1cqw 7.55cqh;
+  }
+  #game #deck #lines {
+    width: 48%;
+  }
+  #game #deck #cost {
+    width: 49%;
+  }
+  #game #console #deck h3 {
+    font-size: min(1.65cqw, 3.26cqh);
+    line-height: 1.12;
+  }
+  #game #deck :is(#cost, #lines) > div {
+    height: 4.7cqh;
+  }
+  #game #deck #lines h3 {
+    justify-content: start;
+    gap: 1.3cqw;
+  }
+  #game #deck #selection {
+    font-size: 1em;
+  }
+  #game main footer {
+    top: 96.25%;
+    font-size: min(1cqw, 2.1cqh);
+  }
+}
+
+/* The concept lettering is a sprite. Leave the live button and its text
+   accessible and use the game's labels for previews and alternate actions. */
+#game main:not(.betting) #soak,
+#game main:not(.betting) #spin-area {
+  position: relative;
+}
+#game main:not(.betting) #soak:has(#juice:not(.used, [aria-pressed='true']))::after,
+#game main:not(.betting) #spin-area:has(#spin:not(.alt, .pump-preview, .free-spin) .icon.spin)::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  background-image: var(--concept);
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  mask-image:
+    linear-gradient(transparent, black 16% 90%, transparent),
+    linear-gradient(90deg, transparent, black 6% 91%, transparent);
+  mask-composite: intersect;
+  transition:
+    filter 0.14s,
+    scale 0.14s;
+}
+#game main:not(.betting) #soak::after {
+  left: 4.7%;
+  top: 4.4%;
+  width: 95%;
+  height: 59%;
+  background-size: 404.7826% 845%;
+  background-position: 2.9957% 85.7718%;
+}
+#game main:not(.betting) #spin-area::after {
+  left: 2%;
+  top: 4.4%;
+  width: 84.6%;
+  height: 57.4%;
+  background-size: 454.1463% 871.134%;
+  background-position: 94.697% 85.1604%;
+}
+#game main:not(.betting) #juice:not(.used, [aria-pressed='true']) > span,
+#game main:not(.betting) #spin:not(.alt, .pump-preview, .free-spin):has(.icon.spin) > span {
+  opacity: 0;
+}
+#game main:not(.betting) :is(#soak, #spin-area):has(button:hover:enabled)::after {
+  filter: brightness(1.14);
+}
+#game main:not(.betting) :is(#soak, #spin-area):has(button:active:enabled)::after {
+  scale: 0.96;
+  filter: brightness(1.5);
+}
+@media (orientation: landscape) {
+  #game main:not(.betting) :is(#spin-area, #soak)::after {
+    top: auto;
+    bottom: 37%;
+    max-height: 6.35cqw;
+  }
+  #game main:not(.betting) #console #spin:has(.icon.spin) > small:only-of-type {
+    position: absolute;
+    top: 58.3%;
+    left: 10%;
+    width: 64%;
+    font: italic 900 min(1.3cqw, 2.7cqh) / 1 Exo;
+    color: #ffea62;
+    text-align: center;
+    text-shadow:
+      0 0.08em 0.06em #750539,
+      0 0 0.4em #ff3862;
+  }
+}
+@media (orientation: portrait) {
+  #game main:not(.betting) #console #soak::after {
+    width: 83%;
+    left: 8.5%;
+    height: 72%;
+    top: 9%;
+  }
+  #game main:not(.betting) #console #spin-area::after {
+    width: 68%;
+    left: 3%;
+    height: 71%;
+    top: 9%;
+  }
+  #game main:not(.betting) #console #spin:has(.icon.spin) > small:only-of-type {
+    position: absolute;
+    right: 5%;
+    top: 25%;
+    padding-left: 1cqw;
+  }
+  #game header {
+    background-size: 400% 100%;
+    background-position: 27% 50%;
+  }
+}

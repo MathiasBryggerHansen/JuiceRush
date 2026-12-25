@@ -20,13 +20,13 @@
 #game main {
   position: relative;
   display: block;
-  width: min(100cqw, 168cqh);
+  width: 100cqw;
   max-width: none;
-  height: min(100cqh, 65cqw);
+  height: 100cqh;
   font:
     700 14px Exo,
     sans-serif;
-  background: #07071a url('../assets/hd/chassis.webp') top center/100% 96.6% no-repeat;
+  background: #07071a;
 }
 /* Let Game Over and New Run stack above the reel canvas and dimmer outside main. */
 #game:not(.game-over) main {
@@ -49,9 +49,7 @@
   overflow: hidden;
   border-radius: 2cqw;
   isolation: isolate;
-  background:
-    linear-gradient(90deg, #030524e8 0%, #030627be 18%, #05002730 41% 59%, #060426cd 80%, #030327ec),
-    var(--world) center 47% / cover;
+  background: #070421 url('../assets/hd/afterglow.svg') center / 100% 100% no-repeat;
 }
 #game header .title-art {
   width: 30%;
@@ -411,9 +409,7 @@
   height: 50.5%;
   overflow: hidden;
   border-radius: 2.45cqw;
-  background:
-    linear-gradient(#160c3f91, #09082af9 26%, #0a0929 78%, #17143e),
-    var(--world) center top/auto 65%;
+  background: linear-gradient(#132344, #09082a 26%, #0a0929 78%, #17143e);
   box-shadow: inset 0 0 0 1px #88baff80;
   padding: 0.7cqw 0.85cqw;
 }
@@ -652,9 +648,7 @@
   grid-area: lines;
   padding: 1.3cqw 1.7cqw;
   border-radius: 0;
-  background:
-    linear-gradient(90deg, #060d35f5, #0b0424e8, #240423f9),
-    var(--world) center/cover;
+  background: linear-gradient(90deg, #060d35, #0b0424, #240423);
 }
 #game #deck #cost > div,
 #game #deck .line,

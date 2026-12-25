@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1820 124" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#05051d"/><stop offset=".46" stop-color="#44125c"/><stop offset=".64" stop-color="#fc447e"/><stop offset=".7" stop-color="#431468"/><stop offset=".84" stop-color="#100b45"/><stop offset="1" stop-color="#06051b"/>
+  </linearGradient>
+  <linearGradient id="disc" x2="0" y2="1"><stop stop-color="#ffffae"/><stop offset=".37" stop-color="#ffb237"/><stop offset="1" stop-color="#ff3386"/></linearGradient>
+  <radialGradient id="aura"><stop stop-color="#ff7440"/><stop offset=".5" stop-color="#ff137c" stop-opacity=".5"/><stop offset="1" stop-color="#df137c" stop-opacity="0"/></radialGradient>
+  <radialGradient id="water"><stop stop-color="#ffffda"/><stop offset=".21" stop-color="#ff7774"/><stop offset=".65" stop-color="#ff1f7e" stop-opacity=".48"/><stop offset="1" stop-color="#e500af" stop-opacity="0"/></radialGradient>
+  <linearGradient id="vignette"><stop stop-color="#030417"/><stop offset=".16" stop-color="#06041c"/><stop offset=".29" stop-color="#080523" stop-opacity=".18"/><stop offset=".35" stop-opacity="0"/><stop offset=".63" stop-opacity="0"/><stop offset=".75" stop-color="#08051e" stop-opacity=".68"/><stop offset=".86" stop-color="#050419"/><stop offset="1" stop-color="#030417"/></linearGradient>
+  <clipPath id="bands"><path d="M518 17H654V46H518zM518 48H654V54H518zM518 57H654V62H518zM518 66H654V70H518zM518 75H654V78H518z"/></clipPath>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H1820V124H0z"/>
+ <ellipse cx="588" cy="73" rx="195" ry="94" fill="url(#aura)"/>
+ <circle cx="588" cy="78" r="52" clip-path="url(#bands)" fill="url(#disc)"/>
+ <path stroke="#ff85c8" d="M280 81H1500" opacity=".8"/>
+ <ellipse cx="588" cy="88" rx="139" ry="40" fill="url(#water)"/>
+ <ellipse cx="1127" cy="88" rx="157" ry="34" fill="url(#water)" opacity=".55"/>
+ <path stroke="#eacbff" stroke-width="1.3" opacity=".35" d="M352 85h420m-206 3h49m-109 4h221m-98 5H397m171 6h80m-180 4h252m-109 5h-43m-120 6h297m225-30h324m-287 4h183m-167 3h310m-286 6h162m-160 7h254m-367 6h238"/>
+ <path fill="url(#vignette)" d="M0 0H1820V124H0z"/>
+</svg>

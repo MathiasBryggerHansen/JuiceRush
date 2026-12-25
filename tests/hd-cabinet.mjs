@@ -161,8 +161,23 @@ try {
     [320, 505],
     [384, 657],
     [390, 844],
+    [844, 390],
+    [1440, 900],
+    [1915, 859],
+    [2560, 1080],
   ]) {
     await page.setViewportSize({ width, height })
+    if (width > height) {
+      await checkControls()
+      const fills = await page.evaluate(() => {
+        const cabinet = document.querySelector('main').getBoundingClientRect()
+        const game = getComputedStyle(document.querySelector('#game'))
+        const sprite = (id) => getComputedStyle(document.querySelector(id), '::after').content !== 'none'
+        return Math.abs(cabinet.width - innerWidth) < 1 && Math.abs(cabinet.height - innerHeight) < 1 &&
+          game.backgroundColor === 'rgb(7, 6, 25)' && sprite('#soak') && sprite('#spin-area')
+      })
+      assert(fills, 'Cabinet and concept buttons must fill landscape at ' + width + '×' + height)
+    }
     const fits = await blueberry.evaluate((card) => {
       const title = document.createRange()
       title.selectNodeContents(card.querySelector('h4'))
