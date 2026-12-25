@@ -6,7 +6,7 @@ import { preview, runnerImport } from 'vite'
 const { module: { install } } = await runnerImport('./src/engine/modules.ts')
 const { module: { createGame, hold, spin, spinLevel } } = await runnerImport('./src/engine/game.ts')
 const { module: { chooseCard } } = await runnerImport('./src/engine/levels.ts')
-const { module: { arrangements, challengeDuration } } = await runnerImport('./src/audio/timing.ts')
+const { module: { arrangements, bonusTiming, challengeDuration } } = await runnerImport('./src/audio/timing.ts')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const page = await browser.newPage({ reducedMotion: 'reduce' })
@@ -50,7 +50,7 @@ async function playing(duration) {
 
 try {
   await page.goto(server.resolvedUrls.local[0])
-  // Power effects keep the six accelerated payouts playing beyond the first bar change.
+  // Six tied Royal payouts should play one power sequence and five quick awards.
   const combo = createGame(10)
   combo.lines = [0, 1, 2]
   combo.wheels.forEach((wheel, i) => {
@@ -64,19 +64,31 @@ try {
   await page.reload()
   await decoded(6.981)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => {
+    window.awards = { royal: 0, quick: 0 }
+    new MutationObserver(records => {
+      for (const record of records) for (const el of record.addedNodes) {
+        if (el.nodeType !== 1) continue
+        if (el.matches('.signature[data-power-fx="5"]')) window.awards.royal++
+        if (el.matches('.quick-award')) window.awards.quick++
+      }
+    }).observe(document.querySelector('#popups'), { childList: true })
+  })
   await page.click('#spin')
   await playing(6.981)
-  await page.waitForFunction(() => window.clock.currentTime - window.cues.at(-1).when > 5)
+  await page.waitForFunction(() => window.clock.currentTime - window.cues.at(-2).when > 5)
   assert.equal(await page.locator('#spin.busy').count(), 1)
   assert(await page.locator('.combo').isVisible(), 'Combo ended before the last match')
-  await playing(6.981)
+  // The backing track takes over while the quieter wins are still settling.
+  await playing(loops[0])
   await page.waitForSelector('#spin:not(.busy)')
   assert.equal(await page.locator('.combo').count(), 0)
+  assert.deepEqual(await page.evaluate(() => window.awards), { royal: 1, quick: 5 })
   await playing(loops[0])
   const [bonus, waiting] = await page.evaluate(() => window.cues.slice(-2))
-  assert(bonus.loop)
-  const repeats = (waiting.when - bonus.when - 4.47) / (4 * arrangements[0].beat)
-  assert(repeats >= 0.99 && Math.abs(repeats - Math.round(repeats)) < 0.001)
+  assert(!bonus.loop && waiting.loop)
+  const grid = bonusTiming(1)
+  assert(Math.abs(waiting.when - bonus.when - grid.firstBeat - grid.handoff * grid.beat) < 1 / 44100)
   await page.waitForFunction(() => window.cues.at(-2).ended)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   console.log('Long combo passed')
@@ -134,8 +146,9 @@ try {
       // Seed a close win on the last reel for each subsequent arrangement.
       const challenge = structuredClone(g)
       challenge.juice[5] = 50000
+      if (level === 8) challenge.rng = 2
       assert(spin(challenge).offer.overflow)
-      challenge.rng = [5, 2, 4, 4][challenges.length]
+      challenge.rng = [5, 2, 4, 26][challenges.length]
       assert(spin(structuredClone(challenge)).gamble.won)
       challenges.push(challenge)
     }
@@ -145,6 +158,7 @@ try {
   await decoded(loops[0])
   await playing(16.205)
   g.juice[5] = 50000
+  g.rng = 2
   assert(spin(g).offer.overflow)
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
   await page.reload()

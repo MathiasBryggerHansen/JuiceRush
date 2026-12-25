@@ -1,10 +1,18 @@
 import { spinPlan, type Pane, type SpinPlan } from '../fx/spin'
 import { paintMotion, accent } from './spinMotion'
-import type { Game, Hit } from '../engine/game'
+import { type Game, type Hit, LINES, juiceLine, activeSymbol } from '../engine/game'
+import { currentFrame, pane, depth } from './current'
+import { pigment, undercurrent } from './pigment'
 import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
 import { scene } from './world'
 import { ScreenMix } from './screenMix'
+import { createSurge } from './surge'
+import type { Chain } from '../fx/chain'
+import { heartbeat } from '../fx/marquee'
+import { victoryBeat } from '../audio/timing'
+import { paintPower, preparePowerArt } from './powerGlass'
+import type { PowerScene } from '../fx/powerScene'
 import { paintVictory } from './victory'
 
 import { art, caption, clamp, flare, frac, random, sprite, TAU, type Brush } from './panelArt'
@@ -229,13 +237,19 @@ export class Displays {
   private theme = 0
   private plan = spinPlan(0, 1, 0)
   private mix = new ScreenMix()
+  private waves?: ReturnType<typeof createSurge>
+  private triedWaves = false
+  private harvest: {row: number; ink: string}[] = []
   private tankCenters: { x: number; y: number }[] = []
   private rolling = new Set<number>()
   private protectedTargets = false
   private prize = document.querySelector<HTMLElement>('#win-payout')!
   constructor() {
+    preparePowerArt()
     for (const name of [
       'tracks',
+      'logo',
+      'horizons',
       'energy',
       'upgrade-liquid',
       'upgrade-surge',
@@ -257,7 +271,15 @@ export class Displays {
       art(game.last.offer.royal ? 'royal-victory' : 'legendary-victory')
       art('victory-treasures')
     }
+    if (!this.portrait.matches && !this.reduce.matches && !this.triedWaves) this.prepareWaves()
     this.level = levelOf(game)
+    const line = juiceLine(game)
+    this.harvest = !game.freeSpins && game.lines.includes(line)
+      ? game.wheels.map((wheel, i) => {
+          const row = LINES[line][i]
+          return { row, ink: colors[activeSymbol(wheel, row)] ?? '#6999ff' }
+        })
+      : []
     const world = scene(this.level)
     this.theme = themes[world.n] ?? 0
     this.plan = spinPlan(game.seed, this.level, game.levelSpins)
@@ -355,11 +377,16 @@ export class Displays {
   clear() {
     this.panels.forEach((p) => (p.node.hidden = true))
     this.mode = undefined
+    delete this.root.dataset.power
     delete this.root.dataset.show
+    delete this.root.dataset.liquid
     delete this.root.dataset.victory
     this.prize.style.removeProperty('--hit')
     delete this.root.dataset.motion
     delete this.root.dataset.transition
+  }
+  get liquidActive() {
+    return !!this.root.dataset.liquid
   }
   private start(mode: Show) {
     if (this.reduce.matches) {
@@ -367,6 +394,7 @@ export class Displays {
       return false
     }
     if (this.mode !== mode) {
+      if (mode !== 'spin' && mode !== 'jackpot') delete this.root.dataset.liquid
       this.mode = mode
       this.root.dataset.show = mode
       if (mode !== 'pump' && mode !== 'jackpot') {
@@ -379,6 +407,11 @@ export class Displays {
       this.resize()
     }
     return true
+  }
+  power(scene: PowerScene, progress: number) {
+    if (!this.start('jackpot')) return
+    if (this.root.dataset.power !== scene.kind) this.root.dataset.power = scene.kind
+    paintPower(this.panels, scene, progress, this.root.dataset.liquid !== 'rich', this.protectedTargets)
   }
   victory(mode: 'royal' | 'legendary', beats: number, hit: number) {
     if (!this.start(mode)) return
@@ -554,7 +587,136 @@ export class Displays {
       }
     })
   }
+  private prepareWaves() {
+    this.triedWaves = true
+    try {
+      this.waves = createSurge()
+    } catch (error) {
+      console.warn('Using the standard spin artwork', error)
+    }
+  }
+
+  surge(
+    time: number,
+    position: number,
+    chain: Chain | undefined,
+    roll: number,
+    payout?: number,
+    amount = 0,
+    zestAge = -10,
+  ) {
+    if (this.root.dataset.power) delete this.root.dataset.power
+    if (this.portrait.matches || this.reduce.matches || this.protectedTargets) return false
+    if (!this.triedWaves) this.prepareWaves()
+    const pulse = heartbeat(position * victoryBeat)
+    const power = chain ? 0.4 + 0.15 * (chain.count - 3) : 0.15 * roll
+    const pattern = { orbit: 1, drive: 3, storm: 2, comets: 3, tide: 0, warp: 1 }[this.plan.motion]
+    const frame = currentFrame(time, pattern, pulse, chain, zestAge)
+    const atlas = this.waves?.(frame)
+    if (!atlas || !this.start(payout === undefined ? 'spin' : 'jackpot')) return false
+    if (this.root.dataset.liquid !== atlas.mode) this.root.dataset.liquid = atlas.mode
+    const [top, left, board, right, deck] = this.panels
+    const ink = chain ? colors[chain.hit.fruit] : '#4edfff'
+    const fade =
+      clamp(time * 4) * (payout !== undefined ? clamp((1 - payout) * 5) : chain ? 1 : clamp((1 - roll) * 9))
+    const rim = (g: Brush, w: number, h: number) => {
+      const r = Math.min(w * 0.15, h * 0.37)
+      const glow = g.createLinearGradient(0, 0, w, h)
+      glow.addColorStop(0, '#1cf4ff')
+      glow.addColorStop(0.5 + 0.18 * sin(time * 3), '#9865ff')
+      glow.addColorStop(1, '#ff3aa9')
+      g.save()
+      g.globalCompositeOperation = 'lighter'
+      g.globalAlpha = 0.48 + 0.38 * pulse
+      g.strokeStyle = glow
+      g.shadowColor = '#45dcff'
+      g.shadowBlur = 10 + 12 * pulse
+      g.lineWidth = 2 + 2 * pulse
+      g.beginPath()
+      g.roundRect(4, 4, w - 8, h - 8, Math.max(1, r - 4))
+      g.stroke()
+      g.setLineDash([5, 6])
+      g.lineWidth = 1.5
+      g.beginPath()
+      g.roundRect(10, 10, w - 20, h - 20, Math.max(1, r - 10))
+      g.stroke()
+      g.restore()
+    }
+    top.draw(fade, (g, w, h) => {
+      const zoom = 1 + 0.04 * pulse + 0.035 * sin(time * 1.6) ** 2
+      g.fillStyle = '#080326'
+      g.fillRect(0, 0, w, h)
+      if (this.level === 1)
+        sprite(g, 'horizons', 0, 0, 1, 0.194, ((1 - zoom) * w) / 2, ((1 - zoom) * h) / 2, w * zoom, h * zoom)
+      else backdrop(g, w, h, 'top', this.plan, this.level, this.theme, roll)
+      const size = Math.min(h * 2.85, w * 0.42) * (1 + pulse * (0.042 + power * 0.055))
+      flare(g, w / 2, h / 2, size * 0.68, ink, 0.18 + 0.42 * pulse)
+      sprite(g, 'logo', 0, 0, 1, 1, (w - size) / 2, h / 2 - size / 6, size, size / 3)
+      rim(g, w, h)
+    })
+    for (const [j, panel] of [left, right].entries()) {
+      panel.draw(fade, (g, w, h) => {
+        // Keep circles round on cabinet layouts with different aspect ratios.
+        const sw = Math.min(pane, (depth * w) / h) * (1 - 0.05 * power * pulse),
+          sh = (sw * h) / w
+        g.drawImage(atlas.canvas, j * pane + (pane - sw) / 2, (depth - sh) / 2, sw, sh, 0, 0, w, h)
+        flare(g, j ? 0 : w, h * 0.5, h * 0.78, ink, (0.16 + 0.42 * power) * pulse)
+        rim(g, w, h)
+      })
+    }
+    board.draw(fade, (g, w, h) => {
+      g.save()
+      g.beginPath()
+      for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
+      g.clip()
+      if (!chain) paintMotion(g, w, h, this.plan, 'board', roll, accent(this.plan.motion), false)
+      g.restore()
+      pigment(g, w, h, frame, chain, this.harvest)
+      flare(g, w * 0.5, 0, w * 0.58, ink, 0.09 + 0.24 * pulse * power)
+      flare(g, w * 0.5, h, w * 0.52, '#28bfff', 0.14 * pulse)
+    })
+    deck.draw(fade, (g, w, h) => {
+      if (chain) {
+        const { count, hit } = chain
+        const label =
+          payout === undefined || (hit.zest && zestAge < 0 && amount < 1)
+            ? count + ' IN A ROW'
+            : hit.zest && amount < 1
+              ? 'ZEST RUSH \u00d7' + hit.zest
+              : '+' + Math.round(hit.paid * (1 - (1 - amount) ** 3)).toLocaleString('en-US') + ' COINS'
+        const scale = 1 + 0.074 * pulse
+        const shade = g.createLinearGradient(0, 0, w, 0)
+        shade.addColorStop(0.195, '#09072800')
+        shade.addColorStop(0.235, '#090728')
+        shade.addColorStop(0.765, '#090728')
+        shade.addColorStop(0.805, '#09072800')
+        g.fillStyle = shade
+        g.fillRect(0, 0, w, h)
+        caption(g, label, w / 2, h * 0.62, h * 0.4 * scale, w * 0.35, ink)
+        for (const sign of [-1, 1]) {
+          g.save()
+          g.lineCap = 'round'
+          g.lineWidth = w * 0.002
+          for (let i = 0; i < 21; i++) {
+            const x = w * (0.5 + sign * (0.18 + i * 0.0034))
+            const len = h * (0.04 + (0.045 + 0.12 * pulse) * (0.5 + 0.5 * cos(i * 0.55 - time * 9)))
+            g.strokeStyle = i < count * 3 ? 'hsl(' + (187 + i * 5 + time * 44) + ' 100% 70%)' : '#ffffff41'
+            g.beginPath()
+            g.moveTo(x - w * 0.002, h * 0.5 + len)
+            g.lineTo(x + w * 0.002, h * 0.5 - len)
+            g.stroke()
+          }
+          g.restore()
+        }
+      }
+      undercurrent(g, w, h, frame)
+      rim(g, w, h)
+    })
+    return true
+  }
+
   payout(hit: Hit, t: number, juice: boolean) {
+    delete this.root.dataset.power
     if (!this.start('jackpot')) return
     const a = clamp(t * 9) * clamp((1 - t) * 6)
     const ink = colors[hit.fruit]

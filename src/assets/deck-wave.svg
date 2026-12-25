@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 50" preserveAspectRatio="none">
+ <defs>
+ <linearGradient id="a"><stop stop-color="#6ff"/><stop offset=".25" stop-color="#288aff"/><stop offset=".5" stop-color="#a264ff"/><stop offset=".75" stop-color="#ff29cd"/><stop offset="1" stop-color="#ffa1db"/></linearGradient>
+ <path id="b" d="M0 13 Q140 52 257 23 T486 24 T682 25 T933 25 T1153 21 T1325 24 T1500 14" fill="none"/>
+ </defs>
+ <use href="#b" stroke="url(#a)" stroke-width="16" opacity=".19"/>
+ <use href="#b" stroke="url(#a)" stroke-width="5"/>
+ <use href="#b" stroke="#fff" stroke-width="1.7"/>
+ <use href="#b" transform="translate(-60 13) scale(1.15 .8)" stroke="url(#a)" stroke-width="3" opacity=".8"/>
+ <g fill="#eaffff26" stroke="#adfaff"><circle cx="87" cy="12" r="6"/><circle cx="156" cy="27" r="3"/><circle cx="346" cy="8" r="4"/><circle cx="482" cy="33" r="7"/></g>
+ <g fill="#ffbfff22" stroke="#ffb4f9"><ellipse cx="1391" cy="24" rx="45" ry="9"/><ellipse cx="1391" cy="24" rx="29" ry="6"/><circle cx="1395" cy="9" r="5"/><circle cx="1256" cy="8" r="3"/><circle cx="1143" cy="31" r="5"/></g>
+</svg>

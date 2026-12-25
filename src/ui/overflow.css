@@ -478,12 +478,6 @@ dialog.overflow-alert {
   .tank .spend {
     bottom: 1.52cqw;
   }
-  #tanks h2:has(#spin-odds:not([hidden])) {
-    flex-wrap: wrap;
-    align-content: center;
-    row-gap: .12em;
-    font-size: 1.32cqw;
-  }
 }
 #risk:not(.forced):not(.pouring) span + span {
   color: #ffdf60;

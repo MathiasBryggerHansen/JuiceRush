@@ -45,6 +45,7 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 - Start with **400 coins on Normal** or **260 on Hard**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 26, 33, 41, 51, 64, 80, 100, 125 and 156** coins for Levels 1–10. Cards can add charges on live crossings.
 - Before each regular or free spin, one of the five lines turns green at random. Choose any three. Include the **Juice Line** to harvest each visible fruit on it for 1 juice plus its tier and 1 per basket extra when you press **Spin** or **Space**. After rolling, its matches pay their full coin value in matching juice. Skip it to play three coin lines. Locks, Pump, challenges and reloading keep the same designation.
 - Only coin lines build combos, trigger offers, advance Match tasks and pay coins. The combo also multiplies juice wins. A three-Blueberry match starts at 500 coins or 500 Blueberry juice. Each real matching fruit adds 5% per tier to the streak, before special powers. **Last Win** opens the receipt. Skip or Space finishes the animation.
+- When Royal Fortune boosts the top win, its animation follows the contributing Blueberry’s effective tier. Ripple (1–2), Ascent (3–4) and Coronation (5) last two, four and eight beats respectively. If Zest Rush also triggers, Lemon leads for one beat before the two effects blend. Other payouts keep their shorter highlights.
 - **Reel map** shows all 105 positions. **Lock** keeps a wheel in place for one spin. Normally it must move on the next spin. Tap a fruit to inspect its price and powers. Each physical symbol remembers its own tier offscreen.
 - **Pump** buys the highest affordable tier per visible fruit type on one reel. Tap Pump under a reel to see the cost striped on each tank bar. Tap the same button again to confirm, choose another reel to compare, or cancel with ×, Escape or a tap away. Each fruit costs juice plus a fixed fee for its destination tier. On Normal, Tiers 1–5 cost **5, 20, 80, 320 or 1,280 coins** at every level. Hard charges **25, 75, 225, 675 or 2,025 coins**. Jumping straight to Tier 4 on Normal costs 320 coins and 675 juice before discounts. The Orange task boost discounts the juice only. Pump once per turn, including on consecutive turns. The game reserves the quoted coins and accepted juice stake.
 - When a ticket costs too much, try **Swap lines**. If no selection works, each of three **Juice Press** lives buys three base tickets plus 18 coins before modifiers. With no lives left, running out of tickets ends the run with **Game Over**. Restart requires confirmation.
@@ -180,9 +181,17 @@ The 5.2-second opening plays five pulses on load and restart. While **Get ready�
 
 Music starts automatically with the game. Refreshing the browser skips the opening melody and spoken title. The waiting or Legendary loop picks up where it left off if the tab saved its position. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
 
-Star Token plays when a match pays coins. A multi-line combo or a paid match of four or more symbols ends with Starburst on the final paying match. Both sounds follow the speaker setting. If a clip hasn't loaded, the win chord still plays.
+The highest net coin award leads the celebration. Ties follow receipt order. A juice award can lead when no line pays coins. The main coin match gets Star Token or, for a combo or four or more matching symbols, Starburst. Each smaller win gets about two beats. On bonus tracks the game looks for a strong nearby drum accent so the short bass hit, fruit glow and highlighted line land together. Without an accent it keeps the original beat. The rest of the board dims for each award.
 
-The win lights and combo banner stay active through the last payout. On longer wins, the bonus or victory music repeats a bar until the payouts finish, then plays its ending. Skip clears the celebration and fades the music back to the waiting loop.
+On a regular spin, Kiwi Flavor starts at locked fruit before collection. Fruit Basket opens during collection. Both use three beats at the waiting tempo. Lead wins use the existing bonus phrase for Wild Cherry, Orange Concentrate, Zest Rush and Royal Fortune. Their animations share the five display masks, keep the reels visible and resolve before the next payout. Challenge spins keep their own victory sequence.
+
+A smaller match previews its powers as the relevant reels settle. On payout, Zest sends one bolt, Royal Fortune links the blueberry to the matched fruit, Concentrate feeds the boosted fruit, and Wild Cherries briefly show their copies. Juice Line wins release green bubbles. These effects can combine within the same beat without another full celebration. Reduced motion keeps the payouts and suppresses these movements.
+
+The regular bonus cue plays once and resolves into the waiting music. Remaining awards follow the new tempo. A challenge victory can repeat a bar to cover longer celebrations. Skip clears the celebration and fades the music back to the waiting loop.
+
+The game reads a precomputed cue sheet in `src/audio/cues.json`. Before development or a build, npm checks the MP3 files in `src/assets/jackpot` against their saved content hashes. New or replaced recordings are measured offline with Python, NumPy and FFmpeg. Run `npm run audio:timing` to refresh it separately. Commit the updated cue sheet with the audio.
+
+Each cue uses a steady BPM estimate. Check flagged estimates by ear, especially half-time rhythms and pickups. For bonus cues, `firstBeat` is the first downbeat in seconds and `handoff` counts beats from there to the return of the backing track. The bonus cue also stores `accents` as pairs of time in seconds and relative strength. For whole-bar loops, `beats` is the length of the loop. Corrections persist while the file is unchanged. For new edits, check the landing offsets in `src/audio/music.ts` and the challenge splice markers in `src/audio/timing.ts`.
 
 The title highlights follow the spoken words in [juicerush.wav](src/assets/juicerush.wav) at the original playback speed. The music dips under the voice. The speaker button controls the voice, music and effects.
 
@@ -221,7 +230,7 @@ On a Legendary win, the drum roll and victory music overlap on the same recorded
 | 7–8 | 176.056 s | 7.286 s | 6.422 s |
 | 9+ | 184.550 s | 6.988 s | 6.347 s |
 
-Edit the mix in `src/audio/music.ts` and the beat lengths, repeat points and loop entries in `src/audio/timing.ts`. To regenerate the three added cues per recording, run `python scripts/cut-jackpot.py "<source folder>"` with NumPy, SciPy, FFmpeg and the full recordings named `Jackpot 80s 2.mp3` through `Jackpot 80s 5.mp3`. The script isolates percussion for opening spins and preserves the original tempo and final fill.
+Edit the mix in `src/audio/music.ts`. To regenerate the three added cues per recording, run `python scripts/cut-jackpot.py "<source folder>"` with NumPy, SciPy, FFmpeg and the full recordings named `Jackpot 80s 2.mp3` through `Jackpot 80s 5.mp3`. The script isolates percussion for opening spins and preserves the original tempo and final fill.
 
 ## Source map
 

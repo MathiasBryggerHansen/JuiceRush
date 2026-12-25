@@ -65,15 +65,15 @@ async function loadSheet(url: string, tier: number) {
 // One padded atlas for all silhouettes. Only the shadow lands on the canvas,
 // so the blur runs once at load time, never in the render loop.
 export const shadowSize = 96
-function bakeShadows(rows: Texture[][]) {
+function bakeShadows(rows: Texture[][], bloom = false) {
   const pad = 12
   const cell = shadowSize + 2 * pad
   const canvas = document.createElement('canvas')
   canvas.width = cell * colors.length
   canvas.height = cell * rows.length
   const ctx = canvas.getContext('2d')!
-  ctx.shadowColor = '#040012'
-  ctx.shadowBlur = 5
+  ctx.shadowColor = bloom ? '#ffffff' : '#040012'
+  ctx.shadowBlur = bloom ? 10 : 5
   ctx.shadowOffsetX = canvas.width
   const shadows = new Map<Texture, Texture>()
   const { source } = Texture.from(canvas)
@@ -108,5 +108,5 @@ export async function loadFruitTextures() {
         frame: grids.has(fruit) ? frame(t, t - 1) : new Rectangle((t - 1) * 384, 0, 384, 384),
       })
   }
-  return { tiers, shadows: bakeShadows(tiers) }
+  return { tiers, shadows: bakeShadows(tiers), bloom: bakeShadows(tiers, true) }
 }

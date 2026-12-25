@@ -56,6 +56,36 @@ async function checkControls() {
   })
   assert(aligned, 'Button edges and payline panel must meet without overlap')
 }
+async function checkTanks() {
+  const { width, height } = page.viewportSize()
+  const rows = await page.locator('#tanks .tank').evaluateAll(tanks => tanks.map(tank => {
+    const box = q => tank.querySelector(q).getBoundingClientRect()
+    const center = r => r.y + r.height / 2
+    const bounds = tank.getBoundingClientRect()
+    const glass = box('.glass'), gauge = box('.reservoir')
+    const parts = ['.fruit', '.hazard', '.spend', 'b', 'strong', '.tank-odds', '.glass', '.reservoir']
+      .map(box).filter(r => r.width)
+    const fits = parts.every((r, i) =>
+      r.left >= bounds.left - 0.1 && r.right <= bounds.right + 0.1 &&
+      r.top >= bounds.top - 0.1 && r.bottom <= bounds.bottom + 0.1 &&
+      parts.slice(i + 1).every(s =>
+        r.right <= s.left || s.right <= r.left || r.bottom <= s.top || s.bottom <= r.top))
+    const label = box('b'), odds = box('.tank-odds')
+    const aligned = !label.width || (Math.abs(center(label) - center(box('strong'))) < 0.1 &&
+      (!odds.width || Math.abs(center(label) - center(odds)) < 0.1))
+    return { fits, aligned, y: center(glass), gaugeY: center(gauge), x: glass.x, width: glass.width }
+  }))
+  assert.equal(rows.length, 6)
+  for (const [i, row] of rows.entries()) {
+    const where = `tank ${i} at ${width}×${height}`
+    assert(row.fits, 'Overlapping or clipped contents in ' + where)
+    assert(row.aligned, 'Misaligned name, odds or balance in ' + where)
+    assert(Math.abs(row.y - row.gaugeY) < 0.1, 'Round gauge off center in ' + where)
+    const axis = width > height ? 'x' : 'y'
+    assert(Math.abs(row[axis] - rows[0][axis]) < 0.1 && Math.abs(row.width - rows[0].width) < 0.1,
+      'Uneven glass placement in ' + where)
+  }
+}
 async function check(mode) {
   await page.waitForSelector('main[data-show="' + mode + '"]')
   await page.waitForTimeout(mode === 'pump' ? 530 : 1380)
@@ -130,6 +160,39 @@ try {
     })
     assert(fits, 'Task title, progress and prizes must fit at ' + width + '×' + height)
   }
+  // Exercise fractional warning labels and balances of different widths.
+  const full = createGame(52)
+  full.juice = [999, 990, 980, 97, 40, 8]
+  await load(full)
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of [[1440, 900], [844, 390], [390, 844], [320, 505]]) {
+    await page.setViewportSize({ width, height })
+    await checkTanks()
+  }
+  await page.hover('.tank')
+  await page.mouse.down()
+  await page.waitForTimeout(180)
+  await checkTanks()
+  await page.mouse.move(0, 0)
+  await page.mouse.up()
+  // Pump clears the warning without a viewport resize, so the canvas fills stay put.
+  const pressure = createGame(52)
+  pressure.juice = [141, 200, 97, 151, 123, 150]
+  await load(pressure)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 375, height: 600 })
+  await page.waitForSelector('#risk:visible')
+  const bars = () => page.locator('.tank .glass').evaluateAll(els => els.map(el => el.getBoundingClientRect().y))
+  const before = await bars()
+  await checkTanks()
+  await tap('#juice')
+  await tap('.hold')
+  await checkTanks()
+  await tap('.hold')
+  await page.waitForSelector('#risk', { state: 'hidden' })
+  await checkTanks()
+  assert((await bars()).every((y, i) => Math.abs(y - before[i]) < 0.1), 'Glass must stay aligned with the canvas')
+  await page.setViewportSize({ width: 390, height: 844 })
   for (const [seed, n, mode, roll] of [
     [121, 7, 'royal', 94],
     [52, 1, 'legendary', 19],

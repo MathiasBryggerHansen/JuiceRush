@@ -1,0 +1,85 @@
+/* Keep the short payout readable over fruit of the same color. */
+#popups > span.quick-award {
+  padding: 0.18em 0.5em 0.23em;
+  border-radius: 1em;
+  background: #070421ed;
+  box-shadow: 0 0 0.32em #070421a3;
+  text-shadow: 0 0 0.24em color-mix(in srgb, var(--juice) 40%, transparent);
+}
+
+/* One continuous glass deck. Keep the existing live controls and their hit areas. */
+@media (orientation: landscape) {
+  #game main:not(.betting) #console #controls {
+    background:
+      radial-gradient(ellipse at 2% 110%, #036cca, transparent 37%),
+      radial-gradient(ellipse at 99% 117%, #ac005f, transparent 42%),
+      linear-gradient(115deg, #001638, #080724 42%, #22052a);
+    box-shadow:
+      inset 0 0 0.1cqw 0.1cqw #91caff99,
+      inset 0 -0.5cqw 1cqw #6018ce88;
+  }
+  #game main:not(.betting) #console #deck,
+  #game main:not(.betting) #console #controls :is(#juice, #spin:not(.alt, .pump-preview)) {
+    background: none;
+    box-shadow: none;
+  }
+  #game main:not(.betting) #console #controls::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: auto -2% -2% -2%;
+    height: 24%;
+    background: url(../assets/deck-wave.svg) center/100% 100% no-repeat;
+    filter: drop-shadow(0 0 0.27cqw #00bfff);
+  }
+  #game main:not(.betting) #console #juice strong,
+  #game main:not(.betting) #console #spin:not(.alt, .pump-preview, .free-spin) > span {
+    --bright: #a6faff;
+    --deep: #02adff;
+    --rim: #0056db;
+    padding: 0.04em 0.14em 0.14em 0.04em;
+    background: linear-gradient(
+      175deg,
+      white 23%,
+      var(--bright) 46%,
+      var(--deep) 52%,
+      var(--rim) 75%,
+      #fff 89%
+    );
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0.016em var(--bright);
+    text-shadow: none;
+    filter: drop-shadow(0 0.05em 0.015em var(--rim)) drop-shadow(0 0 0.13em var(--deep));
+  }
+  #game main:not(.betting) #console #spin:not(.alt, .pump-preview, .free-spin) > span {
+    --bright: #ffd5f5;
+    --deep: #ff3189;
+    --rim: #c00068;
+    gap: 0.14em;
+  }
+  #game main:not(.betting) #console #spin small {
+    color: #ffeb86;
+  }
+  #game main:not(.betting) #console #spin .icon {
+    color: #ffd447;
+  }
+  #game main:not(.betting) #console #juice .pressure {
+    filter: drop-shadow(0 0 0.08em #029fff);
+  }
+  #game main:not(.betting) #console #juice .pressure path:not(:last-child) {
+    stroke: #57e7ff;
+  }
+  #game main:not(.betting) #console #juice .pressure path:last-child {
+    stroke: #ffe243;
+  }
+  #game main:not(.betting) #console #spin.busy:not(.alt, .free-spin, .pump-preview) > span::after {
+    content: 'SPIN';
+  }
+  #game main[data-liquid] #console #juice:disabled {
+    filter: brightness(0.85);
+  }
+  #game main:not(.betting) #console #juice.used strong::after {
+    -webkit-text-fill-color: #fff;
+  }
+}

@@ -92,7 +92,8 @@ export function layout() {
       </h2>
       <div class="stack">${FRUITS.map(
         (name, f) => `
-        <button class="tank" data-tank="${f}" aria-haspopup="dialog" style="--juice:${colors[f]}">${pic(f)}
+        <button class="tank" data-tank="${f}" aria-haspopup="dialog" style="--juice:${colors[f]}">
+          <span class="tank-symbol"><span class="hazard"></span>${pic(f)}<span class="spend"></span></span>
           <div class="level">
             <div><b>${name}</b><strong>0</strong></div>
             <div class="glass"></div>
@@ -103,7 +104,6 @@ export function layout() {
               </span>
             </span>
           </div>
-          <span class="spend"></span><span class="hazard"></span>
           <span class="tank-odds"></span>
         </button>`,
       ).join('')}</div>

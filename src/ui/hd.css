@@ -481,23 +481,75 @@
 #game .stack {
   min-height: 0;
 }
-#game .tank {
+/* The label line and both gauges use the same tracks for all six tanks. */
+#game #tanks .tank {
+  display: grid;
+  align-items: center;
+  /* The canvas fill stays fixed while the button is pressed. */
+  transform: none;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  gap: 0;
   border: 0;
   background: none;
   color: white;
   box-shadow: none;
 }
-#game .tank .level {
-  width: 72%;
+#game #tanks .tank .level,
+#game #tanks .tank .level > div:first-child {
+  display: contents;
 }
-#game .tank .level strong {
-  font: italic 900 1.64cqw/1 Exo;
+#game #tanks .tank-symbol {
+  grid-area: 1/1/3/2;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  gap: 0.1cqw;
 }
-#game .tank .level b {
-  font: 700 1.16cqw/1 Exo;
+#game #tanks .tank .fruit {
+  position: static;
+  flex: 0 1 auto;
+  min-height: 0;
+  width: auto;
+  height: var(--fruit-size);
+  translate: none;
+  scale: 1;
 }
-#game .reservoir {
-  display: none;
+#game #tanks .tank :is(.hazard, .spend) {
+  position: static;
+  transform: none;
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--badge-size);
+  line-height: 1.15;
+  padding: 0 0.1em;
+  border-width: 0.08em;
+}
+#game #tanks .tank .level strong {
+  font: italic 900 min(1.7cqw, 5.6cqw / var(--digits))/1 Exo;
+}
+#game #tanks .tank .tank-odds {
+  position: static;
+  justify-self: center;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+#game #tanks .tank .reservoir {
+  position: relative;
+  inset: auto;
+  justify-self: end;
+  font-size: var(--gauge-size);
+}
+#game #tanks .tank .glass {
+  margin: 0;
+  width: auto;
+  background: #121332;
 }
 #game .glass,
 #game .track {
@@ -806,12 +858,6 @@
   gap: 0;
   line-height: 1.04;
 }
-#game .tank .level b {
-  color: #fff;
-}
-#game #console .tank .tank-odds {
-  background: none;
-}
 #game .task .planned {
   background: linear-gradient(180deg, #ffffff33, #ffffff00), color-mix(in srgb, var(--juice) 42%, transparent);
 }
@@ -821,9 +867,6 @@
 }
 #game .goal-star {
   z-index: 1;
-}
-#game #tanks .glass {
-  background: #121332;
 }
 #game:not(.game-over) main:has(#spin.busy) header {
   pointer-events: none;
@@ -837,35 +880,57 @@
   display: none;
 }
 @media (orientation: landscape) {
-  #game #tanks .tank {
-    justify-content: space-between;
-    margin: 0;
-    padding: 0 0.36cqw;
-  }
-  #game #tanks .tank .level {
-    width: 75%;
-  }
-  #game #tanks .tank .fruit {
-    width: 3.47cqw;
-    translate: none;
-  }
-  #game #tanks .tank .tank-odds {
-    position: absolute;
-    top: 14%;
-    right: 24%;
-    left: auto;
-    bottom: auto;
-    width: auto;
-    font-size: 0.86cqw;
-  }
-  #game #tanks .tank .level b {
-    font-size: 1.07cqw;
-  }
-  #game #tanks .tank .glass {
-    height: 0.86cqw;
+  #game #tanks h2 {
+    margin-inline: 0;
+    padding-left: 0.6cqw;
+    justify-content: center;
+    font-size: 1.32cqw;
   }
   #game #console #tanks .stack {
     padding: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  #game #tanks .tank {
+    --fruit-size: 3.08cqw;
+    --badge-size: 0.83cqw;
+    --gauge-size: 1.55cqw;
+    padding: 0 0.36cqw;
+    grid-template-columns: 3.98cqw 1fr 3.35cqw 3.85cqw;
+    grid-template-rows: 1.85cqw 1.7cqw;
+    align-content: center;
+    row-gap: 0.15cqw;
+  }
+  #game #tanks .tank-symbol {
+    margin-right: 0.45cqw;
+  }
+  #game #tanks .tank .level b {
+    grid-area: 1/2;
+    justify-self: start;
+    font: 700 1.07cqw/1 Exo;
+    color: white;
+  }
+  #game #tanks .tank .tank-odds {
+    grid-area: 1/3;
+    font-size: 0.92cqw;
+  }
+  #game #tanks .tank .level strong {
+    grid-area: 1/4;
+    justify-self: end;
+  }
+  #game #tanks .tank.forecast .tank-odds {
+    display: none;
+  }
+  #game #tanks .tank .level strong[data-after] {
+    grid-column: 3/-1;
+    font-size: min(1.45cqw, 9.5cqw / var(--digits));
+  }
+  #game #tanks .tank .glass {
+    grid-area: 2/2/3/-1;
+    margin-right: calc(var(--gauge-size) + 0.32cqw);
+    height: 0.86cqw;
+  }
+  #game #tanks .tank .reservoir {
+    grid-area: 2/4;
   }
   #game #console .action .pressure {
     height: auto;
@@ -922,29 +987,6 @@
   white-space: nowrap;
   position: static;
 }
-@media (orientation: landscape) {
-  #game #tanks .tank .level {
-    flex: 1;
-    margin-left: 0.72cqw;
-    max-width: none;
-  }
-  #game #tanks .tank .level > div:first-child {
-    width: 100%;
-    padding: 0;
-    justify-content: space-between;
-  }
-  #game #tanks .tank .tank-odds {
-    top: 14%;
-    right: 22%;
-    font-size: 0.92cqw;
-  }
-  #game #tanks .tank .level strong {
-    font-size: min(1.7cqw, 5.6cqw / var(--digits));
-  }
-  #game #tanks .tank .glass {
-    width: 100%;
-  }
-}
 #game main[data-show] #run-level,
 #game main[data-show] #score,
 #game main[data-show] nav {
@@ -999,7 +1041,9 @@
 }
 #game .reservoir::after {
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 20%, #fff8, transparent 23% 60%, #aeedff88 69%, #7137fb00 74%);
+  background:
+    radial-gradient(circle at 34% 23%, #fffb, transparent 21%),
+    radial-gradient(circle closest-side, transparent 70%, #aeedff66 94%, #acafffa8 100%);
 }
 #game main.betting #console #spin {
   color: white;
@@ -1023,29 +1067,6 @@
   top: -200%;
   translate: -50% -50%;
   font-size: 0.96cqw;
-}
-@media (orientation: landscape) {
-  #game #tanks .tank .level {
-    margin: 0;
-    --diameter: 1.55cqw;
-  }
-  #game #tanks .tank .level > div:first-child {
-    margin: 0;
-  }
-  #game #tanks .tank .glass {
-    width: calc(100% - 1.86cqw);
-  }
-  #game #tanks .tank .reservoir {
-    right: 0;
-    bottom: -0.32cqw;
-  }
-  #game #tanks .tank .tank-odds {
-    top: 13%;
-    right: 22%;
-  }
-  #game #tanks .tank.forecast .tank-odds {
-    display: none;
-  }
 }
 @media (orientation: landscape) and (height <= 570px) {
   #game #console .action {

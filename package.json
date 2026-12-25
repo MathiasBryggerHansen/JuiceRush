@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/prepare-timing.mjs",
+    "prebuild": "node scripts/prepare-timing.mjs",
+    "audio:timing": "node scripts/prepare-timing.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run --exclude \".artifacts/**\"",

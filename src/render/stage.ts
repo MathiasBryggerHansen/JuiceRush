@@ -23,13 +23,17 @@ import {
   type Wheel,
 } from '../engine/game'
 import { type Synth } from '../audio/synth'
-import { glint, juiceArc, lightning } from '../fx/powerPaths'
+import { drawReply, glint, juiceArc, lightning } from '../fx/powerPaths'
 import { Effects, type Point } from '../fx/effects'
 import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/marquee'
 import { Lights } from './lights'
 import { AdaptiveResolution, stageResolution } from './resolution'
 import {rulesFor,modifier} from '../engine/levels'
 import { loadLevel, pourSequence } from '../fx/pour'
+import { planWins, visibleChain, spinLanding, replyLabel, replyPowers, type Chain, type ReplyPowers } from '../fx/chain'
+import { victoryBeat } from '../audio/timing'
+import { winScenes, type PowerScene } from '../fx/powerScene'
+import { winTiming, type WinTiming } from '../fx/winTiming'
 import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops } from '../fx/challenge'
 import { juiceBall } from '../fx/stream'
@@ -58,7 +62,17 @@ export class Stage {
   private camera = new Container()
   private window = new Container()
   private shadows = this.window.addChild(new Container<Sprite>())
-  private upgrades = new Upgrades(this.window)
+  private bloom = this.window.addChild(new Container<Sprite>())
+  private gleam = new Container<Sprite>()
+  private chain?: Chain
+  private marks: (Chain & { time: number; powers: ReplyPowers })[] = []
+  private traces = new Graphics()
+  private strikeTime = -1
+  private reply?: { start: number; duration: number; powers: ReplyPowers }
+  private zestStart?: number
+  private paying = false
+  private pulseLight = 0
+  private spinOrigin = 0
   private streams = new Graphics()
   private infusions = colors.map((color) => shader('fruit-infusion', infusion, color))
   private beam = new Graphics()
@@ -83,6 +97,8 @@ export class Stage {
       d: 0,
     }
   })
+  // New upgrade meshes must stay below the gleam and Wild copy overlays.
+  private upgrades = new Upgrades(this.window.addChild(new Container()))
   private tanks = colors.map((color) => {
     const sprite = new Sprite(Texture.WHITE)
     const fluid = shader('glass-ripple', liquid, color)
@@ -149,6 +165,7 @@ export class Stage {
     this.app.stage.addChild(this.sky, this.camera)
     this.tanks.forEach((t) => this.app.stage.addChild(t.sprite))
     this.camera.addChild(this.window, this.mask, this.halo, this.beam, ...this.juiceDrops)
+    this.window.addChild(this.gleam, this.traces)
     this.window.mask = this.mask
     this.glow.blendMode = 'add'
     this.halo.filters = [this.glow]
@@ -171,7 +188,9 @@ export class Stage {
         fluid.uniforms.uTime = this.elapsed * (this.reduceMotion.matches ? 0 : 1 + pressure * 2.7) + i * 3
         fluid.uniforms.uRisk = pressure
       })
-      this.lights.update(delta, this.reduceMotion.matches, this.power)
+      if (this.chain) this.lightChain()
+      if (this.marks.length) this.drawMarks()
+      this.lights.update(delta, this.reduceMotion.matches, this.power, this.chain ? this.pulseLight : undefined)
       if (this.opening) this.animateIntro(delta)
       else if (!this.active && !this.reduceMotion.matches) this.animateUpgrades(delta)
       this.alignLegendaryRings()
@@ -527,22 +546,163 @@ export class Stage {
       }),
     )
   }
+  private clearChain() {
+    this.reply = undefined
+    this.zestStart = undefined
+    this.chain = undefined
+    this.paying = false
+    this.bloom.visible = this.gleam.visible = false
+    this.pulseLight = 0
+    this.camera.pivot.set(0)
+  }
+
+  private strike(count: number, payout = false) {
+    this.strikeTime = this.elapsed
+    this.audio.strike(count, payout)
+  }
+
+  // Reuse the actual reel textures, including upgraded symbols and wilds.
+  // The halo sits behind the fruit and the additive copy lights its skin.
+  private lightChain() {
+    if (this.reduceMotion.matches) return this.clearChain()
+    const { count, hit } = this.chain!
+    const beat = this.audio.music.beatPosition ?? (this.elapsed - this.spinOrigin) / this.audio.music.beat
+    const reply = this.reply !== undefined
+    const age = this.elapsed - (this.reply?.start ?? this.strikeTime)
+    const kick = Math.exp(-age * (reply ? 8 : 10))
+    const power = 0.46 + 0.135 * (count - 3)
+    const lift = (this.pulseLight = reply ? kick : Math.max(kick, heartbeat(beat * victoryBeat)))
+    const shake = this.size * (reply ? 0.012 : 0.134 * power) * kick
+    this.camera.pivot.set(shake * Math.sin(age * 92), shake * 0.75 * Math.cos(age * 118))
+    this.gleam.visible = this.bloom.visible = true
+    for (let j = 0; j < Math.max(this.bloom.children.length, count); j++) {
+      let halo = this.bloom.children[j],
+        light = this.gleam.children[j]
+      if (!halo) {
+        halo = this.bloom.addChild(new Sprite())
+        light = this.gleam.addChild(new Sprite())
+        for (const s of [halo, light]) {
+          s.anchor.set(0.5)
+          s.blendMode = 'add'
+        }
+      }
+      halo.visible = light.visible = j < count
+      if (j >= count) continue
+      const wheel = hit.start + j
+      const fruit = this.reels[wheel].sprites[LINES[hit.line][wheel] + 1]
+      const burst = j === count - 1 ? kick : 0
+      const swell = 1 + power * (0.035 + 0.102 * lift + 0.09 * burst)
+      const base = this.size / Math.max(fruit.texture.width, fruit.texture.height)
+      // Let the individual payout notes take over scaling after the roll.
+      if (reply) fruit.scale.set(base * (1 + 0.18 * kick * Math.max(0, 1 - age / 0.4)))
+      else if (!this.paying) fruit.scale.set(base * swell)
+      light.position.copyFrom(fruit.position)
+      // Use the overlay for a Wild copy so the underlying reel never needs restoring.
+      const copy = this.reply && age < this.reply.duration && this.reply.powers.wilds.includes(wheel)
+        ? Math.sin(Math.PI * age / this.reply.duration) : 0
+      if (copy > 0) {
+        light.blendMode = 'normal'
+        light.texture = this.textures.tiers[0][hit.fruit]
+        light.scale.set((this.size * (0.66 + 0.45 * copy)) / Math.max(light.texture.width, light.texture.height))
+        light.alpha = Math.min(1, copy * 1.65)
+      } else {
+        light.blendMode = 'add'
+        light.texture = fruit.texture
+        light.scale.copyFrom(fruit.scale)
+        light.alpha = reply ? 0.035 + 0.45 * lift : 0.12 + power * (0.39 * lift + 0.18 * burst)
+      }
+      halo.texture = this.textures.bloom.get(fruit.texture)!
+      halo.position.copyFrom(fruit.position)
+      halo.scale.set((fruit.width * (1.13 + (reply ? 0.36 : 0.15) * lift)) / shadowSize)
+      halo.tint = parseInt(colors[hit.fruit].slice(1), 16)
+      halo.alpha = reply ? 0.32 + 0.68 * lift : 0.66 + 0.33 * lift
+    }
+  }
+
+  private cellPoint = (c: Cell) => this.pos(c.wheel, c.row)
+
+  // Brief fruit-colored threads for secondary matches. The main beam stays
+  // on top until each smaller payout gets its own accent.
+  private drawMarks() {
+    const g = this.traces.clear()
+    const duration = this.audio.music.beat
+    this.marks = this.marks.filter(m => !this.reduceMotion.matches && this.elapsed - m.time < duration)
+    for (const { hit, count, time, powers } of this.marks) {
+      const t = (this.elapsed - time) / duration
+      const alpha = (this.chain ? 0.5 : 1) * Math.min(1, (1 - t) * 2)
+      const ink = parseInt(colors[hit.fruit].slice(1), 16)
+      const points = indices(count).map(j => {
+        const i = hit.start + j
+        return this.pos(i, LINES[hit.line][i])
+      })
+      for (const [color, width, opacity] of [[ink, 0.095, 0.24], [ink, 0.041, 1], [0xffffff, 0.015, 0.98]]) {
+        g.moveTo(points[0].x, points[0].y)
+        for (const p of points.slice(1)) g.lineTo(p.x, p.y)
+        g.stroke({ color, width: this.size * width, alpha: alpha * opacity, join: 'round', cap: 'round' })
+      }
+      for (const p of points) {
+        g.circle(p.x, p.y, this.size * 0.054).fill({ color: ink, alpha })
+        g.circle(p.x, p.y, this.size * 0.03).fill({ color: 0xffffff, alpha })
+      }
+      drawReply(g, powers, points, hit.start, this.size * 0.64, t, this.cellPoint)
+      const end = points[count - 1]
+      g.circle(end.x, end.y, this.size * (0.13 + 0.4 * t)).stroke({
+        color: ink, width: this.size * 0.023, alpha: alpha * (1 - t),
+      })
+    }
+  }
+
   private drawBeam() {
     const g = this.beam.clear()
     const nodes = LINES[this.line].map((r, i) => this.pos(i, r)).slice(this.start, this.end)
-    const w = this.size * 0.047
-    const tint = this.beamTint === 0x49ff83 ? this.beamTint : this.line >= 3 && this.game.boosts?.includes(0) && !this.game.last?.offer ? 0xffea32 : this.active ? this.beamTint : 0x00eaff
+    const w = this.size * (this.reply !== undefined
+      ? 0.026 + 0.05 * this.pulseLight
+      : this.chain ? 0.035 + 0.022 * this.pulseLight : 0.047)
+    const tint =
+      this.beamTint === 0x49ff83
+        ? this.beamTint
+        : this.line >= 3 && this.game.boosts?.includes(0) && !this.game.last?.offer
+          ? 0xffea32
+          : this.active
+            ? this.beamTint
+            : 0x00eaff
     // Blur only the outer stroke so the core and pulsing markers stay sharp.
     const stroke = (layer: Graphics, color: number, width: number, alpha: number) => {
       layer.moveTo(nodes[0].x, nodes[0].y)
       for (let i = 1; i < nodes.length; i++) layer.lineTo(nodes[i].x, nodes[i].y)
       layer.stroke({ color, width: w * width, alpha, cap: 'round', join: 'round' })
     }
-    stroke(this.halo.clear(), tint, 3, 0.85)
+    stroke(this.halo.clear(), tint, this.chain ? 4.7 : 3, 0.85)
     stroke(g, tint, 1.5, 0.9)
     stroke(g, 0xffffff, 0.56, 1)
+    if (this.reply !== undefined) {
+      const age = this.elapsed - this.reply.start
+      drawReply(g, this.reply.powers, nodes, this.start, this.size, age / this.reply.duration, this.cellPoint)
+      const t = age / 0.26
+      if (t < 1) for (const p of nodes) {
+        g.circle(p.x, p.y, this.size * (0.4 + 0.22 * t)).stroke({
+          color: tint, width: this.size * 0.02, alpha: 0.64 * (1 - t) ** 2,
+        })
+      }
+    }
+    // A pressure ring leaves the newest fruit as the low hit decays.
+    if (this.chain && !this.paying) {
+      const t = (this.elapsed - this.strikeTime) / 0.32
+      if (t >= 0 && t < 1) {
+        const p = nodes[nodes.length - 1]
+        g.circle(p.x, p.y, this.size * (0.38 + 0.47 * t)).stroke({
+          color: 0xbfffff,
+          width: w * 0.62,
+          alpha: 0.84 * (1 - t) ** 2,
+        })
+      }
+    }
     nodes.forEach((p, i) => {
-      const pulse = this.reduceMotion.matches ? .5 : 0.5 + 0.5 * Math.sin(i * 1.4 - this.elapsed * 6)
+      const pulse = this.chain
+        ? this.pulseLight
+        : this.reduceMotion.matches
+          ? 0.5
+          : 0.5 + 0.5 * Math.sin(i * 1.4 - this.elapsed * 6)
       const drop = this.juiceDrops[i]
       if (drop.visible) {
         drop.position.set(p.x, p.y)
@@ -553,6 +713,7 @@ export class Stage {
       g.circle(p.x, p.y, w * (0.72 + pulse * 0.54)).fill(0xffffff)
     })
   }
+
   async installUpgrade(game: Game) {
     this.sync(game, true)
     const wheel = game.levelRoll!.installed!
@@ -680,7 +841,9 @@ export class Stage {
     sprite.alpha = 1
     sprite.tint = 0xffffff
     if (pulse) this.pulse(sprite, 1.24)
-    this.fx.signature(this.pos(wheel, row), f, figure, tier, this.size)
+    // The glass deck already displays Zest and its multiplier.
+    if (f !== 0 || !this.displays.liquidActive)
+      this.fx.signature(this.pos(wheel, row), f, figure, tier, this.size)
     this.audio.note(Math.min(6, tier + 1), 1.5)
   }
 
@@ -752,11 +915,51 @@ export class Stage {
     return at + duration
   }
 
+  private soundPower(tl: gsap.core.Timeline, at: number, duration: number, { kind, tier, fortune }: PowerScene) {
+    if (fortune) {
+      const start = at + fortune.entry * duration
+      const length = (fortune.impact - fortune.entry) * duration
+      const accents = tier >= 5 ? [0, .25, .5, .625, .75, 1] : tier >= 3 ? [0, .5, .75, 1] : [0, 1]
+      for (const phase of accents)
+        tl.call(() => this.audio.fortune(tier, phase), [], start + phase * length)
+      return
+    }
+    const phases = kind === 'flavor' ? [0,.4,.48,.56,.64]
+      : kind === 'basket' ? [0,.56] : kind === 'zest' ? [0] : [0,.5]
+    phases.forEach((v, i) => tl.call(() => this.audio.power(kind, i), [], at + v*duration))
+  }
+
+  private beforeRoll(tl: gsap.core.Timeline, at: number, duration: number, scene: PowerScene) {
+    this.soundPower(tl, at, duration, scene)
+    const clock = { t: 0 }
+    tl.to(clock, {
+      t: 1, duration, ease: 'none',
+      onUpdate: () => this.displays.power(scene, clock.t),
+      onComplete: () => this.displays.clear(),
+    }, at)
+  }
+
   private flavor(g: Game, tl: gsap.core.Timeline) {
     const { sources, income } = kiwiFlavor(g)
     if (!sources.length || this.reduceMotion.matches) return 0
     const kiwis = sources.filter(s => s.fromKiwi)
-    const release = kiwis.length ? this.concentrate(g, kiwis, tl, 0) : 0.4
+    const beat = this.audio.music.waitingBeat
+    const orange = kiwis.map(c => concentrate(g,c.wheel,c.row)).find(Boolean)
+    const delay = orange ? 2 * beat : 0
+    if (orange) {
+      this.beforeRoll(tl, 0, delay, {
+        kind: 'concentrate', origin: orange, figure: '+' + orange.percent + '%', target: 4,
+        contents: [], cells: [], tier: this.tier(g,orange),
+      })
+      this.concentrate(g,kiwis,tl,Math.max(0,beat-.35))
+    }
+    const duration = 3 * beat
+    const release = delay + duration * .54
+    const first = kiwis[0] ?? sources[0]
+    this.beforeRoll(tl,delay,duration,{
+      kind: 'flavor', origin: first, target: 4, figure: '+' + sum(income) + ' JUICE',
+      contents: [], cells: first.cells, roots: sources, tier: this.tier(g,first),
+    })
     for (const { wheel, row } of kiwis) {
       const sprite = this.reels[wheel].sprites[row + 1]
       const base = this.size / Math.max(sprite.texture.width, sprite.texture.height)
@@ -767,17 +970,20 @@ export class Stage {
     tl.call(() => {
       this.activateGroup(g, kiwis.length ? kiwis : sources, 4, sum(income))
       for (const source of sources) {
-        const origin = this.pos(source.wheel, source.row)
-        for (const { fruit } of source.cells)
-          this.fx.pour(origin, center(this.tanks[fruit].box), fruit, this.size, 2)
+        for (const { fruit, wheel, row } of source.cells)
+          this.fx.pour(this.pos(wheel,row), center(this.tanks[fruit].box), fruit, this.size, 2)
       }
     }, [], release)
-    return release + 0.59
+    return Math.max(release + 0.59, delay + duration)
   }
 
-  private matchEffects(g: Game, hit: Hit, tl: gsap.core.Timeline, cursor: number) {
-    if (this.reduceMotion.matches) return cursor
-    const { lemon, zest, berry, royal } = matchPowers(g, hit)
+  private matchEffects(
+    g: Game, hit: Hit, tl: gsap.core.Timeline, begin: number,
+    timing: WinTiming, powers: ReturnType<typeof matchPowers>, wildAt: number,
+  ) {
+    const { lemon, zest, berry, royal } = powers
+    const { powerStart, concentrateAt, surgeAt, royalDelay } = timing
+    const cursor = begin + surgeAt
     const row = (i: number) => LINES[hit.line][i]
     const path = indices(hit.length).map((j) => this.pos(hit.start + j, row(hit.start + j)))
     const wilds = hit.wilds ?? []
@@ -786,7 +992,7 @@ export class Stage {
         this.activate(g, { wheel: wilds[0], row: row(wilds[0]) }, 3, '', false)
         for (const i of wilds)
           this.fx.power(this.pos(i, row(i)), 3, this.size, this.tier(g, { wheel: i, row: row(i) }))
-      }, [], cursor)
+      }, [], begin + powerStart)
       tl.call(() => {
         for (const i of wilds) {
           const sprite = this.reels[i].sprites[row(i) + 1]
@@ -794,14 +1000,19 @@ export class Stage {
           sprite.texture = this.textures.tiers[0][hit.fruit]
           this.pulse(sprite, 1.33)
         }
-      }, [], cursor + 0.16)
-      cursor += 0.65
+      }, [], begin + wildAt)
     }
-    cursor = this.concentrate(g, [lemon, berry].filter((c): c is Cell => !!c), tl, cursor)
-    const royalDelay = lemon ? 0.45 : 0
+    if (surgeAt > concentrateAt) {
+      // The jet is released 350 ms into the squeeze. Land it on the next beat.
+      this.concentrate(g, [lemon, berry].filter((c): c is Cell => !!c), tl, begin + timing.jetAt - 0.35)
+    }
     const links: [Point, Point][] = []
     if (lemon) {
       tl.call(() => {
+        if (this.chain?.hit === hit) {
+          this.zestStart = this.elapsed
+          this.audio.discharge()
+        }
         this.beamTint = 0xffec23
         this.activate(g, lemon, 0, '×' + zest)
         this.fx.power(this.pos(lemon.wheel, lemon.row), 0, this.size, this.tier(g, lemon), 0.78)
@@ -820,7 +1031,7 @@ export class Stage {
       for (let i = 1; i < path.length; i++)
         links.push(i <= near ? [path[i], path[i - 1]] : [path[i - 1], path[i]])
       tl.call(() => {
-        this.beamTint = 0x228dff
+        this.beamTint = parseInt(colors[hit.fruit].slice(1), 16)
         this.activate(g, berry, 5, '×' + royal)
         this.fx.power(origin, 5, this.size * 1.14, tier, 0.88)
       }, [], start)
@@ -840,7 +1051,6 @@ export class Stage {
           if (t > 0 && t < 1) glint(this.streams, a, b, this.size, t)
         })
       })
-      cursor += duration
     }
     // Restore the physical Cherries before resolving another line.
     if (wilds.length)
@@ -849,9 +1059,8 @@ export class Stage {
           for (const i of wilds) this.paint(i, g.wheels[i])
         },
         [],
-        cursor + 0.6,
+        begin + timing.awards[0].transfer,
       )
-    return cursor
   }
 
   private showBaskets(g: Game, flights: BasketFlight[]) {
@@ -949,7 +1158,19 @@ export class Stage {
       }
     })
     if (!flights.length && !baskets.length) return offset
-    if (baskets.length) tl.call(() => this.showBaskets(g, baskets), [], offset)
+    let basketEnd = 0
+    if (baskets.length) {
+      const first = baskets.reduce((a,b) => this.tier(g,a) >= this.tier(g,b) ? a : b)
+      const contents = [...new Set(baskets.filter(b => b.row === first.row && b.wheel === first.wheel).map(b => b.f))]
+      const duration = this.audio.music.waitingBeat * 3
+      this.beforeRoll(tl,offset,duration,{
+        kind: 'basket', origin:first, target:2, contents, cells:[],
+        figure: '+' + baskets.length + ' FRUIT', tier:this.tier(g,first),
+      })
+      basketEnd = offset + duration
+      offset += duration * .56
+      tl.call(() => this.showBaskets(g, baskets), [], offset)
+    }
     const clock = { time: 0 }
     tl.to(
       clock,
@@ -972,12 +1193,15 @@ export class Stage {
       },
       offset,
     )
-    return offset + (baskets.length ? 0.68 : duration)
+    return Math.max(basketEnd,offset + (baskets.length ? 0.68 : duration))
   }
   async play(before: Game, after: Game, onLand: (wheel: number) => void, onReveal: () => void) {
     const opening = this.audio.music.fadeIntro()
     this.preview(-1)
     const result = after.last!
+    const { lead, matches } = planWins(result)
+    const featuredCoin = lead?.line === result.juiceLine ? undefined : lead
+    const big = isBigWin(result)
     this.sync(before)
     const bet = result.gamble
     const pending = before.juice.map(
@@ -990,6 +1214,9 @@ export class Stage {
       const tl = (this.active = gsap.timeline())
       let celebration: ReturnType<Stage['celebrate']> | undefined
       const done = () => {
+        this.clearChain()
+        this.marks = []
+        this.traces.clear()
         celebration?.end()
         this.displays.clear()
         this.audio.music.finishWin()
@@ -1090,8 +1317,13 @@ export class Stage {
       }
       const baskets = this.challengeBaskets(after, before.locks)
       if (baskets?.last === -1) tl.call(baskets.show, [], spinAt)
-      const beat = this.audio.music.beat
+      const beat = this.audio.music.buildBeat(!!bet, opening)
       const stops = bet && !this.reduceMotion.matches ? challengeStops(before, after.wheels, bet, beat) : undefined
+      const normal = !bet && !after.levelRoll && !this.reduceMotion.matches
+      // Use the physical tiers at landing, before any upgrades triggered by the payout.
+      const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
+      const settled = new Set(before.locks)
+      const marked = new Set<Hit>()
       let order = 0
       const lands = before.wheels.map(() => 0)
       let stop = 0.12
@@ -1103,7 +1335,8 @@ export class Stage {
         const length = w.strip.length
         const offset = (w.stop - destination.stop + length) % length
         const rank = order++
-        const motion = reelMotion(rank, moving, offset, length, stops?.[rank])
+        const landing = normal ? { land: spinLanding(rank, moving, beat), brake: 0.22, tension: 0 } : stops?.[rank]
+        const motion = reelMotion(rank, moving, offset, length, landing)
         const { duration: t, distance, ease, land, ticks } = motion
         lands[i] = stop = land
         for (const time of ticks) tl.call(() => this.audio.ratchet(i), [], spinAt + time)
@@ -1153,6 +1386,27 @@ export class Stage {
               this.audio.stop(i)
               this.lights.land(i)
               if (stops?.[rank + 1]) this.lights.tension = stops[rank + 1].tension
+              if (normal && !this.reduceMotion.matches) {
+                settled.add(i)
+                for (const hit of matches) {
+                  if (hit === lead || marked.has(hit)) continue
+                  const mark = visibleChain(hit, settled, i)
+                  if (!mark) continue
+                  const powers = replyPowers(landed, hit, hit.line === result.juiceLine, settled)
+                  this.marks.push({ ...mark, time: this.elapsed, powers })
+                  marked.add(hit)
+                }
+                const next = visibleChain(featuredCoin, settled, i)
+                if (next) {
+                  const { hit, count } = next
+                  this.chain = next
+                  this.preview(hit.line, hit.start, hit.start + count)
+                  this.beamTint = 0x39eaff
+                  this.strike(count)
+                  const last = hit.start + count - 1
+                  this.fx.burst(this.pos(last, LINES[hit.line][last]), hit.fruit, this.size * .74, 6 + count)
+                }
+              }
               onLand(i)
               if (baskets?.last === i) baskets.show()
             },
@@ -1163,6 +1417,7 @@ export class Stage {
       if (moving) {
         tl.call(
           () => {
+            this.spinOrigin = this.elapsed + stop
             const clock = this.audio.music.build(stop, !!bet, opening)
             if (stops) this.lights.tension = stops[0].tension
             this.lights.play(stops ? 'challenge' : 'spin', stop, stops ? clock : undefined, beat)
@@ -1172,7 +1427,13 @@ export class Stage {
         )
       }
       const reveal = spinAt + stop
-      tl.call(onReveal, [], reveal)
+      tl.call(() => {
+        if (normal) {
+          this.game = landed
+          if (!moving) this.spinOrigin = this.elapsed
+        }
+        onReveal()
+      }, [], reveal)
       const upgrade = after.levelRoll && !this.reduceMotion.matches
         ? new Upgrade(after, lands, stop, beat) : undefined
       if (!this.reduceMotion.matches && (moving || upgrade)) {
@@ -1187,11 +1448,13 @@ export class Stage {
               ? Math.min(1, elapsed.time / stop)
               : 1 + .46 * (elapsed.time - stop) / tail
             upgrade?.update(elapsed.time)
-            this.displays.roll(mode, t, (elapsed.time - stop) / beat, upgrade)
+            const position = (elapsed.time - stop) / beat
+            if (normal && this.displays.surge(elapsed.time, this.audio.music.beatPosition ?? position, this.chain, t)) return
+            this.displays.roll(mode, t, position, upgrade)
           },
           // Keep the last frame until the win or upgrade handoff.
           onComplete: () => {
-            if (!upgrade && (!bet?.won || bet.overflow)) this.displays.clear()
+            if (!upgrade && (!bet?.won || bet.overflow) && !this.chain) this.displays.clear()
           },
         }, spinAt)
       }
@@ -1207,12 +1470,12 @@ export class Stage {
           tl.to(card, { opacity: 0, duration: 0.18, ease: 'power1.in' }, expiryEnd - 0.18)
         tl.call(() => replaceTask(index), [], expiryEnd)
       }
-      let cursor = reveal + (upgrade?.tail ?? (bet?.won ? 0 : 0.05))
+      let cursor = reveal + (upgrade?.tail ?? (normal || bet?.won ? 0 : 0.05))
       if (bet) {
         const mid = this.pos(3, 1)
         if (bet.won) {
           celebration = this.celebrate(tl, cursor, after)
-          const payoutAt = cursor + celebration.duration - 2 * beat
+          const payoutAt = cursor + celebration.duration - 2 * this.audio.music.beat
           credit(bet.fruit, bet.payout, mid, payoutAt)
           bet.bonus?.forEach((n, f) => credit(f, n, mid, payoutAt + 0.12))
           cursor += celebration.duration
@@ -1234,17 +1497,35 @@ export class Stage {
           this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
         }, [], cursor)
       }
-      // Reconstruct the scoring window before post-spin upgrades change the sources.
-      const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
-      // Only sort the presentation copy. Never reorder the saved receipt.
-      const matches = [...result.hits, ...(result.juiceHits ?? [])]
-      if (isBigWin(result)) matches.sort((a,b) => (b.blocked ? 0 : b.paid) - (a.blocked ? 0 : a.paid))
-      const lead = isBigWin(result) ? matches.find(h => !h.blocked && h.paid > 0) : undefined
-      const finale = lead && matches.filter(h => !h.blocked && h.paid > 0 && h.line !== result.juiceLine).at(-1)
-      let paidCount = 0
-      const firstWin = matches.find(hit => !hit.blocked)
-      for (const hit of matches) {
+      const powers = lead && !this.reduceMotion.matches ? matchPowers(landed, lead) : undefined
+      const bonus = !bet && big ? this.audio.music.bonus : undefined
+      const payoutBeat = bonus?.beat ?? (bet?.won ? this.audio.music.beat : this.audio.music.waitingBeat)
+      const timing = winTiming(matches, lead, payoutBeat, {
+        wild: !!powers && !!lead.wilds?.length,
+        orange: [powers?.lemon, powers?.berry].some(c => c && concentrate(landed, c.wheel, c.row)),
+        zest: !!powers?.lemon,
+        royal: !!powers?.berry,
+        royalTier: powers?.berry && !bet && !upgrade ? this.tier(landed, powers.berry) : undefined,
+      }, bonus)
+      const anchor = cursor + (bonus?.firstBeat ?? 0)
+      const scenes = lead && powers && !bet && !upgrade
+        ? winScenes(landed,lead,powers,timing,payoutBeat).map(s => ({ ...s, tier: this.tier(landed,s.origin) }))
+        : []
+      for (const s of scenes) this.soundPower(tl, anchor+s.start,s.duration,s)
+      const showPower = (time:number) => {
+        const s = scenes.find(c => time >= c.start && time < c.start+c.duration)
+        if (!s) return false
+        this.displays.power(s,(time-s.start)/s.duration)
+        return true
+      }
+      for (const award of timing.awards) {
+        const { hit } = award
+        const begin = anchor + award.begin
+        const impact = anchor + award.impact
+        cursor = anchor + award.end
         const juice = hit.line === result.juiceLine
+        const featured = hit === lead
+        const reply = !featured && !hit.blocked && hit.paid > 0 ? replyPowers(landed, hit, juice) : undefined
         const { line, start, length, fruit: f, blocked } = hit
         const at = (j: number) => this.pos(j, LINES[line][j])
         const mid = at(start + Math.floor(length / 2))
@@ -1252,69 +1533,115 @@ export class Stage {
         tl.call(
           () => {
             this.preview(line, start, start + length, juice)
+            if (!featured) {
+              if (!juice) this.beamTint = parseInt(colors[f].slice(1), 16)
+              if (!celebration) this.lights.play('idle')
+              this.power = 0
+            } else if (normal && !juice) {
+              this.zestStart = undefined
+              this.paying = true
+              this.chain = { hit, count: length }
+              this.beamTint = 0x39eaff
+            }
             if (blocked) this.fx.popup(mid, heldMessage, '#ffd341')
-            else {
-              // sync() returns the chase to idle when the last reward lands or Skip is pressed.
-              if (hit === firstWin && !celebration) this.lights.play('win', Infinity)
+            else if (featured) {
+              if (!celebration) this.lights.play('win', Infinity)
               gsap.killTweensOf(this, 'power')
               this.power = Math.min(1, strength * 0.19)
             }
           },
           [],
-          cursor,
+          begin,
         )
-        if (blocked) {
-          cursor += 0.83
-          continue
-        }
-        const pace = paidCount++ === 0 ? 1 : Math.max(.31, .76 ** paidCount)
-        const begin = cursor
-        for (let j = start; j < start + length; j++) {
-          const s = this.reels[j].sprites[LINES[line][j] + 1]
-          tl.call(
-            () => {
+        if (blocked) continue
+        if (featured) {
+          for (let j = start; j < start + length; j++) {
+            const s = this.reels[j].sprites[LINES[line][j] + 1]
+            tl.call(() => {
               this.audio.note(j - start, result.combo)
               this.pulse(s, 1.27)
               this.fx.burst(at(j), f, this.size * 0.64, 10)
-            },
-            [],
-            cursor,
-          )
-          cursor += 0.103 * pace
+            }, [], begin + timing.notes[j - start])
+          }
+          if (powers) {
+            const wild = scenes.find(scene => scene.kind === 'wild')
+            const collision = wild ? wild.start + wild.duration * 0.5 : timing.wildAt
+            this.matchEffects(landed, hit, tl, begin, timing, powers, collision)
+          }
         }
-        cursor = this.matchEffects(landed, hit, tl, cursor)
+        const impactAt = impact - begin
         tl.call(
           () => {
-            this.fx.impact(strength, tl)
-            if (juice) this.audio.glug()
-            else if (hit.paid > 0) this.audio.payout(strength, hit === finale)
-            this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
+            if (featured) {
+              if (normal && !juice && !this.reduceMotion.matches) this.strike(length, true)
+              this.fx.impact(strength)
+              if (juice) this.audio.glug()
+              else this.audio.payout(strength, big)
+              this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
+            } else if (reply) {
+              // Peak on the attack. Only the lead gets a build-up and power effects.
+              this.audio.reply(length, reply)
+              if (!this.reduceMotion.matches) {
+                const duration = Math.min(payoutBeat * 1.2, award.end - award.impact, 0.62)
+                this.reply = { start: this.elapsed, duration, powers: reply }
+                this.paying = true
+                this.chain = { hit, count: length }
+                this.lightChain()
+              }
+            }
             const gross = Math.round(rulesFor(after).base[f] * rulesFor(after).streak[length] * result.combo)
             const base = gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)
-            const change = hit.zest || hit.royal ? base.toLocaleString('en-US') + ' → ' : ''
+            const change = featured && (hit.zest || hit.royal) ? base.toLocaleString('en-US') + ' → ' : ''
+            const label = featured ? undefined : replyLabel(hit, reply)
             this.fx.popup(
-              mid,
+              label ? this.pos(label.wheel, label.row) : mid,
               `${change}+${hit.paid.toLocaleString('en-US')} ${juice ? FRUITS[f].toUpperCase() + ' JUICE' : 'COINS'}!`,
               juice ? '#65ff97' : colors[f],
+              matches.length > 1 ? { quick: !featured, duration: award.end - award.impact } : undefined,
             )
           },
           [],
-          cursor,
+          impact,
         )
         tl.call(() => {
           const target = juice ? this.tanks[f].box : this.bounds(document.querySelector<HTMLElement>('#coins')!)
-          this.fx.pour(mid, center(target), f, this.size)
-        }, [], cursor)
+          this.fx.pour(mid, center(target), f, this.size, featured ? 7 : 3)
+        }, [], impact)
         if (juice) tl.call(() => {
           pending[f] += hit.paid
           this.fill(f, pending[f], 1)
-        }, [], cursor + 0.4)
-        cursor += hit === lead ? 1.14 : .76 * pace
-        if (lead && !bet && !this.reduceMotion.matches && hit.paid > 0) {
+        }, [], anchor + award.transfer)
+        if (!featured) {
+          tl.call(() => this.clearChain(), [], cursor)
+          continue
+        }
+        if (normal && !juice) {
+          const duration = cursor - begin
+          const progress = { t: 0 }
+          tl.to(progress, {
+            t: 1, duration, ease: 'none',
+            onUpdate: () => {
+              if (showPower(progress.t * duration)) return
+              const time = this.elapsed - this.spinOrigin
+              const show = this.displays.surge(
+                stop + time, this.audio.music.beatPosition ?? time / payoutBeat, this.chain, 1,
+                progress.t, Math.min(1, progress.t * duration / impactAt),
+                this.zestStart === undefined ? undefined : this.elapsed - this.zestStart,
+              )
+              if (!show && big) this.displays.payout(hit, progress.t, false)
+            },
+            onComplete: () => {
+              this.displays.clear()
+              this.clearChain()
+            },
+          }, begin)
+        } else if ((big || scenes.length) && !bet && !this.reduceMotion.matches) {
           const progress = { t: 0 }
           tl.to(progress, {
             t: 1, duration: cursor - begin, ease: 'none',
-            onUpdate: () => this.displays.payout(hit, progress.t, juice),
+            onUpdate: () => {
+              if (!showPower(progress.t * (award.end-award.begin))) this.displays.payout(hit, progress.t, juice)
+            },
             onComplete: () => this.displays.clear(),
           }, begin)
         }

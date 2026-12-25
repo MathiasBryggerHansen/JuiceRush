@@ -225,7 +225,7 @@ export class Lights {
     })
   }
 
-  update(delta: number, reduced: boolean, effectPower: number) {
+  update(delta: number, reduced: boolean, effectPower: number, beatLight?: number) {
     this.clock += delta
     this.age = this.drumClock?.() ?? this.age + delta
     if (this.cue !== 'idle' && (reduced || this.age >= this.duration)) this.play('idle')
@@ -287,6 +287,10 @@ export class Lights {
           break
       }
       power = Math.min(1, 0.62 + 0.38 * progress + pulse) * fade
+    }
+    if (!reduced && beatLight !== undefined) {
+      power = .32 + .68 * beatLight
+      color = beatLight > .63 ? 0x85ffff : 0x924aff
     }
     const pouring = this.pourColor !== undefined
     const flash = reduced

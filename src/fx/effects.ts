@@ -113,7 +113,6 @@ export class Effects {
       f === 1 ? 540 : 740,
     )
     this.burst(p, f, size * (0.5 + force * 0.065), 5 + force * 2)
-    if (f === 5) this.crown(p, size * 0.64)
   }
 
   // Fan out before heading to the task, challenge or juice tank.
@@ -300,21 +299,26 @@ export class Effects {
     ], 900)
   }
 
-  popup(p: Point, text: string, color: string) {
+  popup(p: Point, text: string, color: string, award?: { quick: boolean; duration: number }) {
+    const quick = award?.quick
+    const fade = quick ? 0.19 : award ? Math.min(0.55, award.duration * 0.36) : 0.55
     const span = document.createElement('span')
     span.textContent = text
+    if (quick) span.classList.add('quick-award')
     span.style.setProperty('--juice', color)
     this.host.append(span)
     this.popups.add(span)
     const m = span.offsetWidth * 0.53
     span.style.left = Math.min(this.host.clientWidth - m, Math.max(m, p.x)) + 'px'
     span.style.top = p.y + 'px'
-    gsap.fromTo(span, { scale: 0.42, y: 12 }, { scale: 1, y: -22, duration: 0.25, ease: 'back.out(2.2)' })
+    gsap.fromTo(span, { scale: quick ? 1.08 : 0.42, y: quick ? -16 : 12 }, {
+      scale: quick ? 0.96 : 1, y: -22, duration: quick ? 0.18 : 0.25, ease: quick ? 'sine.out' : 'back.out(2.2)',
+    })
     gsap.to(span, {
-      y: -82,
+      y: quick ? -44 : -82,
       opacity: 0,
-      duration: 0.55,
-      delay: 0.62,
+      duration: fade,
+      delay: award ? Math.min(quick ? Infinity : 0.62, award.duration - fade - 0.03) : 0.62,
       ease: 'power1.in',
       onComplete: () => {
         span.remove()
@@ -322,9 +326,10 @@ export class Effects {
       },
     })
   }
-  impact(power: number, tl: gsap.core.Timeline) {
+  impact(power: number, tl?: gsap.core.Timeline) {
     const strength = Math.min(power, 7)
-    if (strength > 1) {
+    // Beat-scheduled awards keep their timeline running through the flash.
+    if (tl && strength > 1) {
       tl.pause()
       this.freeze = gsap.delayedCall(0.028 + strength * 0.017, () => {
         tl.resume()

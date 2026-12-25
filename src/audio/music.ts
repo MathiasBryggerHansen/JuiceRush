@@ -1,6 +1,6 @@
 import voiceUrl from '../assets/juicerush.wav'
 import { musicLoudness } from './loudness'
-import { arrangements, challengeDuration } from './timing'
+import { arrangements, bonusTiming, cueTiming, challengeDuration } from './timing'
 
 const clips = import.meta.glob<string>('../assets/jackpot/**/*.mp3', {
   eager: true,
@@ -95,7 +95,7 @@ export class Music {
   private themeOrigin = 0
   private release?: (when?: number, fade?: number) => void
   private endWin?: () => void
-  private winLoops = new Map<Cue, ReturnType<typeof winLoop>>()
+  private victoryLoop?: ReturnType<typeof winLoop>
   private loopPosition?: () => LoopPosition | undefined
   private resume?: LoopPosition
   private rolling?: { name: Build; end: number; extended: boolean; release?: (when?: number, fade?: number) => void }
@@ -139,6 +139,23 @@ export class Music {
     return this.timing.beat
   }
 
+  get bonus() {
+    return bonusTiming(this.track)
+  }
+
+  get waitingBeat() {
+    return cueTiming(this.track, 'waiting').beat
+  }
+
+  private buildName(legendary: boolean, opening: boolean): Build {
+    if (legendary) return 'drums'
+    return opening ? 'rhythm' : this.alternate ? 'rise' : 'spin'
+  }
+
+  buildBeat(legendary: boolean, opening: boolean) {
+    return cueTiming(this.track, this.buildName(legendary, opening)).beat
+  }
+
   // Tap only the music, before master volume and away from coins, reels and voice.
   get loudness() {
     const cue = this.rolling?.name ?? this.theme
@@ -164,14 +181,14 @@ export class Music {
   get beatPosition() {
     const ctx = this.output?.context
     if (ctx?.state !== 'running') return
-    if (this.rolling) return (ctx.currentTime - this.rolling.end) / this.beat
+    if (this.rolling) return (ctx.currentTime - this.rolling.end) / cueTiming(this.track, this.rolling.name).beat
     if (!this.release) return
     const loop = this.loopPosition?.()
     if (loop) {
-      const beats = loop.name === 'waiting' ? 32 : 64
+      const beats = cueTiming(this.track, loop.name).beats!
       return loop.offset * beats / this.buffers.get(loop.name)!.duration
     }
-    return (ctx.currentTime - this.themeOrigin) / this.beat
+    return (ctx.currentTime - this.themeOrigin) / (this.theme ? cueTiming(this.track, this.theme).beat : this.beat)
   }
 
   get victoryPosition() {
@@ -186,7 +203,7 @@ export class Music {
     this.release?.()
     this.release = undefined
     this.endWin = undefined
-    this.winLoops.clear()
+    this.victoryLoop = undefined
     if (this.theme) this.theme = 'waiting'
     this.track = track
     this.alternate = false
@@ -209,11 +226,9 @@ export class Music {
       return
     }
     if (track !== this.track || this.buffers.has(name)) return
-    if (name === 'drums') this.longDrums = extendDrums(decoder, buffer, this.timing)
-    if (name === 'bonus' || name === 'victory') {
-      const join = name === 'bonus' ? 4.47 : this.timing.joinBeat * this.beat
-      this.winLoops.set(name, winLoop(buffer, this.beat, join))
-    }
+    if (name === 'drums')
+      this.longDrums = extendDrums(decoder, buffer, { ...this.timing, beat: cueTiming(track, name).beat })
+    if (name === 'victory') this.victoryLoop = winLoop(buffer, this.beat, this.timing.joinBeat * this.beat)
     this.buffers.set(name, buffer)
     if (this.theme === name) {
       this.startTheme()
@@ -277,7 +292,7 @@ export class Music {
     if (!this.output) return
     const ctx = this.output.context
     const now = ctx.currentTime
-    const name = legendary ? 'drums' : opening ? 'rhythm' : this.alternate ? 'rise' : 'spin'
+    const name = this.buildName(legendary, opening)
     if (!legendary && !opening) this.alternate = !this.alternate
     this.changeTheme(undefined)
     this.rolling = { name, end: now + seconds, extended: legendary && seconds > challengeDuration }
@@ -291,7 +306,7 @@ export class Music {
     const when = this.output.context.currentTime
     const left = end - when
     if (left <= 0) return
-    const beat = downbeat[name] + (extended ? Math.round(4 * this.beat * 44100) / 44100 : 0)
+    const beat = downbeat[name] + (extended ? Math.round(4 * cueTiming(this.track, name).beat * 44100) / 44100 : 0)
     this.rolling.release = this.sound(name, {
       when, offset: Math.max(0, beat - left), buffer: extended ? this.longDrums : undefined,
     })?.stop
@@ -342,7 +357,8 @@ export class Music {
     if (!buffer) return
     const when = playback.when ?? this.output.context.currentTime
     const origin = when - (playback.offset ?? 0)
-    this.themeOrigin = origin
+    const bonus = name === 'bonus' ? this.bonus : undefined
+    this.themeOrigin = origin + (bonus?.firstBeat ?? 0)
     if (name === 'waiting' || name === 'legendary') {
       this.release = this.sound(name, playback)?.stop
       return
@@ -350,7 +366,7 @@ export class Music {
     // Track one blends over its last bar. The other recordings resolve
     // into A minor with a short recorded tail overlapping the waiting loop.
     const { joinBeat, loopOffset } = this.timing
-    const bar = this.winLoops.get(name)
+    const bar = name === 'victory' ? this.victoryLoop : undefined
     let loop: ReturnType<Music['sound']>
     const theme = this.sound(name, {
       ...playback,
@@ -364,7 +380,9 @@ export class Music {
     })
     if (!theme) return
     const queueWaiting = () => {
-      let join = origin + (bar?.join ?? buffer.duration - 0.92)
+      // The backing enters under the recorded tail on the cue sheet marker.
+      const handoff = bonus ? bonus.firstBeat + bonus.handoff * bonus.beat : buffer.duration - 0.92
+      let join = origin + (bar?.join ?? handoff)
       if (bar) {
         // Let this bar resolve and shift the original handoff by whole repeats.
         theme.source.loop = false
@@ -376,7 +394,7 @@ export class Music {
       loop = this.sound('waiting', {
         when: join,
         offset: name === 'victory' ? loopOffset : 0,
-        attack: name === 'start' ? 0.06 : name === 'victory' && joinBeat === 16 ? 0.12 : 0.38,
+        attack: name === 'start' ? 0.06 : name === 'bonus' ? 0.22 : joinBeat === 16 ? 0.12 : 0.38,
       })
     }
     if (bar) this.endWin = queueWaiting
