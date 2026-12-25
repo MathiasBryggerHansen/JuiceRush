@@ -1,3 +1,4 @@
+import { planPump, type PumpPlan } from '../fx/pumpPlan'
 import { Application, BlurFilter, Container, Graphics, Sprite, Texture } from 'pixi.js'
 import gsap from 'gsap'
 import {
@@ -35,7 +36,7 @@ import { victoryBeat } from '../audio/timing'
 import { winScenes, type PowerScene } from '../fx/powerScene'
 import { winTiming, type WinTiming } from '../fx/winTiming'
 import { kick, reelMotion, settle } from '../fx/reel'
-import { challengeStops } from '../fx/challenge'
+import { challengeStops, legendaryPlan } from '../fx/challenge'
 import { juiceBall } from '../fx/stream'
 import { Displays } from './displays'
 import { Upgrade } from './upgradeFlow'
@@ -412,11 +413,95 @@ export class Stage {
     })
   }
 
+  preparePump() {
+    this.displays.preparePump()
+  }
+
+  private playPump(plan: PumpPlan, draw: (time: number) => boolean, after: Game, reveal: () => void) {
+    const sounds = this.audio.pumpSounds()
+    const { cue, finish, drain } = plan
+    const length = plan.duration - cue
+    const clock = { time: 0 }
+    return new Promise<void>((resolve) => {
+      let shown = false,
+        finished = false
+      const show = () => {
+        if (!shown) {
+          shown = true
+          this.sync(after)
+          after.juice.forEach((balance, fruit) => this.onBalance(fruit, balance))
+          reveal()
+        }
+      }
+      const done = () => {
+        if (finished) return
+        finished = true
+        this.active = undefined
+        this.finish = undefined
+        sounds.stop()
+        this.audio.music.play('waiting')
+        this.displays.clear()
+        show()
+        resolve()
+      }
+      this.finish = done
+      const tl = (this.active = gsap.timeline())
+      sounds.play('ignition', 0.83, 1, -0.18)
+      tl.to(
+        clock,
+        {
+          time: length,
+          duration: length,
+          ease: 'none',
+          onUpdate: () => {
+            if (!draw(clock.time)) {
+              tl.kill()
+              done()
+            }
+          },
+        },
+        0,
+      )
+      tl.call(() => sounds.play('surge', 0.63), [], 0.11)
+      tl.call(() => sounds.play('effervescence', 0.49), [], 0.37)
+      const build = Math.max(0, finish - cue - 3.611)
+      tl.call(() => this.audio.music.pumpRise(finish - cue - build), [], build)
+      plan.hits.forEach((hits, index) =>
+        hits.forEach((hit, j) => {
+          const row = plan.rows[index].row
+          tl.call(
+            () =>
+              sounds.play(
+                'pop',
+                0.78,
+                0.82 + row * 0.16 + j * 0.05,
+                (index - (plan.rows.length - 1) / 2) * 0.52,
+              ),
+            [],
+            hit - cue,
+          )
+        }),
+      )
+      tl.call(
+        () => {
+          sounds.stop()
+          sounds.play('release', 0.97)
+          this.audio.music.play('bonus')
+          show()
+        },
+        [],
+        finish - cue,
+      )
+      tl.call(() => this.audio.button('rebound'), [], drain - cue + 0.43)
+      tl.eventCallback('onComplete', done)
+    })
+  }
   async pour(
     before: Game,
     after: Game,
     moves: Transfer[],
     update: (fruit: number, progress: number, tier: number, boosted: boolean, arrived: boolean) => void,
+    revealHud: () => void,
   ) {
     this.preview(-1)
     if (this.reduceMotion.matches) return this.sync(after)
@@ -425,6 +510,9 @@ export class Stage {
     gsap.killTweensOf(this, 'power')
     const index = moves[0].wheel
     const wheel = before.wheels[index]
+    const plan = planPump(wheel, moves, this.audio.music.pumpBeat, colors, before.seed % 99991)
+    const draw = this.displays.beginPump(plan, this.textures.tiers)
+    if (draw) return this.playPump(plan, draw, after, revealHud)
     const reel = this.reels[index]
     const cabinet = document.querySelector<HTMLElement>('#console')!
     const rules = rulesFor(before)
@@ -735,7 +823,7 @@ export class Stage {
         age: effect.tail, duration: effect.tail, ease: 'none',
         onUpdate: () => {
           effect.update(clock.age)
-          this.displays.roll('upgrade', 1, 0, effect)
+          this.displays.roll('upgrade', 1, 0, effect,clock.age)
         },
         onComplete: this.finish,
       })
@@ -802,7 +890,12 @@ export class Stage {
           const beat = still ? 0 : heartbeat(seconds)
           this.lights.victoryTime = still ? undefined : seconds
           if (!reduced && challenge && !challenge.overflow && this.board.classList.contains('win-fruit')) {
-            this.displays.victory(challenge.royal ? 'royal' : 'legendary', position, beat)
+            this.displays.victory(
+              challenge.royal ? 'royal' : 'legendary',
+              position,
+              beat,
+              pulse.totalTime(),
+            )
           }
           panel.style.setProperty('--beat', String(beat))
           for (const { fruit, light } of winners) {
@@ -935,7 +1028,7 @@ export class Stage {
     const clock = { t: 0 }
     tl.to(clock, {
       t: 1, duration, ease: 'none',
-      onUpdate: () => this.displays.power(scene, clock.t),
+      onUpdate: () => this.displays.power(scene, clock.t,duration),
       onComplete: () => this.displays.clear(),
     }, at)
   }
@@ -1187,7 +1280,7 @@ export class Stage {
             const v = (age / travel) ** 1.5
             const x = from.x + (to.x - from.x) * v
             const y = from.y + (to.y - from.y) * v - Math.sin(v * Math.PI) * this.size
-            juiceBall(this.streams, x, y, this.size * 0.12, color)
+            juiceBall(this.streams, x, y, this.size * 0.045, color)
           }
         },
         onComplete: () => this.streams.clear(),
@@ -1441,6 +1534,10 @@ export class Stage {
       if (!this.reduceMotion.matches && (moving || upgrade)) {
         const mode = bet && !bet.overflow ? bet.royal ? 'royal' : 'legendary'
           : after.levelRoll ? 'upgrade' : 'spin'
+        if (mode === 'legendary' && bet) {
+          const plan = legendaryPlan(landed, bet, lands, beat, this.audio.music.beat)
+          this.displays.beginLegendary(plan, this.textures.tiers)
+        }
         const tail = upgrade?.tail ?? (bet && !bet.overflow && !bet.won ? .92 : 0)
         const elapsed = { time: 0 }
         tl.to(elapsed, {
@@ -1451,8 +1548,9 @@ export class Stage {
               : 1 + .46 * (elapsed.time - stop) / tail
             upgrade?.update(elapsed.time)
             const position = (elapsed.time - stop) / beat
+            if (mode === 'legendary' && this.displays.legendaryFrame(elapsed.time)) return
             if (normal && this.displays.surge(elapsed.time, this.audio.music.beatPosition ?? position, this.chain, t)) return
-            this.displays.roll(mode, t, position, upgrade)
+            this.displays.roll(mode, t, position, upgrade,elapsed.time)
           },
           // Keep the last frame until the win or upgrade handoff.
           onComplete: () => {
@@ -1517,7 +1615,7 @@ export class Stage {
       const showPower = (time:number) => {
         const s = scenes.find(c => time >= c.start && time < c.start+c.duration)
         if (!s) return false
-        this.displays.power(s,(time-s.start)/s.duration)
+        this.displays.power(s,(time-s.start)/s.duration,s.duration)
         return true
       }
       for (const award of timing.awards) {
@@ -1561,7 +1659,7 @@ export class Stage {
             const s = this.reels[j].sprites[LINES[line][j] + 1]
             tl.call(() => {
               this.audio.note(j - start, result.combo)
-              this.pulse(s, 1.27)
+              this.pulse(s, 1.15)
               this.fx.burst(at(j), f, this.size * 0.64, 10)
             }, [], begin + timing.notes[j - start])
           }
@@ -1595,7 +1693,7 @@ export class Stage {
             const base = gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)
             const change = featured && (hit.zest || hit.royal) ? base.toLocaleString('en-US') + ' → ' : ''
             const label = featured ? undefined : replyLabel(hit, reply)
-            this.fx.popup(
+            if (!featured || !this.displays.boardCoins) this.fx.popup(
               label ? this.pos(label.wheel, label.row) : mid,
               `${change}+${hit.paid.toLocaleString('en-US')} ${juice ? FRUITS[f].toUpperCase() + ' JUICE' : 'COINS'}!`,
               juice ? '#65ff97' : colors[f],

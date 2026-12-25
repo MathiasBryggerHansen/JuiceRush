@@ -90,7 +90,7 @@ async function check(mode) {
   await page.waitForSelector('main[data-show="' + mode + '"]')
   if (mode === 'spin') {
     await page.waitForSelector('main[data-liquid]')
-    assert.match(await page.locator('main').getAttribute('data-liquid'), /^(light|rich)$/)
+    assert.match(await page.locator('main').getAttribute('data-liquid'), /^(light|high|ultra)$/)
     const deck = page.locator('#controls .resting-glass')
     assert(await deck.isVisible())
     const geometry = await deck.evaluate(canvas => {

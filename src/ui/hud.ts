@@ -196,7 +196,7 @@ export function render(
         ? 'Pick three paylines'
         : 'Spin [Space]'
   spinButton.innerHTML = busy
-    ? `<span>${icon('spin')}</span>`
+    ? `<span>${icon('spin')}</span>${!g.freeSpins && !percent && !g.last?.offer && !g.levelRoll ? '<small>' + coinCost(g) + ' coins</small>' : ''}`
     : need
       ? lives
         ? `<span>${icon('drop')} Juice Press</span><small>+${pressValue(g)} coins · 1 life</small>`

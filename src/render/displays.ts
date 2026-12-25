@@ -1,3 +1,9 @@
+import { pumpGlass } from './pumpGlass'
+import type { PumpPlan } from '../fx/pumpPlan'
+import type { LegendaryPlan } from '../fx/challenge'
+import type { Texture } from 'pixi.js'
+import { sheen } from './logoShine'
+import { headerFoam } from './glassEdges'
 import { spinPlan, type Pane, type SpinPlan } from '../fx/spin'
 import { paintMotion, accent } from './spinMotion'
 import { type Game, type Hit, LINES, juiceLine, activeSymbol } from '../engine/game'
@@ -7,6 +13,8 @@ import { levelOf } from '../engine/levels'
 import { colors } from './fruit'
 import { scene } from './world'
 import { ScreenMix } from './screenMix'
+import { lightPanels, cues, type LiquidCue } from './liquidCue'
+import { powers } from '../fx/powerScene'
 import { createSurge } from './surge'
 import { breakers, foam, RestingGlass } from './glassEdges'
 import type { Chain } from '../fx/chain'
@@ -17,7 +25,16 @@ import type { PowerScene } from '../fx/powerScene'
 import { paintVictory } from './victory'
 
 import { art, caption, clamp, flare, frac, random, sprite, TAU, type Brush } from './panelArt'
-import { type Upgrade, type Flow, pumpBoard, tankStreams, pumpFruit, liquid, splash, streams } from './upgradeFlow'
+import {
+  type Upgrade,
+  type Flow,
+  pumpBoard,
+  tankStreams,
+  pumpFruit,
+  liquid,
+  splash,
+  streams,
+} from './upgradeFlow'
 
 const { sin, cos } = Math
 type Show = 'spin' | 'legendary' | 'royal' | 'jackpot' | 'pump' | 'upgrade'
@@ -229,6 +246,59 @@ class Panel {
 }
 
 export class Displays {
+  private legendary?: (seconds: number, won: boolean) => boolean
+  beginLegendary(plan: LegendaryPlan, tiers: Texture[][]) {
+    if (this.portrait.matches || this.reduce.matches) return
+    this.preparePump()
+    const draw = this.pumpRenderer?.(plan, tiers)
+    if (!draw) return
+    this.legendary = (seconds, won) => {
+      if (this.portrait.matches || this.reduce.matches || !this.start('legendary')) return false
+      const elapsed = won ? plan.finish + seconds : seconds
+      const opacity = clamp((plan.duration - elapsed) / 0.28)
+      const mode = draw(elapsed, (j, paint) => this.panels[j].draw(opacity, paint))
+      if (!mode) return false
+      this.root.dataset.legendaryQuality = mode
+      if (won && plan.tier > 0 && !this.prize.dataset.tier)
+        this.prize.dataset.tier = '+' + plan.tier + (plan.tier === 1 ? ' TIER' : ' TIERS')
+      return true
+    }
+  }
+  legendaryFrame(time: number, won = false) {
+    if (!this.legendary) return false
+    if (this.legendary(time, won)) return true
+    this.legendary = undefined
+    delete this.root.dataset.legendaryQuality
+    delete this.prize.dataset.tier
+    return false
+  }
+  private pumpRenderer?: ReturnType<typeof pumpGlass>
+  private triedPump = false
+  preparePump() {
+    if (this.triedPump || this.reduce.matches || this.portrait.matches) return
+    this.triedPump = true
+    try {
+      this.pumpRenderer = pumpGlass()
+    } catch (error) {
+      console.warn('Using Canvas Pump', error)
+    }
+  }
+  beginPump(plan: PumpPlan, tiers: Texture[][]) {
+    if (this.portrait.matches || this.protectedTargets || this.reduce.matches) return
+    this.preparePump()
+    const draw = this.pumpRenderer?.(plan, tiers)
+    if (!draw || !this.start('pump')) return
+    this.root.dataset.pumpQuality = 'starting'
+    this.resize()
+    return (t: number) => {
+      if (this.portrait.matches || this.reduce.matches) return false
+      const mode = draw(t, (j, paint) => this.panels[j].draw(1, paint))
+      if (!mode) return false
+      this.root.dataset.pumpQuality = mode
+      return true
+    }
+  }
+  private firstHit = -1
   private resting = new RestingGlass()
   private panels = Array.from({ length: 5 }, () => new Panel())
   private root = document.querySelector('main')!
@@ -241,7 +311,7 @@ export class Displays {
   private mix = new ScreenMix()
   private waves?: ReturnType<typeof createSurge>
   private triedWaves = false
-  private harvest: {row: number; ink: string}[] = []
+  private harvest: { row: number; ink: string }[] = []
   private tankCenters: { x: number; y: number }[] = []
   private rolling = new Set<number>()
   private protectedTargets = false
@@ -270,18 +340,23 @@ export class Displays {
   }
   prepare(game: Game) {
     if (game.last?.offer && !game.last.offer.overflow) {
+      if (!game.last.offer.royal) {
+        this.preparePump()
+        art('challenges')
+      }
       art(game.last.offer.royal ? 'royal-victory' : 'legendary-victory')
       art('victory-treasures')
     }
     if (!this.reduce.matches && !this.triedWaves) this.prepareWaves()
     this.level = levelOf(game)
     const line = juiceLine(game)
-    this.harvest = !game.freeSpins && game.lines.includes(line)
-      ? game.wheels.map((wheel, i) => {
-          const row = LINES[line][i]
-          return { row, ink: colors[activeSymbol(wheel, row)] ?? '#6999ff' }
-        })
-      : []
+    this.harvest =
+      !game.freeSpins && game.lines.includes(line)
+        ? game.wheels.map((wheel, i) => {
+            const row = LINES[line][i]
+            return { row, ink: colors[activeSymbol(wheel, row)] ?? '#6999ff' }
+          })
+        : []
     const world = scene(this.level)
     this.theme = themes[world.n] ?? 0
     this.plan = spinPlan(game.seed, this.level, game.levelSpins)
@@ -299,6 +374,7 @@ export class Displays {
   }
   land(wheel: number) {
     this.rolling.delete(wheel)
+    this.resting.rails.land(wheel)
   }
   resize() {
     const box = (q: string) => document.querySelector(q)!.getBoundingClientRect()
@@ -323,13 +399,18 @@ export class Displays {
     if (this.mode === 'pump') {
       this.tankCenters = Array.from(document.querySelectorAll('#tanks .tank .fruit'), (node) => {
         const r = node.getBoundingClientRect()
-        return { x: (r.x + r.width / 2 - left.x) / left.width, y: (r.y + r.height / 2 - left.y) / left.height }
+        return {
+          x: (r.x + r.width / 2 - left.x) / left.width,
+          y: (r.y + r.height / 2 - left.y) / left.height,
+        }
       })
     }
-    const panes = [head, left, board, right, deck]
-    panes.forEach((rect, j) =>
-      this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : radius(j)),
-    )
+    const pumped = this.root.dataset.pumpQuality
+    const center = pumped
+      ? new DOMRect(board.x, board.y, board.width, box('#holds').bottom - board.top)
+      : board
+    const panes = [head, left, center, right, deck]
+    panes.forEach((rect, j) => this.panels[j].fit(rect, origin, j === 2 ? board.width * 0.022 : radius(j)))
     // Pixi also carries legacy ticket particles and win trails between displays.
     // Clip the central effects to the glass and lock area. Leave the light strips clear.
     const glass = new DOMRect(board.x, board.y, board.width, box('#holds').bottom - board.top)
@@ -385,9 +466,18 @@ export class Displays {
       layer.style.clipPath = 'path("' + path + '")'
   }
   clear() {
+    this.legendary = undefined
+    delete this.root.dataset.legendaryQuality
+    delete this.prize.dataset.tier
     this.panels.forEach((p) => (p.node.hidden = true))
+    this.firstHit = -1
+    this.root.style.removeProperty('--reading')
     this.mode = undefined
+    this.boardCoins = false
     delete this.root.dataset.power
+    delete this.root.dataset.effectQuality
+    delete this.root.dataset.effectCurrent
+    delete this.root.dataset.pumpQuality
     delete this.root.dataset.show
     delete this.root.dataset.liquid
     delete this.root.dataset.victory
@@ -395,6 +485,7 @@ export class Displays {
     delete this.root.dataset.motion
     delete this.root.dataset.transition
   }
+  boardCoins = false
   get wideLiquidDeck() {
     return !this.portrait.matches && !!this.root.dataset.liquid
   }
@@ -418,18 +509,104 @@ export class Displays {
     }
     return true
   }
-  power(scene: PowerScene, progress: number) {
+  private effect(cue: LiquidCue, time: number, pulse: number, ink: string) {
+    if (this.reduce.matches) return
+    if (!this.triedWaves) this.prepareWaves()
+    const frame = currentFrame(
+      time,
+      Math.floor(this.plan.offset * 37) + cues.indexOf(cue.kind),
+      pulse,
+      undefined,
+      -10,
+      this.portrait.matches,
+    )
+    frame.win = 0.34 + 0.52 * cue.strength
+    frame.dye = ink
+    const atlas = this.waves?.(frame, true, cue)
+    if (!atlas) return
+    const data = this.root.dataset
+    if (data.effectQuality !== atlas.mode) data.effectQuality = atlas.mode
+    if (data.effectCurrent !== cue.kind) data.effectCurrent = cue.kind
+    return Object.assign(lightPanels(atlas.canvas), {
+      crest: () => {
+        const height = atlas.breakers?.()
+        if (!height) return
+        const { g, w, h } = this.panels[2]
+        g.save()
+        g.beginPath()
+        for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
+        g.clip()
+        g.globalCompositeOperation = 'screen'
+        const phase = cue.phase
+        g.globalAlpha = 0.78 * clamp(phase * 7) * clamp((1 - phase) * 5)
+        g.drawImage(
+          atlas.canvas,
+          0,
+          depth - height,
+          pane * 2,
+          height,
+          0,
+          h * (0.97 - 1.6 * phase),
+          w,
+          h * 0.72,
+        )
+        g.restore()
+      },
+    })
+  }
+  power(scene: PowerScene, progress: number, duration: number) {
     if (!this.start('jackpot')) return
     if (this.root.dataset.power !== scene.kind) this.root.dataset.power = scene.kind
-    paintPower(this.panels, scene, progress, this.root.dataset.liquid !== 'rich', this.protectedTargets, this.portrait.matches)
+    const cue = scene.fortune
+    const crown = cue?.zest ? clamp((progress - cue.entry + 0.025) / 0.1) : 1
+    const strike = cue?.impact ?? 0.5
+    const pulse =
+      Math.exp(-(((progress - strike) / 0.086) ** 2)) + 0.56 * Math.exp(-(((progress - 0.25) / 0.08) ** 2))
+    const water = this.effect(
+      { kind: scene.kind, phase: progress, strength: clamp(scene.tier / 5), crown },
+      progress * duration,
+      pulse,
+      colors[cue ? scene.target : powers.indexOf(scene.kind)],
+    )
+    paintPower(
+      this.panels,
+      scene,
+      progress,
+      water
+        ? this.root.dataset.effectQuality === 'light'
+        : !(this.root.dataset.liquid === 'ultra' || this.root.dataset.liquid === 'high'),
+      this.protectedTargets,
+      this.portrait.matches,
+      water,
+    )
   }
-  victory(mode: 'royal' | 'legendary', beats: number, hit: number) {
+  victory(mode: 'royal' | 'legendary', beats: number, hit: number, seconds: number) {
     if (!this.start(mode)) return
     this.root.dataset.victory = mode
     this.prize.style.setProperty('--hit', String(hit))
-    paintVictory(this.panels, mode === 'royal', beats, art(mode + '-victory'), art('victory-treasures'))
+    if (mode === 'legendary' && this.legendaryFrame(seconds, true)) return
+    const water = this.effect(
+      { kind: mode === 'royal' ? 'challenge' : 'legendary', phase: clamp(beats / 8), strength: 1 },
+      seconds,
+      hit,
+      mode === 'royal' ? '#43bdff' : '#ffb317',
+    )
+    paintVictory(
+      this.panels,
+      mode === 'royal',
+      beats,
+      art(mode + '-victory'),
+      art('victory-treasures'),
+      water,
+    )
   }
-  roll(mode: 'spin' | 'legendary' | 'royal' | 'upgrade', t: number, beat: number, upgrade?: Upgrade) {
+  roll(
+    mode: 'spin' | 'legendary' | 'royal' | 'upgrade',
+    t: number,
+    beat: number,
+    upgrade: Upgrade | undefined,
+    seconds: number,
+  ) {
     if (!this.start(mode)) return
     const [top, left, board, right, deck] = this.panels
     const royal = mode === 'royal',
@@ -442,6 +619,25 @@ export class Displays {
     const fade = clamp(t * 9) * clamp(((special ? 1.46 : 1) - t) * 7)
     const pulse = 0.5 + 0.5 * cos(TAU * beat)
     const bright = clamp(t) * (0.36 + 0.45 * pulse)
+    const water = upgrade
+      ? this.effect(
+          {
+            kind: 'upgrade',
+            phase: upgrade.install ? 1 : clamp(seconds / 1.05),
+            strength: 0.73 + 0.27 * upgrade.surge,
+          },
+          seconds,
+          Math.max(pulse * 0.56, upgrade.surge),
+          upgrade.dye,
+        )
+      : special
+        ? this.effect(
+            { kind: royal ? 'challenge' : 'legendary', phase: clamp(t), strength: 0.52 + 0.48 * clamp(t) },
+            seconds,
+            pulse,
+            ink,
+          )
+        : undefined
     this.mix.begin(plan, t, phone, this.protectedTargets, mode === 'upgrade', special)
     const phase = t * (special ? 3.5 : 1.15) * plan.speed + plan.offset
     const motion = (g: Brush, w: number, h: number, pane: Pane) => {
@@ -466,6 +662,7 @@ export class Displays {
         g.restore()
         flare(g, w / 2, h * 0.67, h * 0.97, ink, bright * 0.34)
         motion(g, w, h, 'top')
+        water?.(g, w, h, 0, 0.54)
         const title = ending ? 'MISSED' : royal ? 'ROYAL' : 'LEGENDARY'
         if (!phone) {
           caption(g, title, w * 0.17, h * 0.65, h * 0.43, w * 0.28, ink)
@@ -477,7 +674,7 @@ export class Displays {
           backdrop(g, w, h, 'top', plan, this.level, this.theme, t)
           motion(g, w, h, 'top')
         }
-        if (upgrade) return upgrade.top(g, w, h)
+        if (upgrade) return upgrade.top(g, w, h, water)
         if (linked) return
         if (this.level >= 6) {
           const distortion = Math.max(0, sin(24 * phase)) ** 5
@@ -516,8 +713,11 @@ export class Displays {
           g.restore()
         } else if (linked && !upgrade) return
         else if (!linked) backdrop(g, w, h, j ? 'right' : 'left', plan, this.level, this.theme, t)
-        if (upgrade) return upgrade.side(g, w, h, j)
-        if (!keep) motion(g, w, h, j ? 'right' : 'left')
+        if (upgrade) return upgrade.side(g, w, h, j, water)
+        if (!keep) {
+          water?.(g, w, h, j ? 3 : 1, 0.89)
+          motion(g, w, h, j ? 'right' : 'left')
+        }
         const wave = frac(phase - j * 0.22)
         flare(g, w * 0.5, h * (royal ? wave : 1 - wave), Math.max(w, h) * 0.69, ink, bright * 0.66)
         if (special || plan.motion === 'drive' || plan.motion === 'tide')
@@ -533,6 +733,7 @@ export class Displays {
       g.clip()
       if (plan.mix.extra && !special) this.mix.echo(g, w, h, plan)
       motion(g, w, h, 'board')
+      water?.(g, w, h, 2, upgrade ? 0.24 : 0.12)
       g.restore()
       if (upgrade) return upgrade.board(g, w, h)
       const n = royal ? 2 : 1
@@ -547,7 +748,7 @@ export class Displays {
       }
     })
     deck.draw(reveal('deck'), (g, w, h) => {
-      if (upgrade) return upgrade.deck(g, w, h)
+      if (upgrade) return upgrade.deck(g, w, h, water)
       const a = clamp(t)
       const linked = this.mix.draw(g, w, h, 'deck', plan)
       if (special) {
@@ -555,6 +756,7 @@ export class Displays {
         if (linked) g.globalAlpha = 0.54 + 0.46 * clamp((t - 0.75) * 5)
         sprite(g, 'challenges', 0, (row + 1.02) / 4, 1, 0.24, 0, 0, w, h)
         g.restore()
+        water?.(g, w, h, 4, 0.78)
         const radius = Math.min(w, h) * (0.42 + 0.16 * bright)
         for (const s of [-1, 1]) {
           const x = w * (0.5 + s * (0.44 - 0.42 * a))
@@ -596,6 +798,8 @@ export class Displays {
         g.restore()
       }
     })
+    // The breaker reuses the atlas after all panels have consumed it.
+    if (upgrade && !upgrade.finish && seconds < 1.05) water?.crest()
   }
   private prepareWaves() {
     this.triedWaves = true
@@ -616,6 +820,10 @@ export class Displays {
     zestAge = -10,
   ) {
     if (this.root.dataset.power) delete this.root.dataset.power
+    if (this.root.dataset.effectCurrent) {
+      delete this.root.dataset.effectCurrent
+      delete this.root.dataset.effectQuality
+    }
     if (this.reduce.matches || this.protectedTargets) return false
     const phone = this.portrait.matches
     if (!this.triedWaves) this.prepareWaves()
@@ -623,13 +831,23 @@ export class Displays {
     const power = chain ? 0.4 + 0.15 * (chain.count - 3) : 0.15 * roll
     const pattern = { orbit: 1, drive: 3, storm: 2, comets: 3, tide: 0, warp: 1 }[this.plan.motion]
     const frame = currentFrame(time, pattern, pulse, chain, zestAge, phone)
-    const atlas = this.waves?.(frame)
+    const simple = !phone && (!chain || (!chain.hit.tier && !chain.hit.royal && !chain.hit.zest))
+    if (!chain) this.firstHit = -1
+    else if (this.firstHit < 0) this.firstHit = time
+    const age = this.firstHit < 0 ? -1 : time - this.firstHit
+    const boost = age < 0 ? 0 : clamp(age / 0.29)
+    if (simple) frame.win *= boost
+    const atlas = this.waves?.(frame, simple)
     if (!atlas || !this.start(payout === undefined ? 'spin' : 'jackpot')) return false
     if (this.root.dataset.liquid !== atlas.mode) this.root.dataset.liquid = atlas.mode
     const [top, left, board, right, deck] = this.panels
     const ink = chain ? colors[chain.hit.fruit] : '#4edfff'
+    const plain =
+      !phone && chain && chain.hit.line < 3 && !chain.hit.tier && !chain.hit.royal && !chain.hit.zest
+    this.boardCoins = !!plain
     const fade =
-      clamp(time * (phone ? 9 : 4)) * (payout !== undefined ? clamp((1 - payout) * (phone ? 36 : 5)) : chain ? 1 : clamp((1 - roll) * 9))
+      clamp(time * 2.85) *
+      (payout !== undefined ? clamp((1 - payout) * (phone ? 36 : 3.25)) : chain ? 1 : clamp((1 - roll) * 9))
     const rim = (g: Brush, w: number, h: number) => {
       const r = phone ? w * 0.032 : w > h * 2 ? w * 0.018 : w * 0.086
       const glow = g.createLinearGradient(0, 0, w, h)
@@ -638,7 +856,7 @@ export class Displays {
       glow.addColorStop(1, '#ff3aa9')
       g.save()
       g.globalCompositeOperation = 'lighter'
-      g.globalAlpha = 0.48 + 0.38 * pulse
+      g.globalAlpha = 0.2 + 0.26 * pulse
       g.strokeStyle = glow
       g.shadowColor = '#45dcff'
       g.shadowBlur = 10 + 12 * pulse
@@ -649,12 +867,12 @@ export class Displays {
       g.restore()
     }
     for (const [j, panel] of [left, right].entries()) {
-      panel.draw(fade * (phone || chain ? 1 : 0.14), (g, w, h) => {
+      panel.draw(fade, (g, w, h) => {
         // Keep circles round on cabinet layouts with different aspect ratios.
         const sw = Math.min(pane, (depth * w) / h) * (1 - 0.05 * power * pulse),
           sh = (sw * h) / w
         g.drawImage(atlas.canvas, j * pane + (pane - sw) / 2, (depth - sh) / 2, sw, sh, 0, 0, w, h)
-        flare(g, j ? 0 : w, h * 0.5, h * 0.78, ink, (0.16 + 0.42 * power) * pulse)
+        flare(g, j ? 0 : w, h * 0.5, h * 0.78, ink, (0.048 + 0.14 * power * boost) * pulse)
         rim(g, w, h)
       })
     }
@@ -664,7 +882,8 @@ export class Displays {
       for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
       g.clip()
       if (!chain) {
-        paintMotion(g, w, h, this.plan, 'board', roll, accent(this.plan.motion), false)
+        if (simple) g.globalAlpha = 0.25
+        else paintMotion(g, w, h, this.plan, 'board', roll, accent(this.plan.motion), false)
         pigment(g, w, h, frame, chain, this.harvest)
       }
       g.restore()
@@ -673,7 +892,7 @@ export class Displays {
       flare(g, w * 0.5, h, w * 0.52, '#28bfff', 0.14 * pulse)
     })
     // Once both long panels have sampled the atlas, reuse it for the surf.
-    const crest = atlas.breakers?.()
+    const crest = chain && !simple ? atlas.breakers?.() : undefined
     const tide = (g: Brush, w: number, height: number, y: number, opacity: number) => {
       g.save()
       g.translate(0, y)
@@ -688,24 +907,79 @@ export class Displays {
       g.restore()
     }
     top.draw(fade, (g, w, h) => {
+      if (simple) sheen(g, w, h, time, age)
       // The glass is transparent so the live logo and score stay in view.
       flare(g, w / 2, h * 0.58, h * 1.44, ink, 0.075 + 0.18 * pulse)
-      if (chain) tide(g, w, h * 0.28, h * 0.72, 0.45 * frame.win)
-      foam(g, w, h, time * this.plan.speed, pulse, true, (phone ? 0.65 : 0.4) + 0.4 * power)
+      if (chain && !simple) tide(g, w, h * 0.28, h * 0.72, 0.17 * frame.win)
+      if (phone) foam(g, w, h, time * this.plan.speed, pulse, true, 0.65 + 0.4 * power)
+      else if (simple)
+        headerFoam(
+          g,
+          w,
+          h,
+          time * this.plan.speed,
+          pulse,
+          clamp((time - 0.35) / 0.19) *
+            clamp((0.12 - (payout ?? 0)) / 0.12) *
+            (chain ? 1 : clamp((1 - roll - 0.112) * 14)),
+        )
       rim(g, w, h)
     })
+    this.root.style.setProperty(
+      '--reading',
+      String(!simple ? 1 : Math.max(1 - fade, clamp(((payout ?? 0) - 0.12) / 0.28))),
+    )
     // Keep foam behind the controls. The payout covers the whole phone deck.
     const base = this.resting.deck
-    const width = base.canvas.width, height = base.canvas.height
-    const rise = 0.255 * (1 + 0.16 * pulse)
-    base.clearRect(0, 0, width, height)
-    if (phone) tide(base, width, height * rise, height * (1 - rise), 0.84 * fade)
-    else this.resting.water(this.plan, fade)
-    base.save()
-    if (phone) base.translate(0, height * 0.53)
-    foam(base, width, phone ? height * 0.47 : height, time * this.plan.speed, pulse, false, phone || chain ? 0.69 : 0.38)
-    base.restore()
+    base.clearRect(0, 0, base.canvas.width, base.canvas.height)
+    const swell = payout === undefined ? fade : fade * clamp(1 - payout * 3)
+    this.resting.flow(phone, pulse, this.plan, swell * 0.48, atlas.mode === 'light')
     deck.draw(fade, (g, w, h) => {
+      if (plain && chain) {
+        const transition = payout === undefined ? 0 : clamp(payout * 5)
+        const label = transition < 0.5 ? chain.count + ' IN A ROW' : '+' + chain.hit.paid + ' COINS'
+        const c = transition < 0.5 ? '#29edff' : '#ffb320'
+        const k = clamp(boost * 1.6) * (1 + 0.045 * pulse + 0.12 * Math.exp(-(((age - 0.23) / 0.108) ** 2)))
+        g.save()
+        g.translate(w * 0.5, h * 0.825)
+        g.scale(k, k)
+        const shade = g.createLinearGradient(-w * 0.138, 0, w * 0.138, 0)
+        shade.addColorStop(0, '#03031b00')
+        shade.addColorStop(0.24, '#060422ed')
+        shade.addColorStop(0.76, '#060422ed')
+        shade.addColorStop(1, '#03031b00')
+        g.fillStyle = shade
+        g.fillRect(-w * 0.138, -h * 0.19, w * 0.276, h * 0.37)
+        for (const sign of [-1, 1]) {
+          g.save()
+          g.scale(sign, 1)
+          g.globalCompositeOperation = 'lighter'
+          for (let n = 0; n < 4; n++) {
+            g.beginPath()
+            g.moveTo(w * 0.078, (n - 1.5) * h * 0.04)
+            g.bezierCurveTo(
+              w * 0.117,
+              h * 0.02,
+              w * 0.114,
+              -h * 0.13,
+              w * 0.16,
+              h * (-0.14 + 0.055 * n + 0.046 * sin(time * 6 + n)),
+            )
+            g.lineWidth = h * 0.012
+            g.strokeStyle = sign < 0 ? '#29bcff' : '#ff31ef'
+            g.shadowBlur = 9
+            g.shadowColor = g.strokeStyle
+            g.globalAlpha = 0.75 - 0.12 * n
+            g.stroke()
+          }
+          g.restore()
+        }
+        g.globalAlpha = 1 - 0.96 * Math.sin(transition * Math.PI)
+        caption(g, label, 0, h * 0.089, h * 0.28 * (1 + 0.04 * pulse), w * 0.154, c)
+        g.restore()
+        return
+      }
+
       if (chain) {
         const { count, hit } = chain
         const label =
@@ -758,8 +1032,7 @@ export class Displays {
           g.restore()
         }
       }
-      if (chain) tide(g, w, h * 0.32, h * 0.68, 0.91)
-      rim(g, w, h)
+      if (phone) rim(g, w, h)
     })
     return true
   }
@@ -808,6 +1081,12 @@ export class Displays {
     const impact = Math.max(...frames.map((m) => m.pulse))
     const power = pressure * 0.65 + 0.35 * impact
     const gain = moves.reduce((n, m) => n + m.gained, 0)
+    const water = this.effect(
+      { kind: 'press', phase: clamp(pressure), strength: clamp(power) },
+      time,
+      impact,
+      inks[0],
+    )
     top.draw(fade, (g, w, h) => {
       const x = (w * (wheel + 0.5)) / 7
       g.fillStyle = '#080326'
@@ -852,6 +1131,7 @@ export class Displays {
         )
         splash(g, ink, w / 2, h * 0.54, h * 1.25, 1 - impact, i)
       }
+      water?.(g, w, h, 0)
       foam(g, w, h, time, impact, true, 1.24)
       if (time >= reveal) {
         g.fillStyle = '#0c05288f'
@@ -868,9 +1148,10 @@ export class Displays {
       }
     })
     board.draw(fade, (g, w, h) => pumpBoard(g, w, h, moves, time))
-    left.draw(fade * clamp((reveal + 0.25 - time) * 4), (g, w, h) =>
-      tankStreams(g, w, h, moves, time, this.tankCenters, this.portrait.matches),
-    )
+    left.draw(fade * clamp((reveal + 0.25 - time) * 4), (g, w, h) => {
+      water?.(g, w, h, 1, 0.43)
+      tankStreams(g, w, h, moves, time, this.tankCenters, this.portrait.matches)
+    })
     right.draw(fade * (this.protectedTargets ? 0.22 : 1), (g, w, h) => {
       const d = Math.min(w, h)
       const n = inks.length - 1
@@ -882,10 +1163,22 @@ export class Displays {
       g.translate(w * 0.5, h * 0.5)
       g.rotate(-0.12 * sin(time * 3))
       g.scale(-1, 1)
-      sprite(g, 'waves', src, Math.floor(moves[n].fruit / 3) / 2, 1 / 3, 0.5, -size * 0.5, -size * 0.5, size, size)
+      sprite(
+        g,
+        'waves',
+        src,
+        Math.floor(moves[n].fruit / 3) / 2,
+        1 / 3,
+        0.5,
+        -size * 0.5,
+        -size * 0.5,
+        size,
+        size,
+      )
       g.restore()
       g.fillStyle = '#09032497'
       g.fillRect(0, 0, w, h)
+      water?.(g, w, h, 3)
       for (const [j, m] of moves.entries()) {
         const q = (j + 0.5) / moves.length
         const x = w * (w > h ? q : 0.5 + 0.1 * sin(time * 5 + j)),
@@ -901,6 +1194,7 @@ export class Displays {
       g.fillStyle = '#0c0526'
       g.fillRect(0, 0, w, h)
       streams(g, w, h, inks, time, power)
+      water?.(g, w, h, 4)
       foam(g, w, h, time, impact, false, 1.15)
       flare(g, w / 2, h / 2, h * 0.86, inks[0], 0.37 + 0.4 * impact)
       const completed = frames.reduce((n, f) => n + f.index, 0)

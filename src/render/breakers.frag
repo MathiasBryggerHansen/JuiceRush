@@ -3,6 +3,7 @@ precision highp float;
 // The original Tidal Spin breakers. Draw only the strip visible in the glass.
 uniform float t, beatGlow, span;
 uniform vec2 size;
+uniform bool travelling;
 out vec4 frag;
 #define S smoothstep
 #define TAU 6.2831853
@@ -77,5 +78,8 @@ vec3 surf(vec2 uv){
 void main() {
   kick=beatGlow;
   vec2 uv=gl_FragCoord.xy/size;
-  frag=vec4(surf(vec2(uv.x,1.-uv.y)),1.);
+  vec3 color=surf(vec2(uv.x,1.-uv.y));
+  // The full-width upgrade breaker travels through the rolling reel mask.
+  float mask=travelling?S(0.,.33,uv.y)*S(0.,.21,1.-uv.y):1.;
+  frag=vec4(color*mask,mask);
 }

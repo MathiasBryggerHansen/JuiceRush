@@ -1,3 +1,4 @@
+import type { LiquidPaint } from './liquidCue'
 import { type PowerScene, powers } from '../fx/powerScene'
 import { art, caption, clamp, flare, random, TAU, type Brush } from './panelArt'
 import { lens } from './lightGlass'
@@ -9,7 +10,14 @@ import atlas from '../assets/fruit-cutouts.webp'
 const { sin, cos, PI, exp, min, max } = Math
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t))
 const peak = (t: number, x: number, width: number) => exp(-(((t - x) / width) ** 2))
-const names = ['ZEST RUSH', 'ORANGE CONCENTRATE', 'FRUIT BASKET', 'WILD CHERRY', 'KIWI FLAVOR', 'ROYAL FORTUNE']
+const names = [
+  'ZEST RUSH',
+  'ORANGE CONCENTRATE',
+  'FRUIT BASKET',
+  'WILD CHERRY',
+  'KIWI FLAVOR',
+  'ROYAL FORTUNE',
+]
 const lenses = new Map<string, HTMLCanvasElement>()
 type XY = { x: number; y: number }
 type Frame = {
@@ -293,7 +301,14 @@ function wild({ g, w, h, t, u, power, side, n }: Frame) {
     }
     const y = h * (0.5 + sign * (w > h ? 0.14 : 0.46) * (1 - pull))
     if (cross < 1)
-      pumpFruit(g, 3, w * 0.5 + sign * (w > h ? w * 0.38 : u * 0.18) * (1 - pull), y, u * 0.43 * (1 - cross), t * 3)
+      pumpFruit(
+        g,
+        3,
+        w * 0.5 + sign * (w > h ? w * 0.38 : u * 0.18) * (1 - pull),
+        y,
+        u * 0.43 * (1 - cross),
+        t * 3,
+      )
   }
   splash(g, ink, w / 2, h / 2, u * 1.37, (t - 0.48) * 2.2, 3)
   flare(g, w / 2, h / 2, u * 0.9, ink, peak(t, 0.53, 0.085))
@@ -381,7 +396,16 @@ function fortuneClock({ power, t }: Frame) {
   const release = smooth((p - 0.89) / 0.13)
   const boltAge = (p + 0.05) * [0, 2, 4, 8][level]
   const electrical = cue.zest ? peak(boltAge, Math.round(boltAge), 0.14) : 0
-  return { p, level, charge, release, electrical, fruit: colors[power.target], blue: '#3ecbff', gold: '#ffd369' }
+  return {
+    p,
+    level,
+    charge,
+    release,
+    electrical,
+    fruit: colors[power.target],
+    blue: '#3ecbff',
+    gold: '#ffd369',
+  }
 }
 
 function crown(g: Brush, x: number, y: number, width: number, fruit: string, phase: number) {
@@ -646,7 +670,15 @@ function royal(frame: Frame) {
   }
   for (const dir of [-1, 1]) {
     const age = (p - (ascend ? 0.78 : 0.76) - 0.042 * dir) * 3.3
-    splash(g, dir === side ? fruit : ascend ? gold : blue, cx + dir * 0.28 * u, h * 0.64, u * 1.08, age, dir * 8)
+    splash(
+      g,
+      dir === side ? fruit : ascend ? gold : blue,
+      cx + dir * 0.28 * u,
+      h * 0.64,
+      u * 1.08,
+      age,
+      dir * 8,
+    )
   }
   flare(g, fx, fy, u * 0.96, fruit, peak(p, 1, 0.047) * 0.74)
 }
@@ -1030,6 +1062,7 @@ export function paintPower(
   light: boolean,
   protect: boolean,
   phone = false,
+  water?: LiquidPaint,
 ) {
   const f = powers.indexOf(power.kind),
     ink = power.fortune ? colors[power.target] : colors[f]
@@ -1057,6 +1090,7 @@ export function paintPower(
       }
       if (i === 2) return board(frame)
       background(g, w, h, tint, t)
+      water?.(g, w, h, i, i === 1 || i === 3 ? 0.79 : 0.46)
       if (i === 1 || i === 3) {
         liquid(g, ink, 0, w * 0.5, h * 0.53, u * 1.98, frame.side * t * 1.5, 0.36)
         if (phone && (cue || power.kind === 'zest')) crossCurrent(frame)

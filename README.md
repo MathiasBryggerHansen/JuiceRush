@@ -328,6 +328,10 @@ In portrait, the cabinet fits the visible browser area and safe insets. The reel
 
 The WebGL stage starts at the display's pixel density, limiting extra pixels to a four-megapixel buffer on large displays. It measures idle and animation frame rates separately. A second below 80% of the target lowers resolution by up to 0.5×, with a floor of two-thirds of the starting resolution or 1× on standard displays. Six smooth seconds bring back one step of detail. Changing the backing buffer leaves the board and tap targets in place.
 
+The shared WebGL 2 liquid renderer runs a fixed 60 Hz simulation for Spin, Pump, challenge rolls, reel upgrades and fruit powers. Ultra and High use different grid sizes and pressure iteration counts. Light follows the same motion profiles analytically on the GPU. Automatic quality responds to active frame times. Use `?liquid=ultra`, `?liquid=high` or `?liquid=light` to compare profiles. Machines without the required WebGL features keep the existing fallback artwork.
+
+After building, run `npm run test:gpu` on a machine with hardware WebGL 2. The special effects test uses isolated browser saves, checks the GPU particle pass during each animation and compares the resulting save against the engine. Set `MOBILE=1` for the portrait viewport and `QUALITY=light` to force the Light profile. Run `node tests/liquid-benchmark.mjs` separately to measure Spin and Pump on an idle machine.
+
 Upgraded fruit share one WebGL draw per visible upgrade sheet. Each fruit keeps its own motion, tint and strength. During a pour, the affected fruit temporarily uses its individual sprite filter.
 
 ## Verify

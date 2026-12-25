@@ -128,8 +128,9 @@ export const motionBlur = `
 void main(){
   vec2 p=vTextureCoord;
   vec4 c=vec4(0.);
-  for(int i=-5;i<=5;i++) c+=readTex(p+vec2(0.,float(i)*.016*uForce*uOutputFrame.w*uInputSize.w));
-  finalColor=c/11.;
+  // Half the tap spacing for a continuous vertical shutter at desktop scale.
+  for(int i=-11;i<=11;i++) c+=readTex(p+vec2(0.,float(i)*.0074*uForce*uOutputFrame.w*uInputSize.w));
+  finalColor=c/23.;
 }`
 
 export const aberration = `

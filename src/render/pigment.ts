@@ -27,22 +27,22 @@ export function pigment(
     // A brief, staggered current pulls the Juice Line colors off the fruit.
     // The clipping mask drops each trail as its reel lands.
     if (!chain) {
-      const age = (t - 0.047 * j) / 0.84
+      const age = (t - 0.12 - 0.047 * j) / 0.69
       if (age > 0 && age < 1) {
         const strength = clamp(age * 5) * clamp((1 - age) * 4)
         const drift = f.pattern === 2 ? -1 : 1
         g.save()
         g.translate(x, y)
-        for (let n = 9; n >= 0; n--) {
-          const a = age - 0.014 * n
-          const dx = (f.pattern === 1 ? 1 : -1) * u * (1.3 * a + 0.16 * sin(7 * a))
-          const dy = drift * h * (0.32 * a - (0.16 + 0.011 * j) * sin(Math.PI * a))
-          flare(g, dx, dy, u * 0.22, ink, strength * (1 - n / 10) * 0.5)
+        for (let n = 11; n >= 0; n--) {
+          const a = Math.max(0, age - 0.008 * n)
+          const dx = (f.pattern === 1 ? 1 : -1) * u * (j + 2.67) * a
+          const dy = drift * h * (0.23 * a - (0.25 + 0.016 * j) * sin(Math.PI * a))
+          flare(g, dx, dy, u * (0.12 - n * 0.004), ink, strength * (1 - n / 12) * 0.24)
           if (!n) {
             g.globalAlpha = strength
             g.fillStyle = '#fffaff'
             g.beginPath()
-            g.arc(dx, dy, u * 0.027, 0, TAU)
+            g.arc(dx, dy, u * 0.013, 0, TAU)
             g.fill()
           }
         }

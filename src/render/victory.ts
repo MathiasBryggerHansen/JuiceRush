@@ -53,11 +53,21 @@ function treasure(
   g.translate(x, y)
   g.rotate(turn)
   g.scale(Math.max(0.12, coin && column === 1 ? tilt * 1.38 : tilt), 1)
-  g.drawImage(img, column * cell + 2, (royal ? row : 0) + 2, cell - 4, row - 4, -size / 2, -size / 2, size, size)
+  g.drawImage(
+    img,
+    column * cell + 2,
+    (royal ? row : 0) + 2,
+    cell - 4,
+    row - 4,
+    -size / 2,
+    -size / 2,
+    size,
+    size,
+  )
   g.restore()
 }
 
-function fountain(
+export function fountain(
   g: Brush,
   img: HTMLImageElement,
   w: number,
@@ -126,12 +136,63 @@ function shock(g: Brush, w: number, h: number, royal: boolean, beats: number, in
   g.restore()
 }
 
+export function victoryWings(
+  g: Brush,
+  hero: HTMLImageElement,
+  w: number,
+  h: number,
+  peak: number,
+  opening: number,
+) {
+  // Continue each wing into the extreme edges of a desktop marquee.
+  const scale = 1 + 0.09 * peak + 0.24 * opening
+  const width = Math.min(w * 1.1, 3.8 * h) * scale
+  const height = h * scale
+  const x = (w - width) / 2,
+    y = (h - height) / 2
+  strip(g, hero, false, x, y, width, height)
+  if (x > 0 && hero.naturalWidth) {
+    // Feather the two outer edges into a magnified crop of the same art.
+    const mask = g.createLinearGradient(x, 0, x + width, 0)
+    mask.addColorStop(0, 'transparent')
+    mask.addColorStop(0.19, '#000')
+    mask.addColorStop(0.81, '#000')
+    mask.addColorStop(1, 'transparent')
+    g.globalCompositeOperation = 'destination-in'
+    g.fillStyle = mask
+    g.fillRect(0, 0, w, h)
+    g.globalCompositeOperation = 'destination-over'
+    for (const side of [0, 1]) {
+      g.save()
+      if (side) {
+        g.translate(w, 0)
+        g.scale(-1, 1)
+      }
+      g.drawImage(
+        hero,
+        0,
+        hero.height * 0.504,
+        hero.width * 0.28,
+        hero.height * 0.49,
+        0,
+        y,
+        w / 2 + 1,
+        height,
+      )
+      g.restore()
+    }
+    g.globalCompositeOperation = 'source-over'
+  }
+  return { width, x }
+}
+
 export function paintVictory(
   panels: Lens[],
   royal: boolean,
   beats: number,
   hero: HTMLImageElement,
   items: HTMLImageElement,
+  water?: import('./liquidCue').LiquidPaint,
 ) {
   const [top, left, board, right, deck] = panels
   const hit = heartbeat(beats * victoryBeat)
@@ -142,35 +203,8 @@ export function paintVictory(
   const peak = hit * (1 + 0.25 * finale)
   const opening = 1 - smooth(beats * 1.7)
   top.draw(fade, (g, w, h) => {
-    // Continue each wing into the extreme edges of a desktop marquee.
-    const scale = 1 + 0.09 * peak + 0.24 * opening
-    const width = Math.min(w * 1.1, 3.8 * h) * scale
-    const height = h * scale
-    const x = (w - width) / 2,
-      y = (h - height) / 2
-    strip(g, hero, false, x, y, width, height)
-    if (x > 0 && hero.naturalWidth) {
-      // Feather the two outer edges into a magnified crop of the same art.
-      const mask = g.createLinearGradient(x, 0, x + width, 0)
-      mask.addColorStop(0, 'transparent')
-      mask.addColorStop(0.19, '#000')
-      mask.addColorStop(0.81, '#000')
-      mask.addColorStop(1, 'transparent')
-      g.globalCompositeOperation = 'destination-in'
-      g.fillStyle = mask
-      g.fillRect(0, 0, w, h)
-      g.globalCompositeOperation = 'destination-over'
-      for (const side of [0, 1]) {
-        g.save()
-        if (side) {
-          g.translate(w, 0)
-          g.scale(-1, 1)
-        }
-        g.drawImage(hero, 0, hero.height * 0.504, hero.width * 0.28, hero.height * 0.49, 0, y, w / 2 + 1, height)
-        g.restore()
-      }
-      g.globalCompositeOperation = 'source-over'
-    }
+    const { width, x } = victoryWings(g, hero, w, h, peak, opening)
+    water?.(g, w, h, 0, 0.49)
     for (const sign of [-1, 1]) {
       const px = w / 2 + sign * width * (royal ? 0.22 : 0.038)
       treasure(g, items, royal, 3, px, h * (royal ? 0.49 : 0.45), h * (0.27 + 0.54 * peak), beats * 0.7, 0.9)
@@ -219,6 +253,7 @@ export function paintVictory(
       }
       g.fillStyle = shade + '63'
       g.fillRect(0, 0, w, h)
+      water?.(g, w, h, i ? 3 : 1, 0.85)
       shock(g, w, h, royal, beats, ink)
       fountain(g, items, w, h, royal, beats, true)
       const size = Math.min(w, h) * (1 + 0.29 * peak)
@@ -279,6 +314,7 @@ export function paintVictory(
   deck.draw(fade, (g, w, h) => {
     g.fillStyle = shade
     g.fillRect(0, 0, w, h)
+    water?.(g, w, h, 4)
     for (const sign of [-1, 1]) {
       g.save()
       g.translate(w * (0.5 + sign * 0.43), h / 2)

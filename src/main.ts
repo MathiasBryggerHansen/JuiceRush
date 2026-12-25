@@ -102,6 +102,7 @@ function act() {
 function chooseJuice(mode: JuiceMode) {
   if (busy || !ready) return
   if (mode === 'invest' && !canPreviewJuice(game)) return
+  if (mode === 'invest') stage.preparePump()
   pumpWheel = undefined
   choosing = mode === choosing ? null : mode
   stage.preview(-1)
@@ -202,7 +203,9 @@ async function pour(i: number) {
     // Keep only the committed wheel's gauges during the animation, including on touch.
     renderLocks(before, false, percent, mode, i, 'commit')
     if (!percent) previewRisk(before, game, true)
-    await stage.pour(before, game, transfers, beginPour(transfers))
+    await stage.pour(before, game, transfers, beginPour(transfers), () => {
+      if (id === epoch) render(game, ready, busy, percent)
+    })
   } finally {
     controls.inert = gauges.inert = false
     controls.classList.remove('juicing')

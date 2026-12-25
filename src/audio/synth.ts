@@ -14,6 +14,18 @@ import menu from '../assets/controls/menu.wav'
 import rebound from '../assets/controls/return.wav'
 import pressure from '../assets/controls/pressure.wav'
 
+import fxignition from '../assets/pump/ignition.mp3'
+import fxsurge from '../assets/pump/surge.mp3'
+import fxeffervescence from '../assets/pump/effervescence.mp3'
+import fxpop from '../assets/pump/pop.mp3'
+import fxrelease from '../assets/pump/release.mp3'
+const pumpEffects = {
+  ignition: fxignition,
+  surge: fxsurge,
+  effervescence: fxeffervescence,
+  pop: fxpop,
+  release: fxrelease,
+}
 const controls = { spin, pump, latch, release, line, menu, rebound, pressure }
 
 // Short enveloped voices, with a compressor so dense cascades stay comfortable.
@@ -36,7 +48,7 @@ export class Synth {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
-      for (const url of [starToken, starburst, ...Object.values(controls)]) {
+      for (const url of [starToken, starburst, ...Object.values(controls), ...Object.values(pumpEffects)]) {
         fetch(url)
           .then((response) => response.arrayBuffer())
           .then((bytes) => ctx.decodeAudioData(bytes))
@@ -121,6 +133,31 @@ export class Synth {
     src.connect(bp).connect(gain).connect(this.bus!)
     src.start(this.ctx.currentTime + delay)
     this.tone(650, 180, 0.055, level * 0.36, 'triangle', delay)
+  }
+  pumpSounds() {
+    const sources = new Set<AudioBufferSourceNode>()
+    const play = (name: keyof typeof pumpEffects, volume: number, rate = 1, pan = 0) => {
+      const ctx = this.ctx,
+        sample = this.samples.get(pumpEffects[name])
+      if (!this.enabled || !ctx || !sample) return
+      const src = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        stereo = ctx.createStereoPanner()
+      src.buffer = sample
+      src.playbackRate.value = rate
+      src.loop = name === 'effervescence'
+      stereo.pan.value = pan
+      gain.gain.value = volume
+      src.connect(gain).connect(stereo).connect(this.master!)
+      src.onended = () => sources.delete(src)
+      sources.add(src)
+      src.start()
+    }
+    const stop = () => {
+      for (const s of sources) s.stop()
+      sources.clear()
+    }
+    return { play, stop }
   }
   private control(name: keyof typeof controls, level: number, rate = 1, delay = 0) {
     if (!this.enabled || !this.ctx) return

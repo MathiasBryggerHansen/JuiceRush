@@ -4,28 +4,6 @@
   background: #070619;
   --concept: url('../assets/hd/spin-concept.webp');
 }
-@media (prefers-reduced-motion: no-preference) {
-  #game main[data-liquid] header .title-art::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(116deg, transparent 46%, #b1faffb8 50%, transparent 54%) 110% 0 / 300% 100%
-      no-repeat;
-    mask: url('../assets/hd/logo.webp') center / contain no-repeat;
-    mix-blend-mode: screen;
-    animation: logo-reflection 3.582s linear infinite;
-  }
-}
-@keyframes logo-reflection {
-  0% {
-    background-position: 110% 0;
-  }
-  35%,
-  100% {
-    background-position: -10% 0;
-  }
-}
 #game main header {
   box-shadow:
     inset 0 0 0 1px #bc98ff6b,
@@ -79,22 +57,42 @@
     );
   }
   #game header {
-    background-size: max(100%, 216cqh) 100%;
-    background-position: 32.3% center;
+    background: #07051c;
     left: 1%;
     top: 1.54%;
     height: 14.72%;
     width: 98%;
     border-radius: 1.63cqw / 3.65cqh;
   }
+  /* Use only the illuminated marquee from the sketch. Stop above the
+     printed score meter and before the original counters on the right. */
+  #game main:not(.legend-win) header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background: var(--concept) 50% 1.8% / 102.04% 679.35% no-repeat;
+    mask-image:
+      linear-gradient(90deg, transparent 18.5%, black 22% 66%, transparent 70.5%),
+      linear-gradient(transparent, black 2% 97%, transparent),
+      linear-gradient(0deg, transparent 36%, black 47%), linear-gradient(90deg, transparent 29.5%, black 31%);
+    mask-composite: intersect, intersect, add;
+    height: min(100%, 7.3cqw);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  #game main:not(.legend-win) header .logo {
+    opacity: 0;
+  }
   #game header .title-art {
     width: min(25.5cqw, 54cqh);
   }
   #game #run-level {
-    font-size: min(1.27cqw, 2.52cqh);
+    font-size: min(1.34cqw, 2.9cqh);
   }
   #game #run-level > span {
-    left: 12.3%;
+    left: 12.6%;
   }
   #game #run-level > small {
     left: 69.8%;
@@ -111,6 +109,27 @@
   }
   #game #run-level > .spins-left {
     font-size: 1.13em;
+  }
+  #game #run-level > em,
+  #game #run-level > span,
+  #game #run-level > small:not(.done) {
+    color: #daf4ff;
+    font-style: italic;
+  }
+  #game #run-level > b,
+  #game #run-level > em,
+  #game #run-level .level-meter {
+    left: 2.9%;
+  }
+  #game #run-level > .spins-left {
+    font-style: italic;
+  }
+  #game #run-level > small {
+    font-size: 0.92em;
+    text-transform: uppercase;
+  }
+  #game #run-level > small i::after {
+    font-size: 0.72em;
   }
   #game header nav {
     width: 13%;
@@ -137,8 +156,9 @@
       inset 0 0 0 1px #81baff91,
       inset 0 0 1.2cqw #0d65cc47;
   }
-  #game main #console > :is(#tanks, #tasks) {
-    background: linear-gradient(140deg, #111934, #05051a 36%, #05041a 78%, #121039);
+  #game main #console > :is(#tanks, #tasks),
+  #game main:not([data-show]) #console > :is(#tanks, #tasks) {
+    background: linear-gradient(145deg, #09112d, #05041a 25%, #030414 85%, #090f28);
   }
   #game #console > :is(#tasks, #legendary) {
     left: 76.7%;
@@ -258,6 +278,7 @@
   #game #tasks .task h4 > .fruit {
     width: min(2.9cqw, 5.7cqh);
   }
+
   #game #console #controls {
     top: 74.7%;
     left: 0.92%;
@@ -267,13 +288,10 @@
     grid-template-columns: 26.4% 47.2% 26.4%;
   }
   #game main:not(.betting) #console #controls {
-    background:
-      radial-gradient(ellipse 29% 99% at 0% 92%, #004d9a8f, transparent),
-      radial-gradient(ellipse 29% 99% at 100% 92%, #a9005599, transparent),
-      linear-gradient(105deg, #001232, #05051b 29%, #130426 69%, #320326);
+    background: linear-gradient(105deg, #001237, #06051b 29%, #110422 69%, #340223);
   }
   #game #console #deck {
-    padding: 1.23cqh 1.1cqw 7.55cqh;
+    padding: 2cqh 1.1cqw 7.55cqh;
   }
   #game #deck #lines {
     width: 48%;
@@ -282,11 +300,11 @@
     width: 49%;
   }
   #game #console #deck h3 {
-    font-size: min(1.65cqw, 3.26cqh);
+    font-size: min(1.64cqw, 3.54cqh);
     line-height: 1.12;
   }
   #game #deck :is(#cost, #lines) > div {
-    height: 4.7cqh;
+    height: 6.25cqh;
   }
   #game #deck #lines h3 {
     justify-content: start;
@@ -324,7 +342,7 @@
     scale 0.14s;
 }
 #game main:not(.betting) #soak::after {
-  left: 4.7%;
+  left: 5.32%;
   top: 4.4%;
   width: 95%;
   height: 59%;
@@ -332,7 +350,7 @@
   background-position: 2.9957% 85.7718%;
 }
 #game main:not(.betting) #spin-area::after {
-  left: 2%;
+  left: 2.83%;
   top: 4.4%;
   width: 84.6%;
   height: 57.4%;
@@ -353,8 +371,11 @@
 @media (orientation: landscape) {
   #game main:not(.betting) :is(#spin-area, #soak)::after {
     top: auto;
-    bottom: 37%;
+    bottom: 36.6%;
     max-height: 6.35cqw;
+  }
+  #game main:not(.betting) #spin-area::after {
+    bottom: 39.4%;
   }
   #game main:not(.betting) #console #spin:has(.icon.spin) > small:only-of-type {
     position: absolute;
@@ -392,4 +413,136 @@
     background-size: 400% 100%;
     background-position: 27% 50%;
   }
+}
+#game .deck-water {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 45.15%;
+  z-index: -1;
+  pointer-events: none;
+}
+#game #controls .resting-glass,
+#game .cabinet-lights {
+  z-index: 4;
+  mix-blend-mode: plus-lighter;
+}
+#game .cabinet-lights {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#game .betting .deck-water,
+#game main[data-show]:not([data-liquid]) :is(.deck-water, .cabinet-lights) {
+  visibility: hidden;
+}
+@media (orientation: portrait) {
+  #game .deck-water {
+    height: 21.22%;
+  }
+  #game .cabinet-lights {
+    display: none;
+  }
+}
+@media (orientation: landscape) {
+  #game #machine .reel-rail {
+    color: #00dfff;
+    box-shadow: 0 0 0.58cqw #0085ff8c;
+    background: linear-gradient(#050519, #43ddff 40%, white 50%, #0095ff 60%, #030525);
+  }
+  #game #machine #holds .hold {
+    font-style: normal;
+  }
+  #game #deck #cost h3 {
+    color: white;
+  }
+  #game main:not(.betting) #console #controls #spin:has(.icon.spin) small:only-of-type {
+    top: 59.5%;
+    font-size: min(1.4cqw, 2.9cqh);
+  }
+  #game #tanks .tank .level b {
+    font-size: min(1.12cqw, 2.42cqh);
+  }
+  #game #tanks .tank .glass {
+    height: min(0.92cqw, 1.9cqh);
+  }
+  #game #tanks .tank .level strong {
+    font-size: min(1.77cqw, 3.75cqh, 5.6cqw / var(--digits));
+  }
+  #game #tanks h2 {
+    font-size: min(1.6cqw, 3.51cqh);
+  }
+  #game #spin-odds {
+    font-size: min(1.35cqw, 2.83cqh);
+  }
+  #game #tasks h2 {
+    font-size: min(1.51cqw, 3.25cqh);
+  }
+  #game #machine #holds .hold:disabled {
+    opacity: 0.55;
+  }
+  #game #machine #holds .hold:not([aria-pressed='true']) {
+    background: #060618;
+  }
+  #game #board {
+    background: #040211;
+  }
+  #game #board .reel::before {
+    background: radial-gradient(ellipse at center, #0d0840, #06041c 63%, #040211);
+  }
+  #game #board .reel + .reel::after {
+    width: max(1px, 0.12cqw);
+    background: linear-gradient(90deg, #342d4e, #180e21);
+  }
+  #game #reel-glass {
+    opacity: 0.14;
+  }
+}
+
+@media (orientation: landscape) {
+  #game main:not(.betting) #spin-area::before {
+    display: none;
+  }
+  #game main:not(.betting) #soak:has(#juice)::after {
+    mask-image:
+      linear-gradient(transparent, black 16% 85%, transparent 98%),
+      linear-gradient(90deg, transparent, black 6% 91%, transparent),
+      radial-gradient(ellipse 4% 12% at 87% 98%, transparent 60%, black),
+      radial-gradient(ellipse 3% 7% at 15% 100%, transparent 50%, black);
+    mask-composite: intersect, intersect, intersect;
+  }
+  #game main:not(.betting) #spin-area:has(#spin)::after {
+    mask-image:
+      linear-gradient(transparent, black 16% 90%, transparent),
+      linear-gradient(90deg, transparent, black 6% 83%, transparent 98%),
+      radial-gradient(ellipse 9% 29% at 95% 95%, transparent 42%, black 98%);
+    mask-composite: intersect, intersect;
+  }
+  #game main[data-liquid] header :is(#run-level, #score, nav) {
+    opacity: var(--reading, 1);
+  }
+}
+/* The animated tier labels own the glass during an upgrade. */
+#game main[data-pump-quality] ~ #gauges {
+  visibility: hidden;
+}
+#game main[data-legendary-quality] ~ #gauges {
+  visibility: hidden;
+}
+#game main[data-legendary-quality] .cell.secured {
+  background: none;
+  box-shadow: none;
+}
+#game main[data-legendary-quality] .cell.secured::before {
+  opacity: 0.94;
+}
+#game main[data-legendary-quality] ~ #win-payout[data-tier]::after {
+  content: attr(data-tier);
+  color: #ffdd66;
+  padding-left: 0.45em;
+  border-left: 0.05em solid #ffc95e99;
+  margin-left: 0.13em;
 }

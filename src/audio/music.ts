@@ -288,6 +288,15 @@ export class Music {
     return true
   }
 
+  get pumpBeat() {
+    return cueTiming(this.track, 'rise').beat
+  }
+  pumpRise(seconds: number) {
+    if (!this.output) return
+    this.changeTheme(undefined)
+    this.rolling = { name: 'rise', end: this.output.context.currentTime + seconds, extended: false }
+    this.startBuild()
+  }
   build(seconds: number, legendary: boolean, opening: boolean) {
     if (!this.output) return
     const ctx = this.output.context

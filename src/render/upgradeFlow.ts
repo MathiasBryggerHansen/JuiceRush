@@ -182,7 +182,18 @@ export function tankStreams(
     g.save()
     g.globalAlpha = clamp((end - time) / 0.19)
     flare(g, x, y, size, ink, 0.45)
-    ribbon(g, ink, x, y, tx, ty, size * (0.055 + 0.08 * strength), age, 0.16, size * 0.32 * cos(fruit + age * 4))
+    ribbon(
+      g,
+      ink,
+      x,
+      y,
+      tx,
+      ty,
+      size * (0.055 + 0.08 * strength),
+      age,
+      0.16,
+      size * 0.32 * cos(fruit + age * 4),
+    )
     liquid(g, ink, 0, x, y, size * 1.26, age * 4, 1)
     pumpFruit(g, fruit, x, y, size * (0.52 + 0.04 * sin(age * 8)), time)
     g.restore()
@@ -237,6 +248,15 @@ export function streams(g: Brush, w: number, h: number, inks: string[], time: nu
 // Spin, rarity reveal and installation use the same timed artwork. The live
 // count only includes settled crossings, including duplicate lines and baskets.
 export class Upgrade {
+  get dye() {
+    return colors[this.target]
+  }
+  get surge() {
+    return this.hit
+  }
+  get install() {
+    return this.installed !== undefined
+  }
   private readonly target: number
   private readonly goals: number[]
   private readonly sources: { wheel: number; row: number; at: number }[]
@@ -292,14 +312,26 @@ export class Upgrade {
     const since = time - (this.finish ? this.stop : Math.max(0, ...landed.map((c) => c.at)))
     this.hit = clamp(1 - since / 0.44) ** 2
   }
-  top(g: Brush, w: number, h: number) {
+  top(g: Brush, w: number, h: number, water?: import('./liquidCue').LiquidPaint) {
     const t = this.time
     const size =
       Math.min(w * 0.95, h * 2.9) * (1 - 0.18 * Math.exp(-t * 8) + 0.045 * sin(t * 4) + 0.065 * this.hit)
     const zoom = 1.09 + 0.06 * sin(t * 3) + 0.19 * this.hit
     g.globalAlpha = 0.76
-    sprite(g, 'upgrade-surge', 0, 0.502, 1, 0.496, (w * (1 - zoom)) / 2, (h * (1 - zoom)) / 2, w * zoom, h * zoom)
+    sprite(
+      g,
+      'upgrade-surge',
+      0,
+      0.502,
+      1,
+      0.496,
+      (w * (1 - zoom)) / 2,
+      (h * (1 - zoom)) / 2,
+      w * zoom,
+      h * zoom,
+    )
     g.globalAlpha = 1
+    water?.(g, w, h, 0)
     const shade = g.createRadialGradient(w / 2, h * 0.6, 0, w / 2, h * 0.6, size * 0.54)
     shade.addColorStop(0, '#080324f5')
     shade.addColorStop(0.65, '#100224ae')
@@ -324,7 +356,7 @@ export class Upgrade {
       sprite(g, 'upgrade-surge', 0, 0, 1, 0.497, (w - size) / 2, h * 0.48 - size * 0.17, size, size / 3)
     else caption(g, 'UPGRADE', w * 0.5, h * 0.65, h * 0.45, w * 0.88, this.ink)
   }
-  side(g: Brush, w: number, h: number, i: number) {
+  side(g: Brush, w: number, h: number, i: number, water?: import('./liquidCue').LiquidPaint) {
     const t = this.time,
       dir = i ? 1 : -1
     const d = Math.min(w, h)
@@ -349,6 +381,7 @@ export class Upgrade {
         sin(u * PI),
       )
     }
+    water?.(g, w, h, i ? 3 : 1, 0.95)
     if (!i && this.icon !== undefined) this.drawModule(g, x, y, r * 1.15)
     else emblem(g, i ? gems : fruits, i ? this.rank + 2 : this.target, x, y, r, 0.13 * sin(t * 4 + dir))
     if (this.finish) splash(g, ink, x, y, d * 1.9, (t - this.stop) / 0.74, i)
@@ -448,10 +481,11 @@ export class Upgrade {
     splash(g, this.ink, w / 2, cy, r * 2.35, (p - 0.23) / 0.77, this.rank)
     emblem(g, gems, this.rank + 2, w / 2, cy, size, 0.24 * sin(7 * p) * (1 - p))
   }
-  deck(g: Brush, w: number, h: number) {
+  deck(g: Brush, w: number, h: number, water?: import('./liquidCue').LiquidPaint) {
     const t = this.time
     g.fillStyle = '#090426'
     g.fillRect(0, 0, w, h)
+    water?.(g, w, h, 4)
     const r = Math.min(w * 0.2, h)
     for (const s of [-1, 1]) {
       const x = w * (0.5 + s * 0.42)

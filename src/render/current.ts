@@ -37,7 +37,8 @@ function channel(y: number, t: number, side: number, pattern: number) {
   const drift = pattern === 2 ? -t : t
   return (
     210 +
-    side * (76 * sin(y * 0.01 + drift * 1.72) + 32 * sin(y * 0.017 + drift * 1.12) + 34 * cos(t * 1.04 + side))
+    side *
+      (76 * sin(y * 0.01 + drift * 1.72) + 32 * sin(y * 0.017 + drift * 1.12) + 34 * cos(t * 1.04 + side))
   )
 }
 
@@ -108,7 +109,8 @@ function discharge(g: Brush, f: Current, side: number, salt: number, draw: Orb) 
     const y0 = 444 - 365 * random(id + 21)
     const y = y0 - (52 + 138 * random(id + 9)) * age - 102 * age * age
     if (y < -10) continue
-    const x = channel(y, t, side, pattern) + (random(id + 11) - 0.5) * (52 + 210 * age) + 17 * sin(7 * age + i)
+    const x =
+      channel(y, t, side, pattern) + (random(id + 11) - 0.5) * (52 + 210 * age) + 17 * sin(7 * age + i)
     const r = (1.4 + 5.8 * random(id + 7) ** 3) * clamp(age * 16) * (1 + 0.5 * age)
     draw(x + salt * pane, y, r, 0.13, clamp((1.17 - age) * 2.4), 1 + 0.08 * sin(age * 12 + i))
   }
@@ -125,7 +127,10 @@ function ribbons(g: Brush, f: Current, side: number) {
   const point = (y: number, n: number, lane: number) => {
     const p = y * 0.013 + t * 1.36
     const x =
-      channel(y, t, side, pattern) + lane * 58 + sin(p + n * 0.09) * 23 + n * (2.5 + 3 * sin(p * 0.62 + t + lane))
+      channel(y, t, side, pattern) +
+      lane * 58 +
+      sin(p + n * 0.09) * 23 +
+      n * (2.5 + 3 * sin(p * 0.62 + t + lane))
     const dx = x - 210 - 53 * sin(t * 1.1),
       dy = y - 212 - 59 * cos(t + lane * 0.22)
     const a =
@@ -201,7 +206,7 @@ export function makeCurrent() {
     random(i * 5 + 19),
     random(i * 13 + 1),
   ])
-  return (f: Current, output: Orb, light: boolean) => {
+  return (f: Current, output: Orb, light: boolean, gpu = false) => {
     // The phone samples a wide central strip of each pane. Route the streams
     // around the reels in opposite directions, keeping the lenses circular.
     const draw: Orb = f.horizontal
@@ -257,6 +262,8 @@ export function makeCurrent() {
         g.restore()
       }
     }
+    // Keep the forked lightning texture, but let the shared solver own the bubbles.
+    if (gpu) return g.canvas
     for (const [a, b, c, d] of bubbles) {
       const age = (b + (0.1 + 0.22 * c) * t) % 1
       const j = a < 0.5 ? 0 : 1,
