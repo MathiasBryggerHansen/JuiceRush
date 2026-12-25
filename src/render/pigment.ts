@@ -71,34 +71,3 @@ export function pigment(
   g.restore()
 }
 const { sin, cos } = Math
-
-export function undercurrent(g: Brush, w: number, h: number, f: Current) {
-  const { time: t, pulse, dye, win, heat, shock } = f
-  const color = g.createLinearGradient(0, 0, w, 0)
-  color.addColorStop(0, '#1cfaff')
-  color.addColorStop(0.23, '#267fff')
-  color.addColorStop(0.5, win ? dye : '#a15aff')
-  color.addColorStop(0.72, '#e432ff')
-  color.addColorStop(1, '#ff497d')
-  g.save()
-  g.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 5; i++) {
-    const path = new Path2D()
-    for (let j = 0; j <= 140; j++) {
-      const x = j / 140
-      const wave = 0.47 * sin(x * 31 + t * 3.1 + i * 0.36) + 0.44 * sin(x * 17 - t * 2.3 + i * 0.92)
-      const level = 0.88 - 0.043 * win + wave * (0.052 + win * 0.078 + 0.044 * pulse + 0.038 * heat)
-      path.lineTo(w * x, h * level)
-    }
-    g.strokeStyle = i === 1 ? 'white' : i % 2 && win ? dye : color
-    g.globalAlpha = i === 0 ? 0.37 : i === 1 ? 0.66 : 0.43
-    g.lineWidth = i === 0 ? h * 0.064 : h * 0.012
-    g.stroke(path)
-  }
-  if (heat) {
-    g.fillStyle = dye
-    g.globalAlpha = clamp(0.06 * heat + 0.13 * shock)
-    g.fillRect(0, 0, w, h)
-  }
-  g.restore()
-}

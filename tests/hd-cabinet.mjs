@@ -88,6 +88,18 @@ async function checkTanks() {
 }
 async function check(mode) {
   await page.waitForSelector('main[data-show="' + mode + '"]')
+  if (mode === 'spin') {
+    await page.waitForSelector('main[data-liquid]')
+    assert.match(await page.locator('main').getAttribute('data-liquid'), /^(light|rich)$/)
+    const deck = page.locator('#controls .resting-glass')
+    assert(await deck.isVisible())
+    const geometry = await deck.evaluate(canvas => {
+      const box = canvas.getBoundingClientRect()
+      const host = canvas.parentElement.getBoundingClientRect()
+      return Math.abs(box.width - host.width) + Math.abs(box.height - host.height)
+    })
+    assert(geometry < 1, 'The liquid layer must fill the portrait controls')
+  }
   await page.waitForTimeout(mode === 'pump' ? 530 : 1380)
   assert.equal(await page.locator('.screen-cue:visible').count(), 5)
   await shot(mode)
@@ -130,6 +142,9 @@ try {
   await page.goto(process.argv[2] || server.resolvedUrls.local[0])
   await ready()
   await checkControls()
+  assert.equal(await page.locator('canvas.resting-glass').count(), 2)
+  assert.equal(await page.locator('#juice strong').evaluate(el => getComputedStyle(el).backgroundClip), 'text')
+  assert.equal(await page.locator('#spin > span').evaluate(el => getComputedStyle(el).backgroundClip), 'text')
   await page.evaluate(() =>
     localStorage.setItem('juice-rush.guide', JSON.stringify({ enabled: false, learned: [] })),
   )
@@ -244,6 +259,7 @@ try {
   }
   const g = createGame(52)
   await load(g)
+  assert.equal(await page.locator('#spin > span').evaluate(el => getComputedStyle(el).backgroundClip), 'text')
   for (const q of ['#juice', '#spin']) {
     await page.hover(q)
     await page.mouse.down()

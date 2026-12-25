@@ -1,6 +1,7 @@
 import { type PowerScene, powers } from '../fx/powerScene'
 import { art, caption, clamp, flare, random, TAU, type Brush } from './panelArt'
 import { lens } from './lightGlass'
+import { foam } from './glassEdges'
 import { colors } from './fruit'
 import { liquid, pumpFruit, splash } from './upgradeFlow'
 import atlas from '../assets/fruit-cutouts.webp'
@@ -180,7 +181,8 @@ function concentrate({ g, w, h, t, u, ink, n, side }: Frame) {
         (s) => {
           const angle = a + side * s * s * (1 + crush)
           const r = u * (0.13 + (1 - s) * (0.91 - 0.78 * crush))
-          return { x: x + r * cos(angle), y: y + (r * sin(angle) * h) / w }
+          const span = w > h ? 1 + ((0.48 * w) / h - 1) * (1 - crush) : 1
+          return { x: x + span * r * cos(angle), y: y + r * sin(angle) * (w > h ? 0.73 : h / w) }
         },
         u * 0.036,
         i % 3 ? ink : '#ffdd58',
@@ -274,6 +276,7 @@ function wild({ g, w, h, t, u, power, side, n }: Frame) {
       const s = (v - 0.5) * 2
       const a = s * 5 + 10 * t + side * 1.3
       const radius = 0.07 + 0.3 * (1 - pull) + 0.32 * s * s
+      if (w > h) return { x: w * v, y: h * (0.5 + sign * radius * 0.68 * cos(a)) }
       return { x: w * 0.5 + u * radius * cos(a) * sign, y: h * (0.5 + s * 0.65) + sign * u * 0.13 * sin(a) }
     }
     strand(g, path, u * (0.039 + 0.059 * pull), cross > 0.5 ? ink : red, 0.93, 55)
@@ -288,8 +291,9 @@ function wild({ g, w, h, t, u, power, side, n }: Frame) {
         u * (0.012 + random(i + 3) ** 4 * 0.057),
       )
     }
-    const y = h * (0.5 + sign * 0.46 * (1 - pull))
-    if (cross < 1) pumpFruit(g, 3, w * 0.5 + sign * u * (1 - pull) * 0.18, y, u * 0.43 * (1 - cross), t * 3)
+    const y = h * (0.5 + sign * (w > h ? 0.14 : 0.46) * (1 - pull))
+    if (cross < 1)
+      pumpFruit(g, 3, w * 0.5 + sign * (w > h ? w * 0.38 : u * 0.18) * (1 - pull), y, u * 0.43 * (1 - cross), t * 3)
   }
   splash(g, ink, w / 2, h / 2, u * 1.37, (t - 0.48) * 2.2, 3)
   flare(g, w / 2, h / 2, u * 0.9, ink, peak(t, 0.53, 0.085))
@@ -338,7 +342,10 @@ function flavor({ g, w, h, t, u, power, ink, side }: Frame) {
   for (let i = 0; i < count; i++) {
     const a = ((TAU * i) / count) * side + 0.14 * side
     const f = fruits[i].fruit
-    const p = { x: w * (0.5 + 0.365 * cos(a)), y: h * (0.5 + 0.378 * sin(a)) }
+    const p =
+      w > h
+        ? { x: w * (0.5 + 0.409 * cos(a)), y: h * (0.5 + 0.308 * sin(a)) }
+        : { x: w * (0.5 + 0.365 * cos(a)), y: h * (0.5 + 0.378 * sin(a)) }
     const phase = t - 0.035 * (i % 4)
     vein(g, center, p, (phase - 0.08) * 2.65, u * 0.023, ink, i + side)
     if (phase > 0.45) {
@@ -448,6 +455,92 @@ function crest(g: Brush, w: number, h: number, p: number, ink: string) {
     bubble(g, ink, a.x, a.y - 0.03 * h, lift * 0.048 * w)
     glimmer(g, a.x, a.y - 0.047 * h, 0.095 * w * lift * peak(p, 0.52 + i * 0.055, 0.08), ink)
   }
+}
+
+// On portrait phones the two screens run across the cabinet. A moving
+// twist leads the bolt and carries the droplets into Royal's returning tide.
+function crossCurrent(frame: Frame) {
+  const { g, w, h, power, ink, t, side, n } = frame
+  const cue = power.fortune
+  const royal = cue && fortuneClock(frame)
+  const p = royal?.p ?? -1
+  const level = royal?.level ?? 0
+  const charge = royal?.charge ?? 0
+  const release = royal?.release ?? 0
+  const z = cue ? t / (cue.entry + 0.16) : t
+  const energized = !cue || cue.zest
+  const focus = smooth((p - 0.38) / 0.32) * (1 - release)
+  const tide = charge * (1 - release)
+  const clock = t * (level + 1.4)
+  const at = (s: number) => w * (side > 0 ? s : 1 - s)
+  const front = 0.12 + 0.76 * smooth(z)
+  const arc = (s: number, i: number) => {
+    const spin = s * 12 - clock * 7 + i * 1.26
+    const radius = 0.11 + 0.18 * peak(s, front, 0.22) + tide * 0.105
+    return { x: at(s), y: h * (0.5 + radius * sin(spin) + 0.125 * cos(s * 7 - clock * 4)) }
+  }
+  for (let i = 0; i < 5; i++) {
+    const color = i % 2 ? ink : tide > 0.12 ? (i === 2 ? '#ffdc6b' : '#368cff') : '#ff9e14'
+    strand(g, (s) => arc(s, i), h * (i === 2 ? 0.068 : 0.024), color, 0.78 - focus * 0.34, 64)
+  }
+  for (let i = 0; i < n * 2; i++) {
+    const s = (random(i) + clock * (0.31 + random(i + 51) * 0.35)) % 1
+    const q = arc(s, i % 5)
+    const r = h * (0.011 + 0.082 * random(i + 32) ** 4)
+    const y = q.y + h * (random(i + 1) - 0.5) * 0.48 - r * s
+    bubble(g, i % 3 && tide > 0.13 ? '#6cbfff' : ink, q.x, y, r, 1 + 0.04 * cos(13 * s), sin(PI * s))
+  }
+  if (energized) {
+    const shock = peak(z, 0.24, 0.088) + peak(z, 0.52, 0.088) + peak(z, 0.78, 0.09)
+    const flash = max(shock, (royal?.electrical ?? 0) * 0.63)
+    const node = arc(p > 0 ? 0.5 : front, 0)
+    const seed = Math.floor(clock * 10)
+    bolt(g, { x: 0, y: h * 0.7 }, node, h, seed, flash)
+    bolt(g, node, { x: w, y: h * 0.3 }, h, seed + 41, flash)
+    flare(g, node.x, node.y, h * 0.65, ink, flash * 0.74)
+  }
+  if (!royal || p < 0) return
+  const cx = w / 2,
+    cy = h / 2
+  if (level > 1) {
+    const jet = art('fortune-jet')
+    for (const dir of [-1, 1]) {
+      const advance = smooth((p - (dir + 1) * 0.032) / 0.47)
+      g.save()
+      g.globalAlpha = (1 - release) * advance
+      g.translate(cx + w * dir * (0.52 - 0.27 * advance + 0.02 * sin(11 * p)), cy)
+      g.rotate(-dir * (1.2 - 0.55 * focus + 0.11 * sin(10 * p)))
+      g.scale(-dir, 1)
+      if (jet.naturalWidth) g.drawImage(jet, -h * 0.55, -h * 0.82, h * 1.1, h * 1.64)
+      g.restore()
+    }
+  }
+  if (level === 2 && side > 0) crest(g, w, h, p, ink)
+  const crowned = level === 3 && side > 0
+  const x = cx + side * w * (0.32 * (1 - charge) + 0.08 * sin(p * TAU) * (1 - focus))
+  const y = cy + h * 0.08 * sin(p * TAU)
+  for (let i = 0; i < 3; i++) {
+    const a = clamp((p - 0.13 * i) * 1.36)
+    bubble(g, i % 2 ? ink : royal.blue, x, y, h * (0.19 + a * 0.67), 1, sin(a * PI))
+  }
+  const cover = crowned ? smooth((p - 0.4) / 0.18) : 0
+  if (cover < 1) {
+    const r = h * (0.46 + 0.17 * charge + 0.08 * release) * (1 - cover)
+    g.save()
+    g.globalAlpha = smooth(p * 8)
+    flare(g, x, y, r, ink, 0.56)
+    pumpFruit(g, power.target, x, y, r, clock)
+    bubble(g, release ? ink : royal.blue, x, y, r * 0.64)
+    g.restore()
+  }
+  if (cover) {
+    flare(g, cx, cy, h * 0.61, royal.gold, 0.52 * focus)
+    g.save()
+    g.globalAlpha = 1 - release
+    crown(g, cx, cy + h * (0.17 * (1 - focus) + 0.032 * sin(10 * p)), h * (1.02 + 0.15 * focus), ink, p)
+    g.restore()
+  }
+  if (release) splash(g, ink, cx, cy, h * 1.8, release, side + 3)
 }
 
 function royal(frame: Frame) {
@@ -654,21 +747,21 @@ function royalRail(frame: Frame, length: number, head: boolean) {
   }
   if (electrical > 0.04)
     bolt(g, { x: 0, y: h * 0.45 }, { x: length, y: h * 0.57 }, h * 1.7, Math.floor(61 * t), electrical)
-  const centre = length * (0.33 + 0.14 * cos(phase * 3))
+  const centre = max(h * 0.45, length * (0.33 + 0.14 * cos(phase * 3)))
   if (!head) pumpFruit(g, power.target, centre, h * 0.5, h * 0.77, phase)
   if (p > 0.86) splash(g, fruit, length * 0.69, h * 0.5, h * 1.33, (p - 0.86) * 4, 6)
 }
 
 // The long displays carry the motion across the machine. Keep the middle
 // quiet for lettering and use the physical ends for the strongest impacts.
-function rail(frame: Frame, head: boolean) {
+function rail(frame: Frame, head: boolean, ends?: number) {
   const { g, w, h, t, ink, power, n } = frame
   const k = power.kind
   for (const sign of [-1, 1]) {
     g.save()
     g.translate(sign < 0 ? 0 : w, 0)
     if (sign > 0) g.scale(-1, 1)
-    const length = w * (head ? 0.226 : power.figure.length > 4 ? 0.282 : 0.39)
+    const length = ends ?? w * (head ? 0.226 : power.figure.length > 4 ? 0.282 : 0.39)
     if (k === 'zest') {
       const v = head ? t : 1 - t
       for (let j = 0; j < 4; j++) {
@@ -740,7 +833,7 @@ function rail(frame: Frame, head: boolean) {
     } else if (k === 'wild') {
       const v = smooth(t / 0.52),
         after = smooth((t - 0.48) / 0.38)
-      const dx = w * 0.5 * (v - after * 0.88)
+      const dx = (ends ? length * 0.72 : w * 0.5) * (v - after * 0.88)
       for (const d of [-1, 1]) {
         const a = t > 0.5 ? colors[power.target] : d > 0 ? '#ff193f' : '#ff348e'
         strand(
@@ -816,8 +909,8 @@ function background(g: Brush, w: number, h: number, ink: string, t: number) {
     g.fill()
   }
 }
-function rim(g: Brush, w: number, h: number, ink: string) {
-  const r = min(0.15 * w, 0.37 * h)
+function rim(g: Brush, w: number, h: number, ink: string, phone: boolean) {
+  const r = phone ? w * 0.032 : min(0.15 * w, 0.37 * h)
   g.lineWidth = 2.3
   g.beginPath()
   g.roundRect(4, 4, w - 8, h - 8, max(1, r - 4))
@@ -825,6 +918,7 @@ function rim(g: Brush, w: number, h: number, ink: string) {
   g.shadowColor = ink
   g.shadowBlur = 12
   g.stroke()
+  if (phone) return
   g.setLineDash([3, 5])
   g.lineWidth = 1.1
   g.strokeStyle = '#d5ffffa6'
@@ -934,7 +1028,14 @@ function board(frame: Frame) {
 
 type XYCell = { wheel: number; row: number }
 type Panel = { draw(alpha: number, paint: (g: Brush, w: number, h: number) => void): void }
-export function paintPower(panels: Panel[], power: PowerScene, t: number, light: boolean, protect: boolean) {
+export function paintPower(
+  panels: Panel[],
+  power: PowerScene,
+  t: number,
+  light: boolean,
+  protect: boolean,
+  phone = false,
+) {
   const f = powers.indexOf(power.kind),
     ink = power.fortune ? colors[power.target] : colors[f]
   const force = clamp(power.tier / 5)
@@ -963,34 +1064,67 @@ export function paintPower(panels: Panel[], power: PowerScene, t: number, light:
       background(g, w, h, tint, t)
       if (i === 1 || i === 3) {
         liquid(g, ink, 0, w * 0.5, h * 0.53, u * 1.98, frame.side * t * 1.5, 0.36)
-        paint[power.kind](frame)
+        if (phone && (cue || power.kind === 'zest')) crossCurrent(frame)
+        else paint[power.kind](frame)
       } else {
         const head = i === 0
-        rail(frame, head)
-        const size = min(h * 0.55, w * 0.065) * (1 + 0.076 * (cue ? peak(t, cue.impact, 0.04) : pulse))
+        foam(g, w, h, t * (cue ? 4 : 1.8), pulse, true, 0.66)
+        if (phone) {
+          // Shallow decorative streams flank a clear central title area.
+          const bar = min(w * (head ? 0.109 : 0.147), h * 0.68)
+          const gap = head ? 0.18 : 0.25
+          g.save()
+          g.translate(0, (h - bar) / 2)
+          g.beginPath()
+          g.rect(0, -h, gap * w, h * 3)
+          g.rect((1 - gap) * w, -h, gap * w, h * 3)
+          g.clip()
+          rail({ ...frame, h: bar, u: bar }, head, w * (gap - 0.012))
+          g.restore()
+        } else rail(frame, head)
+        const baseline = phone ? h * 0.5 + w * 0.029 : h * 0.67
+        const size =
+          min(h * 0.55, w * (phone ? 0.079 : 0.065)) * (1 + 0.076 * (cue ? peak(t, cue.impact, 0.04) : pulse))
         if (cue) {
           const mix = cue.zest ? smooth((t - cue.entry + 0.025) / 0.1) : 1
           const text = head ? names[f] : cue.zest ? '×' + cue.zest + '  ·  ' + power.figure : power.figure
           if (mix < 1) {
             g.save()
             g.globalAlpha = 1 - mix
-            caption(g, head ? names[0] : '×' + cue.zest, w / 2, h * 0.67, size, w * 0.49, ink)
+            caption(g, head ? names[0] : '×' + cue.zest, w / 2, baseline, size, w * (phone ? 0.6 : 0.49), ink)
             g.restore()
           }
           if (mix > 0) {
             g.save()
             g.globalAlpha = mix
-            caption(g, text, w / 2, h * 0.67, size, head ? w * 0.49 : w * 0.31, t > 0.55 ? '#ffde72' : '#89dbff')
+            caption(
+              g,
+              text,
+              w / 2,
+              baseline,
+              size,
+              phone ? w * (head ? 0.6 : 0.45) : head ? w * 0.49 : w * 0.31,
+              t > 0.55 ? '#ffde72' : '#89dbff',
+            )
             g.restore()
           }
         } else if (head) {
-          caption(g, names[f], w / 2, h * 0.67, size, w * 0.5, ink)
+          caption(g, names[f], w / 2, baseline, size, w * (phone ? 0.6 : 0.5), ink)
         } else {
-          if (power.figure) caption(g, power.figure, w / 2, h * 0.69, size * 1.06, w * 0.37, ink)
+          if (power.figure)
+            caption(
+              g,
+              power.figure,
+              w / 2,
+              phone ? baseline : h * 0.69,
+              size * 1.06,
+              w * (phone ? 0.45 : 0.37),
+              ink,
+            )
           else if (t > 0.48) glimmer(g, w / 2, h / 2, h * peak(t, 0.52, 0.085), ink)
         }
       }
-      rim(g, w, h, tint)
+      rim(g, w, h, tint, phone)
     })
   }
 }

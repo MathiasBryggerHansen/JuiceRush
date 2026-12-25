@@ -20,6 +20,7 @@ export function currentFrame(
   pulse: number,
   chain: Chain | undefined,
   zestAge: number,
+  horizontal = false,
 ) {
   const win = chain ? 0.28 + 0.145 * (chain.count - 3) : 0
   const dye = chain ? colors[chain.hit.fruit] : '#69caff'
@@ -27,7 +28,7 @@ export function currentFrame(
   // A short leader, a returning stroke and a diminishing aftershock.
   const shock = peak((z - 0.09) / 0.082) + 0.79 * peak((z - 0.36) / 0.086) + 0.46 * peak((z - 0.62) / 0.12)
   const heat = z < 0 ? 0 : clamp(z * 7) * exp(-Math.max(0, z - 0.48) * 2.55)
-  return { time, pattern, pulse, win, dye, z, shock, heat }
+  return { time, pattern, pulse, win, dye, z, shock, heat, horizontal }
 }
 export type Current = ReturnType<typeof currentFrame>
 
@@ -36,8 +37,7 @@ function channel(y: number, t: number, side: number, pattern: number) {
   const drift = pattern === 2 ? -t : t
   return (
     210 +
-    side *
-      (76 * sin(y * 0.01 + drift * 1.72) + 32 * sin(y * 0.017 + drift * 1.12) + 34 * cos(t * 1.04 + side))
+    side * (76 * sin(y * 0.01 + drift * 1.72) + 32 * sin(y * 0.017 + drift * 1.12) + 34 * cos(t * 1.04 + side))
   )
 }
 
@@ -108,8 +108,7 @@ function discharge(g: Brush, f: Current, side: number, salt: number, draw: Orb) 
     const y0 = 444 - 365 * random(id + 21)
     const y = y0 - (52 + 138 * random(id + 9)) * age - 102 * age * age
     if (y < -10) continue
-    const x =
-      channel(y, t, side, pattern) + (random(id + 11) - 0.5) * (52 + 210 * age) + 17 * sin(7 * age + i)
+    const x = channel(y, t, side, pattern) + (random(id + 11) - 0.5) * (52 + 210 * age) + 17 * sin(7 * age + i)
     const r = (1.4 + 5.8 * random(id + 7) ** 3) * clamp(age * 16) * (1 + 0.5 * age)
     draw(x + salt * pane, y, r, 0.13, clamp((1.17 - age) * 2.4), 1 + 0.08 * sin(age * 12 + i))
   }
@@ -126,10 +125,7 @@ function ribbons(g: Brush, f: Current, side: number) {
   const point = (y: number, n: number, lane: number) => {
     const p = y * 0.013 + t * 1.36
     const x =
-      channel(y, t, side, pattern) +
-      lane * 58 +
-      sin(p + n * 0.09) * 23 +
-      n * (2.5 + 3 * sin(p * 0.62 + t + lane))
+      channel(y, t, side, pattern) + lane * 58 + sin(p + n * 0.09) * 23 + n * (2.5 + 3 * sin(p * 0.62 + t + lane))
     const dx = x - 210 - 53 * sin(t * 1.1),
       dy = y - 212 - 59 * cos(t + lane * 0.22)
     const a =
@@ -196,6 +192,7 @@ export function makeCurrent() {
   let flow = bubbleFlow(0),
     last = -1,
     previous = -1,
+    horizontal = false,
     painted = -1,
     paintedPower = -1
   const bubbles = Array.from({ length: 220 }, (_, i) => [
@@ -204,9 +201,22 @@ export function makeCurrent() {
     random(i * 5 + 19),
     random(i * 13 + 1),
   ])
-  return (f: Current, draw: Orb, light: boolean) => {
+  return (f: Current, output: Orb, light: boolean) => {
+    // The phone samples a wide central strip of each pane. Route the streams
+    // around the reels in opposite directions, keeping the lenses circular.
+    const draw: Orb = f.horizontal
+      ? (x, y, r, hue, alpha, squash) => {
+          const lower = x >= pane
+          const dx = x - (lower ? 1.5 : 0.5) * pane
+          const along = ((lower ? y : depth - y) * pane) / depth
+          const fade = clamp(Math.min(along, pane - along) / Math.max(6, r * 0.5))
+          if (fade > 0)
+            output((lower ? pane : 0) + along, depth / 2 + dx * 0.29, r * 0.51, hue, alpha * fade, 1 / squash)
+        }
+      : output
     const { time: t, pattern, heat, shock, pulse, win } = f
-    if (t < last || pattern !== previous) {
+    if (t < last || pattern !== previous || f.horizontal !== horizontal) {
+      horizontal = f.horizontal
       flow = bubbleFlow(pattern)
       painted = -1
     }
@@ -238,6 +248,9 @@ export function makeCurrent() {
           g.fillStyle = glow
           g.fillRect(0, 0, pane, depth)
           g.globalAlpha = 1
+        }
+        if (f.horizontal) {
+          g.transform(0, 0.29, (-side * pane) / depth, 0, j ? 0 : pane, depth / 2 - pane * 0.145)
         }
         ribbons(g, f, side)
         discharge(g, f, side, j, draw)

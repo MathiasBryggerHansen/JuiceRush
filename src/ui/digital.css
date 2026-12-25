@@ -8,78 +8,143 @@
 }
 
 /* One continuous glass deck. Keep the existing live controls and their hit areas. */
-@media (orientation: landscape) {
-  #game main:not(.betting) #console #controls {
+#game main:not(.betting) #console #controls {
+  background:
+    radial-gradient(ellipse at 2% 110%, #036cca, transparent 37%),
+    radial-gradient(ellipse at 99% 117%, #ac005f, transparent 42%),
+    linear-gradient(115deg, #001638, #080724 42%, #22052a);
+  box-shadow:
+    inset 0 0 0.1cqw 0.1cqw #91caff99,
+    inset 0 -0.5cqw 1cqw #6018ce88;
+}
+#game main:not(.betting) #console #deck,
+#game main:not(.betting) #console #controls :is(#juice, #spin:not(.alt, .pump-preview)) {
+  background: none;
+  box-shadow: none;
+}
+#game #console #controls {
+  isolation: isolate;
+}
+#game .resting-glass {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#game .betting .resting-glass,
+#game main[data-show] header .resting-glass,
+#game main[data-show]:not([data-liquid]) #controls .resting-glass {
+  visibility: hidden;
+}
+#game main:not(.betting) #console #juice strong,
+#game main:not(.betting) #console #spin:not(.alt, .pump-preview) > span {
+  --bright: #a6faff;
+  --deep: #02adff;
+  --rim: #0056db;
+  padding: 0.04em 0.14em 0.14em 0.04em;
+  background: linear-gradient(175deg, white 23%, var(--bright) 46%, var(--deep) 52%, var(--rim) 75%, #fff 89%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0.016em var(--bright);
+  text-shadow: none;
+  filter: drop-shadow(0 0.05em 0.015em var(--rim)) drop-shadow(0 0 0.13em var(--deep));
+}
+#game main:not(.betting) #console #spin:not(.alt, .pump-preview) > span {
+  --bright: #ffd5f5;
+  --deep: #ff3189;
+  --rim: #c00068;
+  gap: 0.14em;
+}
+#game main:not(.betting) #console #spin small {
+  color: #ffeb86;
+}
+#game main:not(.betting) #console #spin .icon {
+  color: #ffd447;
+}
+#game main:not(.betting) #console #juice .pressure {
+  filter: drop-shadow(0 0 0.08em #029fff);
+}
+#game main:not(.betting) #console #juice .pressure path:not(:last-child) {
+  stroke: #57e7ff;
+}
+#game main:not(.betting) #console #juice .pressure path:last-child {
+  stroke: #ffe243;
+}
+#game main:not(.betting) #console #spin.busy:not(.alt, .free-spin, .pump-preview) > span::after {
+  content: 'SPIN';
+}
+#game main[data-liquid] #console #juice:disabled {
+  filter: brightness(0.85);
+}
+#game main:not(.betting) #console #juice.used strong::after {
+  -webkit-text-fill-color: #fff;
+}
+
+/* Stacked glass. Keep all existing hit regions and the two-line cost. */
+@media (orientation: portrait) {
+  #game main {
     background:
-      radial-gradient(ellipse at 2% 110%, #036cca, transparent 37%),
-      radial-gradient(ellipse at 99% 117%, #ac005f, transparent 42%),
-      linear-gradient(115deg, #001638, #080724 42%, #22052a);
+      radial-gradient(ellipse at 5% 10%, #4060ac55, transparent 40%),
+      radial-gradient(ellipse at 95% 85%, #902bab55, transparent 40%),
+      linear-gradient(90deg, #080a23, #191736 50%, #080a23);
+  }
+  #game main header,
+  #game main #console > :is(#tanks, #tasks, #machine, #legendary, #controls) {
+    --edge: #568aff;
     box-shadow:
-      inset 0 0 0.1cqw 0.1cqw #91caff99,
-      inset 0 -0.5cqw 1cqw #6018ce88;
+      inset 0 0 0 1px #c5eeff52,
+      inset 0 0 2.4cqw #2776ff30,
+      0 0 0 0.38cqw #05081d,
+      0 0 0 0.58cqw var(--edge),
+      0 0 0.85cqw 0.61cqw color-mix(in srgb, var(--edge) 62%, transparent),
+      0 0 0 1.1cqw #07081c;
   }
-  #game main:not(.betting) #console #deck,
-  #game main:not(.betting) #console #controls :is(#juice, #spin:not(.alt, .pump-preview)) {
-    background: none;
-    box-shadow: none;
+  #game main #console #tanks {
+    --edge: #32bbeb;
   }
-  #game main:not(.betting) #console #controls::after {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    inset: auto -2% -2% -2%;
-    height: 24%;
-    background: url(../assets/deck-wave.svg) center/100% 100% no-repeat;
-    filter: drop-shadow(0 0 0.27cqw #00bfff);
+  #game main #console #tasks {
+    --edge: #a174ff;
+  }
+  #game main #console #machine {
+    --edge: #7295ee;
+    background:
+      radial-gradient(ellipse 42% 1.25% at 50% 1.2%, #cbffff, #04a4ff99 55%, transparent),
+      radial-gradient(ellipse 42% 1.25% at 50% 98.9%, #ffe1ff, #9647ffaa 55%, transparent), #070a22;
+  }
+  #game main:not(.betting) #console #controls {
+    --edge: #a980ff;
+    box-shadow:
+      inset 0 0 0 1px #b4e8ff72,
+      0 0 0 0.38cqw #07081c,
+      0 0 0 0.58cqw var(--edge),
+      0 0 1cqw 0.48cqw #9358ff9c;
+    background:
+      radial-gradient(ellipse 51% 56% at 6% 106%, #0079d5, transparent),
+      radial-gradient(ellipse 51% 56% at 94% 106%, #d20873, transparent),
+      linear-gradient(100deg, #001636, #0d092c 45%, #250730);
+  }
+  #game main:not(.betting) #console #deck {
+    background: linear-gradient(90deg, #138ded99, #985bff9c, #fe4fa699) bottom/100% 1px no-repeat;
+  }
+  #game main:not(.betting) #console #spin-area {
+    box-shadow: -1px 0 #b388ff85;
+  }
+  #game main:not(.betting) #console #juice[aria-pressed='true'] {
+    background: radial-gradient(ellipse at bottom, #00bbff90, transparent 85%);
+    box-shadow: inset 0 0 0 1.5px #76faff;
+  }
+  #game main:not(.betting) #console #spin:has(.icon.spin) > small:only-of-type {
+    font-size: 2.45cqw;
+    max-width: 11cqw;
   }
   #game main:not(.betting) #console #juice strong,
-  #game main:not(.betting) #console #spin:not(.alt, .pump-preview, .free-spin) > span {
-    --bright: #a6faff;
-    --deep: #02adff;
-    --rim: #0056db;
-    padding: 0.04em 0.14em 0.14em 0.04em;
-    background: linear-gradient(
-      175deg,
-      white 23%,
-      var(--bright) 46%,
-      var(--deep) 52%,
-      var(--rim) 75%,
-      #fff 89%
-    );
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    -webkit-text-stroke: 0.016em var(--bright);
-    text-shadow: none;
-    filter: drop-shadow(0 0.05em 0.015em var(--rim)) drop-shadow(0 0 0.13em var(--deep));
+  #game main:not(.betting) #console #spin:not(.alt, .pump-preview) > span {
+    padding-block: 0 0.06em;
   }
-  #game main:not(.betting) #console #spin:not(.alt, .pump-preview, .free-spin) > span {
-    --bright: #ffd5f5;
-    --deep: #ff3189;
-    --rim: #c00068;
-    gap: 0.14em;
-  }
-  #game main:not(.betting) #console #spin small {
-    color: #ffeb86;
-  }
-  #game main:not(.betting) #console #spin .icon {
-    color: #ffd447;
-  }
-  #game main:not(.betting) #console #juice .pressure {
-    filter: drop-shadow(0 0 0.08em #029fff);
-  }
-  #game main:not(.betting) #console #juice .pressure path:not(:last-child) {
-    stroke: #57e7ff;
-  }
-  #game main:not(.betting) #console #juice .pressure path:last-child {
-    stroke: #ffe243;
-  }
-  #game main:not(.betting) #console #spin.busy:not(.alt, .free-spin, .pump-preview) > span::after {
-    content: 'SPIN';
-  }
-  #game main[data-liquid] #console #juice:disabled {
-    filter: brightness(0.85);
-  }
-  #game main:not(.betting) #console #juice.used strong::after {
-    -webkit-text-fill-color: #fff;
+  #game main:not(.betting) #console #juice:active:enabled,
+  #game main:not(.betting) #console #spin:active:enabled {
+    box-shadow: inset 0 0 4cqw #92ecff99;
   }
 }

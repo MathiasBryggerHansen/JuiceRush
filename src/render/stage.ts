@@ -176,6 +176,7 @@ export class Stage {
     this.app.ticker.add((ticker) => {
       const delta = ticker.deltaMS * 0.001
       this.elapsed += delta
+      this.displays.idle(this.elapsed)
       this.sky.visible = this.power > 0 && !this.reduceMotion.matches
       if (this.sky.visible) {
         this.ambient.uniforms.uTime += delta * (1 + this.power * 2.7)
@@ -841,8 +842,8 @@ export class Stage {
     sprite.alpha = 1
     sprite.tint = 0xffffff
     if (pulse) this.pulse(sprite, 1.24)
-    // The glass deck already displays Zest and its multiplier.
-    if (f !== 0 || !this.displays.liquidActive)
+    // Keep the source label close to the fruit on stacked phone screens.
+    if (f !== 0 || !this.displays.wideLiquidDeck)
       this.fx.signature(this.pos(wheel, row), f, figure, tier, this.size)
     this.audio.note(Math.min(6, tier + 1), 1.5)
   }

@@ -4,6 +4,7 @@ import { lightGlass } from './lightGlass'
 import { LiquidQuality } from './liquidQuality'
 import liquid from './surge.frag?raw'
 import film from './film.frag?raw'
+import breakers from './breakers.frag?raw'
 
 const triangle = `#version 300 es
 void main(){
@@ -58,8 +59,7 @@ function richGlass() {
       g.deleteShader(shader)
     }
     g.linkProgram(prog)
-    if (!g.getProgramParameter(prog, g.LINK_STATUS))
-      throw Error(g.getProgramInfoLog(prog) ?? 'Shader link error')
+    if (!g.getProgramParameter(prog, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(prog) ?? 'Shader link error')
     g.useProgram(prog)
     const u = (name: string) => g.getUniformLocation(prog, name)
     if (frag === liquid) g.uniform1i(u('currents'), 1)
@@ -74,7 +74,10 @@ function richGlass() {
     }
   }
   const water = program(gl, triangle, liquid),
-    drops = program(gl, bubble, film)
+    drops = program(gl, bubble, film),
+    surf = program(gl, triangle, breakers)
+  const span = gl.getUniformLocation(surf.prog, 'span')
+  const size = gl.getUniformLocation(surf.prog, 'size')
   const fbo = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
   const texture = gl.createTexture()
@@ -129,7 +132,23 @@ function richGlass() {
         gl.disable(gl.BLEND)
       }
     }
-    return canvas
+    // The panel draws consume the atlas synchronously. Then reuse its
+    // framebuffer for a shallow band of breakers, with no second GL context.
+    const height = f.horizontal ? 136 : 90
+    return {
+      canvas,
+      breakers() {
+        gl.viewport(0, 0, w, height)
+        gl.useProgram(surf.prog)
+        gl.uniform1f(surf.time, f.time * 0.87)
+        gl.uniform1f(surf.beat, f.pulse)
+        gl.uniform1f(span, f.horizontal ? 6.2 : 11.25)
+        gl.uniform2f(size, w, height)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        gl.viewport(0, 0, w, h)
+        return height
+      },
+    }
   }
 }
 
@@ -170,10 +189,10 @@ export function createSurge() {
     count = 0
     const field = current(f, orb, quality.mode === 'light')
     if (quality.mode === 'rich') {
-      const canvas = rich?.(field, data, count, f)
-      if (canvas) return { canvas, mode: quality.mode }
+      const atlas = rich?.(field, data, count, f)
+      if (atlas) return { ...atlas, mode: quality.mode }
       quality.fallback()
     }
-    return { canvas: light(field, data, count, f), mode: quality.mode }
+    return { canvas: light(field, data, count, f), mode: quality.mode, breakers: undefined }
   }
 }
