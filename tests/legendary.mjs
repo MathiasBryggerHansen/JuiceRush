@@ -124,7 +124,9 @@ try {
   await shot('offer')
   await click('#accept')
   assert.equal(await page.locator('#wager button').count(), 0)
-  assert.match(await page.locator('#fixed-stake').innerText(), /Miss −140 coins\s+Win 280 coins · 330 juice/i)
+  const { coinStake, coinReturn } = betQuote(g, 80)
+  assert.equal((await page.locator('#fixed-stake').innerText()).replace(/\s+/g, ' '),
+    `Miss −${coinStake} coins Win ${coinReturn} coins · 330 juice`)
   await page.locator('.line').nth(3).hover()
   assert.match(await page.locator('#odds').innerText(), /→/)
   await page.locator('.hold').nth(1).hover()

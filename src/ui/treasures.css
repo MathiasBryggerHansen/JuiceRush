@@ -38,14 +38,10 @@
 #cost > div span {
   gap: 0.1em;
 }
-/* Stretch only the rails. Keep the four corner caps square on tall reels. */
 .reel.upgraded::before {
-  border-image: url('../assets/cabinet/reel-upgrade.png') 16% / max(5px, 0.68cqw);
-}
-@media (orientation: portrait) {
-  .reel.upgraded::before {
-    border-image-width: max(5px, 1.3cqw);
-  }
+  inset-block: max(1px, 0.12cqw);
+  border: clamp(1px, 0.12cqw, 2px) solid #e8ba60;
+  border-radius: max(4px, 0.45cqw);
 }
 .gauge.upgraded .rank {
   margin: 0 0.44cqw 0.6cqw 0;
