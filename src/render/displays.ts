@@ -386,7 +386,7 @@ export class Displays {
       this.resting.rails.paint(performance.now() / 1000, Infinity, heartbeat(time), 0.65)
   }
   tap() {
-    this.resting.tap()
+    return this.resting.tap()
   }
   land(wheel: number) {
     this.rolling.delete(wheel)

@@ -25,6 +25,7 @@ try {
       if (!this.canvas.classList?.contains('powered')) return
       if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) {
         const n = window.waveWidth = this.getParameter(this.VIEWPORT)[2]
+        window.waveSteps = (window.waveSteps ?? 0) + 1
         // The wall rises first. The same crest must travel 60 units
         // inward across both halves, with no gaps in the water column.
         if (window.probeCrests && !window.propagated) {
@@ -56,6 +57,9 @@ try {
       if (window.probeCrests) {
         const program = this.getParameter(this.CURRENT_PROGRAM)
         window.strength = this.getUniform(program, this.getUniformLocation(program, 'splashPower'))
+        window.phase = this.getUniform(program, this.getUniformLocation(program, 'crestPhase'))
+        window.drive = this.getUniform(program, this.getUniformLocation(program, 'clock'))[2]
+        if (window.drop) window.drop.push([window.strength, window.drive])
         const span = w * .264 / 480
         const width = Math.floor(28 * span), height = Math.floor(h * .24)
         const pixels = new Uint8Array(width * height * 4)
@@ -208,6 +212,19 @@ try {
   await page.hover('#spin')
   await page.waitForFunction(() => window.propagated && window.curls && window.crests.every(Boolean))
   assert.equal(await page.evaluate(() => window.waveWidth), 48)
+  await page.waitForFunction(() => window.phase >= .43)
+  const steps = await page.evaluate(() => window.waveSteps)
+  await page.waitForTimeout(1000)
+  assert.equal(await page.evaluate(() => window.waveSteps), steps, 'Hover must hold the first crest')
+  assert.equal(await page.evaluate(() => window.strength), 1)
+  await page.evaluate(() => { window.drop = [] })
+  await page.mouse.down()
+  await page.waitForFunction(() => window.drive > .6)
+  const drop = await page.evaluate(() => window.drop)
+  assert(drop.some(([height]) => height > 0 && height < 1), 'Press should lower the water gradually')
+  assert(drop.every(([height, drive]) => !height || !drive), 'Water should fall before spin-up')
+  await page.mouse.up()
+  await page.waitForSelector('#spin.busy')
   assert.deepEqual(errors, [])
   console.log('Timed powers, pause, countdown and stacked layouts passed.')
 } finally {

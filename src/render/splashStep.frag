@@ -1,8 +1,7 @@
 #version 300 es
 precision highp float;
 uniform highp sampler2D state;
-uniform float dt, time, bias, pressure, seed;
-uniform vec2 phase;
+uniform float dt, bias;
 out vec2 nextWave;
 
 // Each row runs from the outer wall towards the middle of SPIN.
@@ -18,11 +17,9 @@ void main(){
  if(i==0){
    // A broad push at the wall. Only this cell is driven. All other
    // motion follows from pressure gradients in the water.
-   float angle=phase[int(side)]+.18*sin(time*3.1+seed+side);
-   float lift=51.+37.*sin(angle)+11.*sin(angle*2.+side-.45)+6.*sin(angle*3.7+seed);
-   float target=pressure*lift*(1.+bias*(1.-2.*side));
-   // Light damping lets the surface rebound as the pressure drops.
-   float v=center.y+dt*(780.*(target-center.x)-32.*center.y);
+   // A single damped rise, with no rebound while hovering.
+   float target=80.*(1.+bias*(1.-2.*side));
+   float v=center.y+dt*(780.*(target-center.x)-56.*center.y);
    nextWave=vec2(center.x+dt*v,v);
    return;
  }

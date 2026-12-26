@@ -342,6 +342,8 @@ The WebGL stage starts at the display's pixel density, limiting extra pixels to 
 
 The shared WebGL 2 liquid renderer runs a fixed 60 Hz simulation for Spin, Pump, challenge rolls, reel upgrades and fruit powers. Ultra and High use different grid sizes and pressure iteration counts. Light follows the same motion profiles analytically on the GPU. Automatic quality responds to active frame times. Use `?liquid=ultra`, `?liquid=high` or `?liquid=light` to compare profiles. Machines without the required WebGL features keep the existing fallback artwork.
 
+Hovering over SPIN raises the water once at both edges and holds the crests in place. Pressing SPIN or Space lets the water fall before the reels turn. Moving away also lowers the water. A GPU wave equation carries the crests inward for 0.4 seconds, tracking height and vertical velocity at 96 points per side at 120 Hz on Ultra, or 48 points per side at 60 Hz on High. The simulation then stops while the idle deck continues rendering at 30 FPS. Light, reduced motion and devices without floating-point render targets keep the idle waterline without a hover wave.
+
 After building, run `npm run test:gpu` on a machine with hardware WebGL 2. The special effects test uses isolated browser saves, checks the GPU particle pass during each animation and compares the resulting save against the engine. Set `MOBILE=1` for the portrait viewport and `QUALITY=light` to force the Light profile. Run `node tests/liquid-benchmark.mjs` separately to measure Spin and Pump on an idle machine.
 
 Upgraded fruit share one WebGL draw per visible upgrade sheet. Each fruit keeps its own motion, tint and strength. During a pour, the affected fruit temporarily uses its individual sprite filter.

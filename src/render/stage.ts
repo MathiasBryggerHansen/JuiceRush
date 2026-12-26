@@ -1428,7 +1428,7 @@ export class Stage {
     return Math.max(basketEnd,offset + (baskets.length ? 0.68 : duration))
   }
   async play(before: Game, after: Game, onLand: (wheel: number) => void, onReveal: () => void) {
-    this.displays.tap()
+    const drainTime = this.displays.tap()
     const opening = this.audio.music.fadeIntro()
     this.preview(-1)
     const result = after.last!
@@ -1558,6 +1558,8 @@ export class Stage {
         rewardTask(t, spinAt)
         spinAt += 1.2 // Let the reward popup and tank fills finish before the reels move.
       }
+      // Let the hover wave drain during any existing pre-spin effects.
+      spinAt = Math.max(spinAt, drainTime)
       const baskets = this.challengeBaskets(after, before.locks)
       if (baskets?.last === -1) tl.call(baskets.show, [], spinAt)
       const beat = this.audio.music.buildBeat(!!bet, opening)

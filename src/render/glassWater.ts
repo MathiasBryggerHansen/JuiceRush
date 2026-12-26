@@ -174,7 +174,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   const requested = requestedLiquid()
   const budget = new LiquidQuality(!!gl.getExtension('EXT_color_buffer_float'), requested)
   let hovering = false
-  let tail = 0
+  const fallDuration = .22
   let splashBlend = 0
   let x = pump.x, strength = 0, pressure = 0, last = 0
   let sx = spin.x, sy = spin.y, hover = 0, angle = 0, drive = 0
@@ -206,44 +206,43 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     hover += ((roll < 0 && blades && !spin.button.disabled ? spin.power : 0) - hover) * ease
     // The idle deck targets 30 Hz, half the active liquid budget.
     const enabled = instrument === 'spin' && !reduced && roll < 0
-    const over = enabled && spin.power === 1 && spin.button.matches(':enabled:hover')
+    const pressed = blades && spin.button.matches(':enabled:active')
+    const over = enabled && !pressed && spin.power === 1 && spin.button.matches(':enabled:hover')
     if (over && !hovering) budget.begin()
     if (over && hovering && !document.hidden) budget.sample(dt * 500)
     hovering = over
     // Only auto inherits the full-screen effect's performance cap. An
     // explicit tier still respects this WebGL context's own fallback.
     if (requested || budget.mode === 'light' || mode === 'ultra') mode = budget.mode
+    // Apply quality changes on the next hover so the held crest never resets.
+    if (fluid && splashBlend) mode = fluid.mode
     if (fluid && fluid.mode !== mode) {
       fluid.dispose()
       fluid = undefined
-      tail = 0
+      splashBlend = 0
     }
-    // Let the last wave travel inward on exit. Stop when a roll starts.
-    if (mode !== 'light' && enabled && (over || tail > 0)) {
+    // Pressing or leaving releases the same crest, even partway through its rise.
+    if (mode !== 'light' && enabled && (over || splashBlend > 0)) {
       try {
         fluid ??= spinSplash(gl, mode)
         const bias = Math.max(-1, Math.min(1, (sx - (portrait ? 1368 : 1583)) / (portrait ? 456 : 241)))
-        const angles = fluid.advance(dt, !tail, over, now, bias)
+        const rise = fluid.advance(over ? dt : 0, !splashBlend, bias)
+        splashBlend = over ? Math.min(1, splashBlend + dt / .13) : Math.max(0, splashBlend - dt / fallDuration)
         gl.useProgram(program)
-        gl.uniform2fv(crest, angles)
-        tail = over ? .64 : Math.max(0, tail - dt)
+        gl.uniform1f(crest, rise * (.43 + .4 * (1 - splashBlend)))
       } catch (e) {
         console.warn('Disabling hover splash', e)
         budget.fallback()
-        tail = 0
+        splashBlend = 0
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         gl.activeTexture(gl.TEXTURE0)
         gl.useProgram(program)
       }
-    } else tail = 0
-    gl.uniform1i(density, tail ? 1 : 0)
-    // Crossfade the idle curl even on a tap or a quick return to the button.
-    splashBlend = Math.min(splashBlend + dt / .13, tail / .38, 1)
+    } else splashBlend = 0
+    gl.uniform1i(density, splashBlend ? 1 : 0)
     gl.uniform1f(splash, splashBlend * splashBlend * (3 - 2 * splashBlend))
-    // Start on press, carry the same angle into the roll and coast to a stop,
-    // even when the roll is skipped before the water drains.
-    const pressed = blades && spin.button.matches(':enabled:active')
-    const target = roll >= 0 ? Math.max(0, Math.min(1, (1 - roll) * 5)) : pressed ? .74 : 0
+    // Spin up after the drop and carry the same angle into the roll.
+    const target = roll >= 0 ? Math.max(0, Math.min(1, (1 - roll) * 5)) : pressed && !splashBlend ? .74 : 0
     drive += (target - drive) * (1 - Math.exp(-(target > drive ? 23 : 8) * dt))
     angle = (angle + (hover * (recover ? 4.8 : 1.28) + drive * 12) * dt) % (Math.PI * 2)
     // Keep the 76-unit simulation at the foot of the deck even when the
@@ -277,11 +276,13 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     if (strength > .01) particles(5, 64)
     if (instrument === 'gamble') particles(7, 36)
     gl.disable(gl.BLEND)
+    return splashBlend * fallDuration
   }
 }
 
 export class GlassWater {
   readonly canvas = document.createElement('canvas')
+  fallRemaining = 0
   private draw?: ReturnType<typeof compile>
   private gl?: WebGL2RenderingContext
   private failed = false
@@ -327,6 +328,7 @@ export class GlassWater {
     new MutationObserver(invalidate).observe(this.spin.button, { childList: true })
     this.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
+      this.fallRemaining = 0
       this.draw = undefined
       this.canvas.hidden = true
       invalidate()
@@ -365,7 +367,7 @@ export class GlassWater {
     this.canvas.classList.toggle('powered', powered)
     this.canvas.classList.toggle('rotor', instrument !== 'off')
     this.canvas.classList.toggle('whirling', roll >= 0)
-    this.draw(age, origin, portrait, roll, instrument, powered, this.reduce.matches, mode)
+    this.fallRemaining = this.draw(age, origin, portrait, roll, instrument, powered, this.reduce.matches, mode)
     return true
   }
 }

@@ -26,8 +26,7 @@ export function spinSplash(gl: WebGL2RenderingContext, mode: Exclude<LiquidMode,
   step.use()
   gl.uniform1i(step.u('state'), 1)
   gl.uniform1f(step.u('dt'), dt)
-  const phase = step.u('phase')
-  const angles = new Float32Array(2)
+  const rise = .4
   let time = 0, pending = 0
   return {
     mode,
@@ -38,28 +37,22 @@ export function spinSplash(gl: WebGL2RenderingContext, mode: Exclude<LiquidMode,
       }
       gl.deleteProgram(step.prog)
     },
-    advance(elapsed: number, start: boolean, held: boolean, now: number, bias: number) {
+    advance(elapsed: number, start: boolean, bias: number) {
+      // Hold the first crest in the texture without running the solver again.
+      if (!start && (time >= rise - 1e-6 || !elapsed)) return Math.min(1, time / rise)
       gl.activeTexture(gl.TEXTURE1)
       step.use()
       if (start) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, current.fbo)
         gl.clear(gl.COLOR_BUFFER_BIT)
         pending = time = 0
-        angles.fill(0)
-        gl.uniform1f(step.u('seed'), now)
+        gl.uniform1f(step.u('bias'), bias * .08)
       }
       pending += Math.min(elapsed, .05)
-      gl.uniform1f(step.u('bias'), bias * .08)
-      gl.uniform1f(step.u('pressure'), Number(held))
       gl.viewport(0, 0, width, 2)
-      while (pending >= dt - 1e-6) {
+      while (pending >= dt - 1e-6 && time < rise - 1e-6) {
         time += dt
         pending -= dt
-        gl.uniform1f(step.u('time'), time)
-        // The lip and the pressure pulse must share the same fixed-step clock.
-        angles[0] = time * 8.4
-        angles[1] = time * 8.86
-        gl.uniform2fv(phase, angles)
         gl.bindTexture(gl.TEXTURE_2D, current.tex)
         gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -70,7 +63,7 @@ export function spinSplash(gl: WebGL2RenderingContext, mode: Exclude<LiquidMode,
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.bindTexture(gl.TEXTURE_2D, current.tex)
       gl.activeTexture(gl.TEXTURE0)
-      return angles
+      return Math.min(1, time / rise)
     },
   }
 }

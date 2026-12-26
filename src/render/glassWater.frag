@@ -3,7 +3,7 @@ precision highp float;
 uniform highp sampler2D profileMap;
 uniform float boosted, splashPower;
 uniform highp sampler2D splashField;
-uniform vec2 crestPhase;
+uniform float crestPhase;
 uniform vec4 clock; // time, roll phase, rotor drive, water time
 
 in vec2 lens;
@@ -428,8 +428,11 @@ void main(){
    bool right=key.x>240.;
    float stretch=phone?(right?1.95:1.26):(right?1.:1.15);
    float x=(240.-abs(key.x-240.))*stretch;
-   float cycle=fract((right?crestPhase.y:crestPhase.x)/TAU);
-   float crest=waveHeight(max(0.,(cycle-.21)*195.),right);
+   // Settle the rim under the raised crests while the light keeps moving.
+   float hold=splashPower*smoothstep(-78.,0.,x)*(1.-smoothstep(68.,120.,x));
+   s.xy=mix(s.xy,vec2(39.,0.),hold);
+   float cycle=crestPhase;
+   float crest=waveHeight(max(0.,(min(cycle,.43)-.21)*195.),right);
    float energy=smoothstep(12.,60.,crest);
    if(x> -50. && x<160. && cycle>.10 && cycle<.9 && energy>0.){
      float lift=min(100.,crest);
