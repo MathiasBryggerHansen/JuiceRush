@@ -213,6 +213,7 @@
   width: var(--filled);
   box-shadow: 0 0 0.65em var(--hot);
   background:
+    var(--score-glint, none),
     linear-gradient(#fffe, #ffffff48 25%, #fff0 60%, #25002d40 75%, #fff9),
     linear-gradient(90deg, var(--cold), var(--hot));
 }
@@ -271,16 +272,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   #game .level-meter::before {
-    animation: score-flow 0.76s cubic-bezier(0.27, 0.83, 0.5, 1);
-  }
-  #game .level-meter::after {
-    content: '';
-    position: absolute;
-    inset: -40% 0;
-    width: 100%;
-    background: linear-gradient(110deg, transparent 35%, #fff9 50%, transparent 65%) -50% 0/35% 100% no-repeat;
-    clip-path: inset(0 calc(100% - var(--filled)) 0 0);
-    animation: glint-flow 2.4s linear infinite;
+    --score-glint: linear-gradient(110deg, transparent 35%, #fff9 50%, transparent 65%) -50% 0/35% 100% no-repeat;
+    animation:
+      score-flow 0.76s cubic-bezier(0.27, 0.83, 0.5, 1),
+      glint-flow 2.4s linear infinite;
   }
   #game .met .goal-star {
     animation: star-glow 1.35s infinite alternate;
@@ -293,7 +288,7 @@
 }
 @keyframes glint-flow {
   to {
-    background-position: 160% 0;
+    background-position: 160% 0, 0 0, 0 0;
   }
 }
 @keyframes star-glow {
