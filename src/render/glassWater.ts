@@ -171,7 +171,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     gl.uniform1i(pass, kind)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
   }
-  return (age: number, origin: number, portrait: boolean, roll: number, blades: boolean, powered: boolean, reduced: boolean) => {
+  return (age: number, origin: number, portrait: boolean, roll: number, blades: boolean, powered: boolean, reduced: boolean, recover: boolean) => {
     const now = performance.now() / 1000
     const dt = Math.min(.09, now - last)
     last = now
@@ -188,19 +188,19 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     const vibration = roll < 0 && !pump.button.disabled ? pump.power : 0
     strength += (vibration - strength) * ease
     pressure += ((pumping ? 1 : .53 * vibration) - pressure) * ease
-    hover += ((roll < 0 && blades ? spin.power : 0) - hover) * ease
+    hover += ((roll < 0 && blades && !spin.button.disabled ? spin.power : 0) - hover) * ease
     // Start on press, carry the same angle into the roll and coast to a stop,
     // even when the roll is skipped before the water drains.
     const pressed = blades && spin.button.matches(':enabled:active')
     const target = roll >= 0 ? Math.max(0, Math.min(1, (1 - roll) * 5)) : pressed ? .74 : 0
     drive += (target - drive) * (1 - Math.exp(-(target > drive ? 23 : 8) * dt))
-    angle = (angle + (hover * 1.28 + drive * 12) * dt) % (Math.PI * 2)
+    angle = (angle + (hover * (recover ? 4.8 : 1.28) + drive * 12) * dt) % (Math.PI * 2)
     // Keep the 76-unit simulation at the foot of the deck even when the
     // controls stack. Correct the icon's aspect separately from the waves.
     const height = portrait ? 360 : 168
     const eye = portrait ? 1072 : 1465
     const aspect = Math.max(portrait ? .4 : .65, gl.drawingBufferWidth / gl.drawingBufferHeight * height / 1824)
-    gl.uniform4f(deck, eye, aspect, 76 - height, Number(blades))
+    gl.uniform4f(deck, eye, aspect, 76 - height, recover ? 2 : Number(blades))
     gl.uniform4f(pressureSource, x, strength, pressure, roll >= 0 ? 0 : pump.button.disabled ? .52 : 1)
     gl.uniform4f(cursor, 1465 + (sx - eye) * aspect, 76 - (1 - sy) * height, hover, angle)
     const { data, drops, n } = sim(now, age, origin * 1824)
@@ -217,7 +217,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     if (phase < 1.3) particles(2, 710)
     if (phase > .48 && phase < 3.46) particles(3, 620)
     if (gold > 0) particles(6, 72)
-    if (hover > .01) particles(4, 34)
+    if (hover > .01) particles(4, recover ? 72 : 34)
     if (strength > .01) particles(5, 64)
     gl.disable(gl.BLEND)
   }
@@ -298,12 +298,13 @@ export class GlassWater {
     if (this.canvas.width !== width) this.canvas.width = width
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
-    const blades = roll >= 0 || this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
-    const powered = blades && this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin')
+    const recover = this.spin.button.matches('.overflow-mode #spin:has(.icon.bolt)')
+    const blades = recover || roll >= 0 || this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
+    const powered = !recover && blades && this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin')
     this.canvas.classList.toggle('powered', powered)
     this.canvas.classList.toggle('rotor', blades)
     this.canvas.classList.toggle('whirling', roll >= 0)
-    this.draw(age, origin, portrait, roll, blades, powered, this.reduce.matches)
+    this.draw(age, origin, portrait, roll, blades, powered, this.reduce.matches, recover)
     return true
   }
 }

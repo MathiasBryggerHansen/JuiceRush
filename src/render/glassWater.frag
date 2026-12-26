@@ -55,7 +55,7 @@ float phase(float t){
 float speed(float t){
  return smoothstep(0.,.5,t)*(1.-smoothstep(2.32,3.28,t));
 }
-uniform vec4 deck; // eye x, aspect correction, top of glass, show blades
+uniform vec4 deck; // eye x, aspect correction, top of glass, rotor (0 off, 1 spin, 2 recover)
 uniform vec4 cursor; // pointer in native deck units, proximity, accumulated turn
 uniform vec4 pump; // ripple source, amplitude, needle pressure, gauge brightness
 float hash(vec2 p){
@@ -283,6 +283,7 @@ void main(){
  bool phone=deck.z< -100.;
  float scale=phone?912./480.:1824.*.264/480.;
  vec2 key=vec2(480.+(point.x-1824.)/scale,point.y+92.);
+ bool recovering=deck.w==2. && cursor.z>.001 && key.x> -60.;
  bool splashing=boosted>0. && key.x> -56. && key.y> -12.;
  float gold=boosted*smoothstep(-150.,18.,key.x);
  if(pass==6){
@@ -295,7 +296,7 @@ void main(){
    return;
  }
  // Sky above the resting pool is transparent so all real controls stay live.
- if(pass==0 && !meter && !splashing && age>3.52 && point.y<0. && (!blades || local.x<flowStart)){
+ if(pass==0 && !meter && !recovering && !splashing && age>3.52 && point.y<0. && (!blades || local.x<flowStart)){
    color=vec4(0.);return;
  }
  float radius=max(1660.,deck.x+180.)*smoothstep(.49,1.52,age);
@@ -351,6 +352,21 @@ void main(){
  }
  if(pump.y>.001)q+=pumpRipple(point.x-pump.x,pump.y,clock.w);
  vec4 s=profile(q.x);
+ if(recovering){
+   // Send crests away from the pointer. The two outer swells take turns
+   // climbing the glass while the trough leaves the coin return legible.
+   float dx=(local.x-cursor.x)/(deck.y*scale);
+   float phase=clock.w*5.6;
+   float wave=cos(sqrt(dx*dx+64.)*.059-phase);
+   float left=G((key.x-65.-21.*sin(phase*.7))/59.);
+   float right=G((key.x-449.+15.*sin(phase*.83))/39.);
+   float lift=18.+11.*wave+left*(55.+24.*sin(phase))+right*(64.-25.*sin(phase));
+   float power=cursor.z*smoothstep(-60.,44.,key.x);
+   q.y+=power*lift;
+   float clear=1.-smoothstep(80.,138.,abs(key.x-302.));
+   float limit=point.y+s.x-24.+4.*wave;
+   q.y=mix(q.y,-joinSurface(-q.y,-limit,8.),power*clear);
+ }
  if(splashing && age>3.52){
    // Let the water rise around the price while leaving the digits readable.
    float price=phone?abs(key.x-384.):abs(key.x-270.);

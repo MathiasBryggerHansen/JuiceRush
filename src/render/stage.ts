@@ -38,6 +38,7 @@ import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops, legendaryPlan } from '../fx/challenge'
 import { juiceBall } from '../fx/stream'
 import { Displays } from './displays'
+import { drainDuration } from './overflow/drain'
 import { Upgrade } from './upgradeFlow'
 import { infusion, motionBlur, plasma, shader, tankShader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
@@ -956,13 +957,8 @@ export class Stage {
           const seconds = position * beatPeriod / 2
           const beat = still ? 0 : heartbeat(seconds)
           this.lights.victoryTime = still ? undefined : seconds
-          if (!reduced && challenge && !challenge.overflow && this.board.classList.contains('win-fruit')) {
-            this.displays.victory(
-              challenge.royal ? 'royal' : 'legendary',
-              position,
-              beat,
-              pulse.totalTime(),
-            )
+          if (!reduced && challenge && this.board.classList.contains('win-fruit')) {
+            this.displays.victory(challenge, position, beat, pulse.totalTime())
           }
           panel.style.setProperty('--beat', String(beat))
           for (const { fruit, light } of winners) {
@@ -1659,6 +1655,20 @@ export class Stage {
           credit(bet.fruit, bet.payout, mid, payoutAt)
           bet.bonus?.forEach((n, f) => credit(f, n, mid, payoutAt + 0.12))
           cursor += celebration.duration
+        } else if (bet.overflow && !this.reduceMotion.matches) {
+          this.displays.prepareDrain()
+          const clock = { time: 0 }
+          const capture = () => {
+            this.app.render()
+            return this.app.canvas
+          }
+          tl.call(() => this.audio.glug(false), [], cursor + .91)
+          tl.to(clock, {
+            time: drainDuration, duration: drainDuration, ease: 'none',
+            onUpdate: () => this.displays.overflowLoss(bet, before.juice[bet.fruit], clock.time, capture),
+            onComplete: () => this.displays.clear(),
+          }, cursor)
+          cursor += drainDuration
         } else {
           tl.call(
             () => {

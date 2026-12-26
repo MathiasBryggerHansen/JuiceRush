@@ -2,7 +2,7 @@ import { victoryBeat } from '../audio/timing'
 import { heartbeat } from '../fx/marquee'
 
 type Brush = CanvasRenderingContext2D
-type Lens = { draw: (alpha: number, paint: (g: Brush, w: number, h: number) => void) => void }
+export type Lens = { draw: (alpha: number, paint: (g: Brush, w: number, h: number) => void) => void }
 const { PI, sin, cos } = Math
 const tau = 2 * PI
 const clip = (x: number) => Math.max(0, Math.min(1, x))
@@ -33,7 +33,7 @@ function glow(g: Brush, x: number, y: number, r: number, color: string, power: n
 
 // Separate particles have individual launch velocities, spin and depth.
 // Coins turn edge-on; facets and feathers tumble as they fall back down.
-function treasure(
+export function treasure(
   g: Brush,
   img: HTMLImageElement,
   royal: boolean,
@@ -97,7 +97,7 @@ export function fountain(
 
 // Every downbeat launches a new expanding front. Royal uses nested hexagons,
 // Legendary uses a circular shock wave with tapered rays.
-function shock(g: Brush, w: number, h: number, royal: boolean, beats: number, ink: string) {
+export function shock(g: Brush, w: number, h: number, royal: boolean, beats: number, ink: string) {
   const unit = Math.min(w, h)
   const phase = frac(beats)
   g.save()

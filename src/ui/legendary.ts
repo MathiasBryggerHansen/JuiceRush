@@ -143,7 +143,7 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   el('main').classList.toggle('betting', active)
   el('#legendary').hidden = !o
   el('#tasks').hidden = !!o
-  el('#wager').hidden = !active
+  el('#wager').hidden = !active || forced
   el('#cost').hidden = active
   const spin = el<HTMLButtonElement>('#spin')
   if (!o) return
@@ -183,10 +183,12 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
       spin.insertAdjacentHTML('beforeend', '<small>Skip challenge</small>')
     return
   }
-  el('#wager h3').innerHTML = `${drop(o.fruit)} ${amount(bet.stake)} juice · ${coinPercent(g,o)}% coins`
-  el('#wager h3').title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}`
-  el('#fixed-stake').innerHTML =
-    `<b>Miss −${amount(bet.coinStake)} coins${loss}</b><strong>Win ${amount(bet.coinReturn)} coins · ${amount(bet.payout)} juice</strong>`
+  if (!forced) {
+    el('#wager h3').innerHTML = `${drop(o.fruit)} ${amount(bet.stake)} juice · ${coinPercent(g,o)}% coins`
+    el('#wager h3').title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}`
+    el('#fixed-stake').innerHTML =
+      `<b>Miss −${amount(bet.coinStake)} coins${loss}</b><strong>Win ${amount(bet.coinReturn)} coins · ${amount(bet.payout)} juice</strong>`
+  }
   if (busy) return
   spin.disabled = !ready || !bet.chance || bet.chance >= 1
   spin.classList.add('alt')

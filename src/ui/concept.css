@@ -718,6 +718,47 @@
   color: white;
 }
 
+/* Overflow details live in the header. Leave room for the returning wave. */
+#game .overflow-drain {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#game main[data-show="drain"] .risk-slot #risk,
+#game main.overflow-mode.legend-win .risk-slot #risk {
+  display: none;
+}
+#game main.overflow-mode #deck #lines {
+  margin-inline: auto;
+  padding-right: 0;
+  border-right: 0;
+  width: 62%;
+  & h3 { justify-content: center; }
+  @media (orientation: portrait) { width: 84%; }
+}
+#game main.overflow-mode #console #controls:has(.deck-water.rotor:not([hidden])) #spin:has(.icon.bolt) {
+  & .icon { display: none; }
+  & > span, & > small {
+    position: absolute;
+    left: 64%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    white-space: nowrap;
+  }
+  & > span {
+    top: 31%;
+    font-size: min(11.6cqw, 33cqh);
+  }
+  & > small {
+    top: 56%;
+    font-size: min(6cqw, 15cqh);
+    text-shadow: 0 0 .25em #320328, 0 .08em .12em #320328;
+  }
+}
+
 #game #machine #holds .hold:disabled {
   opacity: 0.55;
 }

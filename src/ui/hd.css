@@ -698,6 +698,19 @@
 #game #console .action:after {
   display: none;
 }
+/* The glass clips outer outlines. Keep the ring inside the button without rounding its hit area. */
+#game #console .action:focus-visible {
+  outline: none;
+}
+#game #console .action:focus-visible::after {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--cyan);
+  border-radius: 100vmax;
+  pointer-events: none;
+}
 #game main:not(.legend-win):has(:is(#active-powers, #risk, #coach):not([hidden])) header .title-art {
   visibility: visible;
 }

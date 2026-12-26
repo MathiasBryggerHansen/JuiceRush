@@ -24,6 +24,9 @@ import { victoryBeat } from '../audio/timing'
 import { paintPower, preparePowerArt } from './powerGlass'
 import type { PowerScene } from '../fx/powerScene'
 import { legendaryFade, paintVictory } from './victory'
+import { paintRecovery, prepareRecovery } from './recovery'
+import { OverflowDrain } from './overflow/drain'
+import type { Gamble } from '../engine/legendary'
 
 import { art, caption, clamp, flare, frac, random, sprite, TAU, type Brush } from './panelArt'
 import {
@@ -38,7 +41,7 @@ import {
 } from './upgradeFlow'
 
 const { sin, cos } = Math
-type Show = 'spin' | 'legendary' | 'royal' | 'jackpot' | 'pump' | 'upgrade'
+type Show = 'spin' | 'legendary' | 'royal' | 'recovery' | 'drain' | 'jackpot' | 'pump' | 'upgrade'
 const themes: Record<number, number> = { 1: 0, 4: 1, 7: 2, 9: 3 }
 const sides = ['paradise-spin', 'midnight-bloom-spin', 'static-storm-spin', 'eclipse-spin']
 // Supply the same clock to each pane, with a different phase along the route.
@@ -301,6 +304,7 @@ export class Displays {
   }
   private firstHit = -1
   private resting = new RestingGlass()
+  private drain?: OverflowDrain
   private panels = Array.from({ length: 5 }, () => new Panel())
   private root = document.querySelector('main')!
   private portrait = matchMedia('(orientation:portrait)')
@@ -342,7 +346,9 @@ export class Displays {
       observer.observe(el)
   }
   prepare(game: Game) {
-    if (game.last?.offer && !game.last.offer.overflow) {
+    if (game.last?.offer?.overflow) {
+      if (!this.reduce.matches) prepareRecovery()
+    } else if (game.last?.offer) {
       if (!game.last.offer.royal) {
         this.preparePump()
         art('challenges')
@@ -383,6 +389,7 @@ export class Displays {
     this.resting.rails.land(wheel)
   }
   resize() {
+    this.drain?.resize()
     const box = (q: string) => document.querySelector(q)!.getBoundingClientRect()
     const origin = box('#game'),
       phone = this.portrait.matches
@@ -475,6 +482,7 @@ export class Displays {
       layer.style.clipPath = 'path("' + path + '")'
   }
   clear() {
+    this.drain?.clear()
     this.legendary = undefined
     delete this.root.dataset.legendaryQuality
     delete this.prize.dataset.tier
@@ -590,9 +598,20 @@ export class Displays {
       water,
     )
   }
-  victory(mode: 'royal' | 'legendary', beats: number, hit: number, seconds: number) {
+  prepareDrain() {
+    this.drain ??= new OverflowDrain()
+  }
+  overflowLoss(bet: Gamble, safe: number, time: number, capture: () => HTMLCanvasElement) {
+    if (this.start('drain')) this.drain?.draw(bet, safe, time, capture)
+  }
+  victory(challenge: Gamble, beats: number, hit: number, seconds: number) {
+    const mode = challenge.overflow ? 'recovery' : challenge.royal ? 'royal' : 'legendary'
     if (!this.start(mode)) return
     this.root.dataset.victory = mode
+    if (mode === 'recovery') {
+      paintRecovery(this.panels, challenge, beats, hit)
+      return
+    }
     this.prize.style.setProperty('--hit', String(hit))
     if (mode === 'legendary') {
       this.prize.style.opacity = String(legendaryFade(beats))

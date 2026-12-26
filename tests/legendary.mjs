@@ -465,7 +465,9 @@ try {
   assert(await page.locator('#decline').isHidden())
   assert(await page.locator('#accept').isHidden())
   assert.equal(await page.locator('#wager button').count(), 0)
-  assert.match(await page.locator('#fixed-stake').innerText(), /3,558/)
+  assert(await page.locator('#wager').isHidden())
+  await page.waitForSelector('.deck-water.rotor:visible')
+  assert.match(await page.locator('#spin').innerText(), /Recover/i)
   assert.equal(await page.locator('#legend-bonus .droplet').count(), 3)
   await shot('forced')
   await page.reload()
@@ -485,6 +487,27 @@ try {
   spin(danger)
   assert.deepEqual(await read(), danger)
   assert(await page.locator('#legendary').isHidden())
+  // A winning recovery animates all five panels and can be skipped mid-seal.
+  const recovery = createGame(2)
+  recovery.sound = false
+  recovery.juice[1] = 6554
+  assert(spin(recovery).offer.overflow)
+  await load(recovery)
+  await click('#spin')
+  assert(spin(recovery).gamble.won)
+  await page.waitForSelector('main[data-victory="recovery"]')
+  assert(await page.locator('#risk').isHidden())
+  const frames = () => page.locator('.screen-cue:visible').evaluateAll(panels => panels.map(p => p.toDataURL()))
+  const firstFrame = await frames()
+  assert.equal(firstFrame.length, 5)
+  await page.waitForTimeout(330)
+  const sealed = await frames()
+  assert.equal(sealed.length, 5)
+  assert(sealed.every((image, i) => image !== firstFrame[i]), 'Each glass panel should animate')
+  await click('#skip')
+  await done()
+  assert.equal(await page.locator('main[data-victory], .screen-cue:visible').count(), 0)
+  assert.deepEqual(await read(), recovery)
   assert.deepEqual(errors, [])
   console.log(
     'Passed desktop and phone legendary offers, locks, odds, stakes, progress, decline, skip, outcomes and reload.',
