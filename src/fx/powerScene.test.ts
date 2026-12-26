@@ -2,7 +2,21 @@ import { expect, it } from 'vitest'
 import { createRun, matchPowers, spin, toggleLine } from '../engine/game'
 import { planWins } from './chain'
 import { winTiming } from './winTiming'
-import { winScenes } from './powerScene'
+import { royalPose, winScenes } from './powerScene'
+
+it.each([[88, 100], [48, 84]])('keeps the hovering crown above a %ipx blueberry and inside its cell', (size, height) => {
+  const gaps = []
+  for (let frame = 0; frame < 60; frame++) {
+    const { diameter, y, crownLift, crownWidth } = royalPose(size, height, frame / 60)
+    const gap = (crownLift - 0.38 * diameter) / diameter
+    gaps.push(gap)
+    expect(gap).toBeGreaterThan(0.03)
+    expect(gap).toBeLessThan(0.08)
+    expect(y - crownLift - crownWidth * 2 / 3).toBeGreaterThan(-height / 2)
+    expect(y + diameter * 0.43).toBeLessThan(height / 2)
+  }
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(0.03)
+})
 
 function spinWith(seed: number, upgraded: number[]) {
   const g = createRun(seed)

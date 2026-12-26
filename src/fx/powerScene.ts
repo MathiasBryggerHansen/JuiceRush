@@ -3,6 +3,17 @@ import type { WinTiming } from './winTiming'
 
 export type Power = 'zest' | 'concentrate' | 'basket' | 'wild' | 'flavor' | 'royal'
 export const powers: Power[] = ['zest', 'concentrate', 'basket', 'wild', 'flavor', 'royal']
+
+// Fit both sprites in the same cell, even when a winning line runs directly above it.
+export function royalPose(size: number, height: number, time: number) {
+  const wave = time * Math.PI * 2
+  const diameter = Math.min(size, height * 0.69) * (0.97 + 0.03 * Math.cos(wave))
+  const y = diameter * (0.25 - 0.036 * Math.sin(wave))
+  const gap = diameter * (0.056 + 0.018 * Math.sin(wave * 2))
+  // The fresh berry's top is 38% of the sprite height above its centre.
+  return { diameter, y, crownLift: 0.38 * diameter + gap, crownWidth: diameter * 0.72 }
+}
+
 export interface PowerScene {
   kind: Power
   origin: Cell

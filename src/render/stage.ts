@@ -32,7 +32,7 @@ import {rulesFor,modifier} from '../engine/levels'
 import { loadLevel, pourSequence, reservoirLevel } from '../fx/pour'
 import { planWins, landingCue, spinLanding, replyLabel, replyPowers, type Chain, type ReplyPowers } from '../fx/chain'
 import { victoryBeat } from '../audio/timing'
-import { winScenes, type PowerScene } from '../fx/powerScene'
+import { royalPose, winScenes, type PowerScene } from '../fx/powerScene'
 import { winTiming, type WinTiming } from '../fx/winTiming'
 import { kick, reelMotion, settle } from '../fx/reel'
 import { challengeStops, legendaryPlan } from '../fx/challenge'
@@ -101,6 +101,7 @@ export class Stage {
   private upgrades = new Upgrades(this.window.addChild(new Container()))
   // Above the fruit and their upgrades, below gleams, paylines and every win effect.
   private badges = this.window.addChild(new Container<Sprite>())
+  private crown = this.window.addChild(new Sprite())
   private markers = document.querySelector('#markers')!.getElementsByTagName('span')
   private tanks = colors.map((color, i) => {
     const sprite = new Sprite(Texture.WHITE)
@@ -444,6 +445,7 @@ export class Stage {
     if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
   }
   sync(g: Game, animate = false) {
+    this.crown.visible = false
     this.opening = undefined
     this.displays.prepare(g)
     if (animate && !this.reduceMotion.matches) this.lights.play('pour', 1.2)
@@ -1140,6 +1142,49 @@ export class Stage {
     return Math.max(release + 0.59, delay + duration)
   }
 
+  private floatRoyal(tl: gsap.core.Timeline, cell: Cell, tier: number, start: number, duration: number) {
+    const berry = this.reels[cell.wheel].sprites[cell.row + 1]
+    const crown = this.crown
+    const clock = { time: 0 }
+    const imperial = tier >= 5
+    let alpha: number, tint: number
+    tl.to(clock, {
+      time: duration, duration, ease: 'none',
+      onStart: () => {
+        alpha = berry.alpha
+        tint = berry.tint
+        crown.texture = imperial ? this.textures.diadem : this.textures.winged
+        // Anchor at the visible lower rim, excluding the winged sprite's padding.
+        crown.anchor.set(0.5, imperial ? 1 : 0.75)
+        crown.visible = true
+      },
+      onUpdate: () => {
+        const p = this.cellPoint(cell)
+        const pose = royalPose(this.size, this.height, clock.time)
+        // The tier artwork already wears a crown. Use the plain fruit while it floats.
+        if (berry.texture !== this.textures.tiers[0][5]) {
+          this.upgrades.set(berry, 5, 0)
+          berry.texture = this.textures.tiers[0][5]
+        }
+        berry.alpha = 1
+        berry.tint = 0xffffff
+        berry.position.set(p.x, p.y + pose.y)
+        berry.scale.set(pose.diameter / berry.texture.width)
+        crown.position.set(berry.x, berry.y - pose.crownLift)
+        crown.scale.set(pose.crownWidth / crown.texture.width)
+      },
+      onComplete: () => {
+        crown.visible = false
+        berry.texture = this.textures.tiers[artTier(tier)][5]
+        this.upgrades.set(berry, 5, tier)
+        berry.position.copyFrom(this.cellPoint(cell))
+        berry.scale.set(this.size / berry.texture.width)
+        berry.alpha = alpha
+        berry.tint = tint
+      },
+    }, start)
+  }
+
   private matchEffects(
     g: Game, hit: Hit, tl: gsap.core.Timeline, begin: number,
     timing: WinTiming, powers: ReturnType<typeof matchPowers>, wildAt: number,
@@ -1195,9 +1240,10 @@ export class Stage {
         links.push(i <= near ? [path[i], path[i - 1]] : [path[i - 1], path[i]])
       tl.call(() => {
         this.beamTint = parseInt(colors[hit.fruit].slice(1), 16)
-        this.activate(g, berry, 5, '×' + royal)
+        this.activate(g, berry, 5, '×' + royal, false)
         this.fx.power(origin, 5, this.size * 1.14, tier, 0.88)
       }, [], start)
+      this.floatRoyal(tl, berry, tier, start, begin + timing.awards[0].impact - start)
       links.forEach(([a, b], i) => {
         const delay = i * 0.035
         tl.call(() => this.fx.mesh(a, b, this.size, tier), [], start + delay)
@@ -1656,7 +1702,10 @@ export class Stage {
       }
       if (result.combo > 1) {
         tl.call(() => {
-          const top = { x: this.x + 3.5 * this.width, y: this.y + this.size * 0.27 }
+          // Keep the persistent combo label off top-row Royal crowns.
+          const berries = matches.filter(h => h.royal).map(h => matchPowers(landed, h).berry)
+          const column = [3, 1, 5].find(i => !berries.some(b => b?.row === 0 && Math.abs(b.wheel - i) <= 1)) ?? 3
+          const top = { x: this.pos(column, 0).x, y: this.y + this.size * 0.27 }
           this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
         }, [], cursor)
       }
@@ -1733,6 +1782,10 @@ export class Stage {
           }
         }
         const impactAt = impact - begin
+        const replyDuration = Math.min(payoutBeat * 1.2, award.end - award.impact, 0.62)
+        if (reply?.berry && !this.reduceMotion.matches) {
+          this.floatRoyal(tl, reply.berry, this.tier(landed, reply.berry), impact, replyDuration)
+        }
         tl.call(
           () => {
             if (featured) {
@@ -1748,8 +1801,7 @@ export class Stage {
               // Peak on the attack. Only the lead gets a build-up and power effects.
               this.audio.reply(length, reply)
               if (!this.reduceMotion.matches) {
-                const duration = Math.min(payoutBeat * 1.2, award.end - award.impact, 0.62)
-                this.reply = { start: this.elapsed, duration, powers: reply }
+                this.reply = { start: this.elapsed, duration: replyDuration, powers: reply }
                 this.paying = true
                 this.chain = { hit, count: length, juice }
                 this.lightChain()

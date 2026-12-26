@@ -4,6 +4,7 @@ import { fruitTier } from '../engine/modules'
 import atlas from '../assets/fruit-cutouts.webp'
 import oranges from '../assets/fruit-oranges.webp'
 import blueberries from '../assets/fruit-blueberries.webp'
+import diadem from '../assets/hd/fortune-crown.webp'
 import baskets from '../assets/fruit-baskets.webp'
 import cherries from '../assets/fruit-cherries.webp'
 import crossings from '../assets/crossings.svg'
@@ -98,8 +99,9 @@ function bakeShadows(rows: Texture[][], bloom = false) {
 }
 
 export async function loadFruitTextures() {
-  const [badges, sources, ...tiers] = await Promise.all([
+  const [badges, sapphire, sources, ...tiers] = await Promise.all([
     loadSource(crossings),
+    loadSource(diadem),
     Promise.all(Array.from([...strips, ...grids], async ([fruit, url]) => ({ fruit, source: await loadSource(url) }))),
     ...sheets.map(loadSheet),
   ])
@@ -111,5 +113,9 @@ export async function loadFruitTextures() {
       })
   }
   const markers = [0, 1, 2].map(i => new Texture({ source: badges, frame: new Rectangle(i * 256, 0, 256, 192) }))
-  return { tiers, markers, shadows: bakeShadows(tiers), bloom: bakeShadows(tiers, true) }
+  const winged = new Texture({ source: tiers[1][5].source, frame: frame(1, 5) })
+  return {
+    tiers, markers, winged, diadem: new Texture({ source: sapphire }),
+    shadows: bakeShadows(tiers), bloom: bakeShadows(tiers, true),
+  }
 }

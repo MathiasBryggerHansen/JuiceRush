@@ -690,19 +690,22 @@ function royalBoard(frame: Frame, point: (c: XYCell) => XY, u: number) {
   const path = power.cells.map(point)
   const near = max(0, min(path.length - 1, power.origin.wheel - power.cells[0].wheel))
   const reach = max(near, path.length - 1 - near)
+  const root = path[near]
+  // Both colours of an upward link wrap around the hovering crown.
+  const side = root.x < source.x || source.x > frame.w - u ? -1 : 1
+  const aroundCrown = (v: number) => root.y < source.y ? side * u * 0.43 * sin(PI * Math.sqrt(v)) : 0
   if (p >= 0) {
     const wave = smooth(p / 0.54)
     for (let i = 0; i < level; i++) {
       const v = clamp(1.7 * p - 0.19 * i)
       bubble(g, i === 1 ? fruit : blue, source.x, source.y, u * (0.37 + 1.22 * v), 1, 0.8 * sin(PI * v))
     }
-    const root = path[near]
     strand(
       g,
       (s) => {
         const v = wave * s
         return {
-          x: source.x + (root.x - source.x) * v + u * 0.16 * sin(PI * v),
+          x: source.x + (root.x - source.x) * v + (root.y < source.y ? aroundCrown(v) : u * 0.16 * sin(PI * v)),
           y: source.y + (root.y - source.y) * v,
         }
       },
@@ -710,10 +713,6 @@ function royalBoard(frame: Frame, point: (c: XYCell) => XY, u: number) {
       blue,
       1 - release,
     )
-    if (level === 3 && p > 0.42 && p < 1.02) {
-      const size = u * (0.82 + 0.14 * sin(PI * p)) * (1 - release)
-      crown(g, source.x, max(0.35 * u, source.y - 0.51 * u), size, fruit, p)
-    }
   }
   for (const [i, dest] of path.entries()) {
     const distance = Math.abs(i - near) / reach
@@ -728,7 +727,10 @@ function royalBoard(frame: Frame, point: (c: XYCell) => XY, u: number) {
         (s) => {
           const v = local * s,
             bend = dir * u * 0.15 * sin(PI * v) * sin(6 * v + 7 * p)
-          return { x: from.x + (dest.x - from.x) * v, y: from.y + (dest.y - from.y) * v + bend }
+          return {
+            x: from.x + (dest.x - from.x) * v + (i === near ? aroundCrown(v) : 0),
+            y: from.y + (dest.y - from.y) * v + bend,
+          }
         },
         u * 0.039,
         dir === 1 ? fruit : blue,
