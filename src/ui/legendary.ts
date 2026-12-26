@@ -4,7 +4,7 @@ import { collectionFruits } from '../engine/collection'
 import { collectionChance, type Offer } from '../engine/legendary'
 import { colors } from '../render/fruit'
 import winArt from '../assets/legendary-win.webp'
-import { amount, drop, el, icon, many, pic } from './layout'
+import { amount, coin, drop, el, icon, many, pic } from './layout'
 
 export function legendaryLayout() {
   el('.title-art').insertAdjacentHTML('beforeend', `<img id="win-art" src="${winArt}" alt="Legendary win"><strong id="special-win"></strong>`)
@@ -192,6 +192,8 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   if (busy) return
   spin.disabled = !ready || !bet.chance || bet.chance >= 1
   spin.classList.add('alt')
-  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Recover' : 'Gamble'}</span><small>${forced ? '+' + amount(bet.coinReturn - bet.coinStake) + ' coins' : score}</small>`
+  spin.innerHTML = forced
+    ? `<span>${icon('bolt')} Recover</span><small>+${amount(bet.coinReturn - bet.coinStake)} coins</small>`
+    : `${coin}<span>Gamble</span><small>${score}</small>`
   spin.title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}. Returns ${bet.payout} juice and ${bet.coinReturn} coins${gain}.`
 }

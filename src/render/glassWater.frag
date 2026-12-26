@@ -55,7 +55,7 @@ float phase(float t){
 float speed(float t){
  return smoothstep(0.,.5,t)*(1.-smoothstep(2.32,3.28,t));
 }
-uniform vec4 deck; // eye x, aspect correction, top of glass, rotor (0 off, 1 spin, 2 recover)
+uniform vec4 deck; // eye x, aspect correction, top of glass, rotor (0 off, 1 spin, 2 recover, 3 gamble)
 uniform vec4 cursor; // pointer in native deck units, proximity, accumulated turn
 uniform vec4 pump; // ripple source, amplitude, needle pressure, gauge brightness
 float hash(vec2 p){
@@ -275,7 +275,8 @@ void main(){
  vec2 center=vec2(deck.x,-35.+16.*k);
  vec2 p=(point-center)*vec2(deck.y,1.);
  vec2 local=vec2(1465.+p.x,point.y);
- bool blades=deck.w>.5;
+ bool gamble=deck.w==3.;
+ bool blades=deck.w>.5 && !gamble;
  vec2 dial=(point-vec2(deck.z< -100.?175.:93.,-25.))*vec2(deck.y,1.);
  // Limit the dial by both deck height and the space before the P.
  dial/=min(1.,deck.y/(deck.z< -100.?.59:1.04));
@@ -296,7 +297,7 @@ void main(){
    return;
  }
  // Sky above the resting pool is transparent so all real controls stay live.
- if(pass==0 && !meter && !recovering && !splashing && age>3.52 && point.y<0. && (!blades || local.x<flowStart)){
+ if(pass==0 && !meter && !recovering && !splashing && age>3.52 && point.y<(gamble?-16.:0.) && (!blades || local.x<flowStart)){
    color=vec4(0.);return;
  }
  float radius=max(1660.,deck.x+180.)*smoothstep(.49,1.52,age);
@@ -352,6 +353,13 @@ void main(){
  }
  if(pump.y>.001)q+=pumpRipple(point.x-pump.x,pump.y,clock.w);
  vec4 s=profile(q.x);
+ if(gamble){
+   // Keep a single continuous surface under the floating coin.
+   float x=p.x;
+   float lift=G(x/74.)*(15.-3.*cursor.z+9.*clock.z);
+   float ripples=cos(.054*x)*sin(4.2*clock.w)*G(x/130.)*(1.4+1.6*cursor.z);
+   s.x-=lift+ripples;
+ }
  if(recovering){
    // Send crests away from the pointer. The two outer swells take turns
    // climbing the glass while the trough leaves the coin return legible.
@@ -389,6 +397,20 @@ void main(){
  if(pass!=0){
    float r=length(lens);
    if(r>1.) discard;
+   if(pass==7){
+     // Transparent film with a soft reflected lower arc and a small sun glint.
+     float life=bubbleData.w;
+     float pop=smoothstep(.92,1.,life);
+     float rim=G((r-.85)/(.09+.26/bubbleData.z));
+     float glint=G(length((lens+vec2(.34,.52))*vec2(.86,1.3))/.21);
+     float arc=G((r-.71)/.14)*smoothstep(.15,.83,lens.y+.32*lens.x);
+     float sparkle=glint+arc*.66;
+     float fade=smoothstep(0.,.11,life)*(1.-pop);
+     float alpha=fade*min(1.,.14*(1.-r)+rim*.69+sparkle);
+     vec3 shell=mix(vec3(.94,.08,.42),vec3(1.,.82,.91),.42*rim+.8*sparkle);
+     shell+=vec3(.6,.55,.44)*sparkle;
+     color=vec4(shell*alpha,alpha);return;
+   }
    float z=sqrt(max(0.,1.-r*r));
    float R=bubbleData.z;
    float mask=pass==2?1.-smoothstep(-1.,6.,depth):smoothstep(.2,2.,depth);
@@ -431,9 +453,21 @@ void main(){
  float pressure=pump.y*G((point.x-pump.x)/122.);
  water+=vec3(.02,.53,.78)*pressure*(.23+.14*cos((point.x-pump.x)*.18+t*28.))*G(depth/32.);
  vec3 rgb=mix(bg,water,smoothstep(-5.,.1,depth));
+ if(gamble && depth> -5.){
+   // Break the coin's reflection into short highlights that follow the pool.
+   float radius=min(51.,(phone?912.:481.5)*deck.y*.133);
+   float spread=radius+.24*max(depth,0.);
+   float u=(p.x+6.*sin(.49*depth+t*3.)+3.*wave)/spread;
+   float band=.5+.5*cos(.75*depth+1.6*wave+.8*sin(p.x*.19+t*3.));
+   float beam=G(u)*exp(-max(0.,depth)/37.)*(1.+.14*cursor.z+.34*clock.z);
+   float fleck=pow(band,4.)*G(u*1.35);
+   rgb+=vec3(1.,.39,.015)*(.56*G(u*.65)*G(depth/42.)+beam*.48);
+   rgb+=vec3(1.,.84,.25)*beam*(.3+.32*band+1.08*fleck);
+ }
  rgb+=pink*(.36*G(depth/6.)+.28*G(depth/2.))+vec3(1.,.73,.94)*.85*G(depth/.79);
  // Composite over the HTML only where liquid or the blade graphic exists.
  float alpha=max(smoothstep(-13.,-1.,depth),smoothstep(0.,18.,point.y));
+ if(gamble)alpha=smoothstep(-6.,-.5,depth);
  if(splashing){
    float jetDepth=splash(side,beat,cursor.z);
    float pool=joinSurface(depth,jetDepth,10.);

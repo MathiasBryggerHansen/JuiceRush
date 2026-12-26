@@ -17,6 +17,7 @@ void main(){
  if(pass==1){
    bubbleData=orb;
    point=orb.xy+lens*orb.z;
+   if(deck.w==3.)point.x=orb.x+lens.x*orb.z/deck.y;
  }
  if(pass==2){
    float id=float(gl_InstanceID);
@@ -73,6 +74,27 @@ void main(){
    float wobble=1.+.059*sin(i*7.+t*9.);
    point=center+R*lens*vec2(wobble/deck.y,1./wobble);
    bubbleData=vec4(center,R,alpha);
+ }
+ if(pass==7){
+   // A few large bubbles escape either side of the coin. The finer fizz
+   // stays low in the pool, away from the action and its score.
+   float i=float(gl_InstanceID);
+   bool rising=i<10.;
+   float side=gl_InstanceID%2==0?1.:-1.;
+   float life=rising?fract(i*.1+clock.w*(.39+.031*side)):
+                     fract(rand(i+77.)+clock.w*(.31+.32*rand(i+11.)));
+   float width=(deck.z< -100.?912.:481.5)*deck.y;
+   float edge=min(.135*width,52.);
+   float dx=rising?side*mix(edge+6.,.165*width,rand(i+45.)):
+                   ((i-10.+rand(i+130.))/26.-.22)*.95*width;
+   float x=deck.x+(dx+3.5*sin(7.*life+i))/deck.y;
+   float height=rising?115.+30.*rand(i+91.):36.+14.*rand(i+83.);
+   float y=81.-height*life*(.7+.3*life);
+   float r=rising?3.5+5.4*rand(i+82.):1.6+3.8*rand(i+12.);
+   r=min(r,.018*width);
+   r*=(.73+.27*life)*(1.+.42*smoothstep(.92,1.,life));
+   point=vec2(x,y)+lens*r*vec2(1./deck.y,1.);
+   bubbleData=vec4(x,y,r,life);
  }
  if(pass==4 || pass==5){
    bool vibrate=pass==5;

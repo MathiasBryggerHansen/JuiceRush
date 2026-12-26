@@ -739,6 +739,7 @@
   & h3 { justify-content: center; }
   @media (orientation: portrait) { width: 84%; }
 }
+#game main.betting #console #controls #spin:has(> .treasure),
 #game main.overflow-mode #console #controls:has(.deck-water.rotor:not([hidden])) #spin:has(.icon.bolt) {
   & .icon { display: none; }
   & > span, & > small {
@@ -756,6 +757,45 @@
     top: 56%;
     font-size: min(6cqw, 15cqh);
     text-shadow: 0 0 .25em #320328, 0 .08em .12em #320328;
+  }
+}
+/* Let the pool lap over the foot of the coin. */
+#game #controls:has(#spin > .treasure) .deck-water {
+  z-index: 3;
+}
+#game main.betting #console #controls #spin:has(> .treasure) {
+  background: radial-gradient(ellipse 22% 48% at 22% 46%, #ffac1ba6, #ff660047 53%, transparent),
+    radial-gradient(ellipse 50% 70% at 60% 44%, #f000732b, transparent);
+  &::before {
+    content: '';
+    display: block;
+    position: absolute;
+    left: 22%;
+    top: 44%;
+    width: min(26cqw, 60cqh);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% calc(-50% + var(--bob, 0cqh));
+    box-shadow: 0 0 3cqh 1cqh #ffdf57, 0 0 10cqh 3cqh #ff8a00c9, 0 0 21cqh 4cqh #ff510078;
+    @media (orientation: portrait) {
+      box-shadow: 0 0 3cqh 1cqh #ffe47a, 0 0 8cqh 2cqh #ff8500cc;
+    }
+    pointer-events: none;
+  }
+  & > .treasure {
+    position: absolute;
+    left: 22%;
+    top: 44%;
+    width: min(30cqw, 69cqh);
+    translate: -50% calc(-50% + var(--bob, 0cqh));
+    clip-path: ellipse(44% 45% at 50% 50.5%);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & > .treasure { transition: transform .24s ease-out; }
+    &::before { transition: transform .24s ease-out; }
+    &:hover:enabled > .treasure, &:hover:enabled::before { transform: translateY(-8%) rotate(9deg); }
+    &:active:enabled > .treasure, &:active:enabled::before { transform: translateY(10%) rotate(-5deg); }
   }
 }
 

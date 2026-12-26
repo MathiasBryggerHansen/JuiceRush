@@ -128,6 +128,9 @@ export function waterline() {
 
 type Hover = { x: number; y: number; power: number; button: HTMLButtonElement }
 
+const rotor = { off: 0, spin: 1, recover: 2, gamble: 3 } as const
+type Rotor = keyof typeof rotor
+
 function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   const program = gl.createProgram()!
   for (const [type, source] of [
@@ -171,7 +174,9 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     gl.uniform1i(pass, kind)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
   }
-  return (age: number, origin: number, portrait: boolean, roll: number, blades: boolean, powered: boolean, reduced: boolean, recover: boolean) => {
+  return (age: number, origin: number, portrait: boolean, roll: number, instrument: Rotor, powered: boolean, reduced: boolean) => {
+    const blades = instrument !== 'off'
+    const recover = instrument === 'recover'
     const now = performance.now() / 1000
     const dt = Math.min(.09, now - last)
     last = now
@@ -198,12 +203,18 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     // Keep the 76-unit simulation at the foot of the deck even when the
     // controls stack. Correct the icon's aspect separately from the waves.
     const height = portrait ? 360 : 168
-    const eye = portrait ? 1072 : 1465
+    // Keep the eye under the wallet coin at 22% of the button width.
+    const eye = instrument === 'gamble' ? 1824 * (1 - .78 * (portrait ? .5 : .264)) : portrait ? 1072 : 1465
     const aspect = Math.max(portrait ? .4 : .65, gl.drawingBufferWidth / gl.drawingBufferHeight * height / 1824)
-    gl.uniform4f(deck, eye, aspect, 76 - height, recover ? 2 : Number(blades))
+    gl.uniform4f(deck, eye, aspect, 76 - height, rotor[instrument])
     gl.uniform4f(pressureSource, x, strength, pressure, roll >= 0 ? 0 : pump.button.disabled ? .52 : 1)
     gl.uniform4f(cursor, 1465 + (sx - eye) * aspect, 76 - (1 - sy) * height, hover, angle)
     const { data, drops, n } = sim(now, age, origin * 1824)
+    if (instrument === 'gamble') {
+      // Bob with the same wave the shader draws, independent of screen size.
+      const surface = data[Math.round(eye / dx) * 4]
+      spin.button.style.setProperty('--bob', `${(surface - 39) * 100 / 168}cqh`)
+    }
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 1, gl.RGBA, gl.FLOAT, data)
     gl.bufferData(gl.ARRAY_BUFFER, drops, gl.DYNAMIC_DRAW)
@@ -217,7 +228,8 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     if (phase < 1.3) particles(2, 710)
     if (phase > .48 && phase < 3.46) particles(3, 620)
     if (gold > 0) particles(6, 72)
-    if (hover > .01) particles(4, recover ? 72 : 34)
+    if (instrument === 'gamble') particles(7, 36)
+    else if (hover > .01) particles(4, recover ? 72 : 34)
     if (strength > .01) particles(5, 64)
     gl.disable(gl.BLEND)
   }
@@ -298,13 +310,15 @@ export class GlassWater {
     if (this.canvas.width !== width) this.canvas.width = width
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
-    const recover = this.spin.button.matches('.overflow-mode #spin:has(.icon.bolt)')
-    const blades = recover || roll >= 0 || this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
-    const powered = !recover && blades && this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin')
+    const { button } = this.spin
+    const instrument = roll >= 0 || button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)') ? 'spin'
+      : button.matches('.overflow-mode #spin:has(.icon.bolt)') ? 'recover'
+      : button.matches(':has(> .treasure)') ? 'gamble' : 'off'
+    const powered = instrument === 'spin' && button.matches('#game[data-powers]:not([data-powers=""]) #spin')
     this.canvas.classList.toggle('powered', powered)
-    this.canvas.classList.toggle('rotor', blades)
+    this.canvas.classList.toggle('rotor', instrument !== 'off')
     this.canvas.classList.toggle('whirling', roll >= 0)
-    this.draw(age, origin, portrait, roll, blades, powered, this.reduce.matches, recover)
+    this.draw(age, origin, portrait, roll, instrument, powered, this.reduce.matches)
     return true
   }
 }

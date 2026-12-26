@@ -127,6 +127,8 @@ try {
   assert.equal(await page.locator('#wager button').count(), 0)
   const { coinStake, coinReturn } = betQuote(g, 80)
   assert.match(await page.locator('#spin').innerText(), /\+37 score/i)
+  assert(await page.locator('#spin > .treasure').isVisible())
+  assert.equal(await page.locator('#spin .icon.bolt').count(), 0)
   assert.equal((await page.locator('#fixed-stake').innerText()).replace(/\s+/g, ' '),
     `Miss −${coinStake} coins Win ${coinReturn} coins · 330 juice`)
   await page.locator('.line').nth(3).hover()
@@ -468,6 +470,7 @@ try {
   assert(await page.locator('#wager').isHidden())
   await page.waitForSelector('.deck-water.rotor:visible')
   assert.match(await page.locator('#spin').innerText(), /Recover/i)
+  assert.equal(await page.locator('#spin > .treasure').count(), 0)
   assert.equal(await page.locator('#legend-bonus .droplet').count(), 3)
   await shot('forced')
   await page.reload()
