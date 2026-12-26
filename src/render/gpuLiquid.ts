@@ -3,8 +3,22 @@ import { cueNames, cueVector, type LiquidCue } from './liquidCue'
 import type { LiquidMode } from './liquidQuality'
 import solver from './flowStep.frag?raw'
 import integrate from './bubbleStep.frag?raw'
+import pumpJet from './pumpJet.glsl?raw'
 
 type GL = WebGL2RenderingContext
+interface JetTimeline {
+  cue: number
+  finish: number
+  pressureAt: (t: number) => { t: number; progress: number; phase: number; pulse: number }
+}
+
+export function setJet(gl: GL, pass: ReturnType<typeof compilePass>, timeline: JetTimeline, t: number) {
+  const now = timeline.pressureAt(t)
+  const prev = timeline.pressureAt(t - 1 / 60)
+  gl.uniform4f(pass.u('jet'), now.t, now.progress, now.phase, now.pulse)
+  gl.uniform4f(pass.u('previousJet'), prev.t, prev.progress, prev.phase, prev.pulse)
+  gl.uniform1f(pass.u('finishAt'), timeline.finish)
+}
 export const triangle = `#version 300 es
 void main(){
  vec2 p=vec2((gl_VertexID << 1)&2,gl_VertexID&2);
@@ -18,7 +32,10 @@ export function compilePass(gl: GL, vertex: string, fragment: string) {
     [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(kind)!
-    gl.shaderSource(shader, source.replace('#include <cueField>', cueNames + '\n' + field))
+    gl.shaderSource(
+      shader,
+      source.replace('#include <cueField>', cueNames + '\n' + field).replace('#include <pumpJet>', pumpJet),
+    )
     gl.compileShader(shader)
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
       throw Error(gl.getShaderInfoLog(shader) ?? 'Liquid shader')
@@ -53,12 +70,14 @@ flat out float row;
 out vec2 uv;
 void main(){
  int i=gl_InstanceID;
- float side=float(i>=textureSize(bodies,0).x/2);
+ float side=float(i>=(pump?14:textureSize(bodies,0).x/2));
  vec4 s=texelFetch(bodies,ivec2(i,0),0),shape=texelFetch(bodies,ivec2(i,1),0);
  float radius=shape.x*magnify;
  vec2 center=s.xy;
  row=-1.;
- if(pump){
+ if(pump && i>=28){
+   opacity=shape.z;
+ }else if(pump){
    vec2 d=abs(center-vec2(mix(231.,1624.,side),382.));
    opacity=.96*(1.-smoothstep(216.,290.,max(d.x,d.y)));
    radius*=.82+.24*power;
@@ -108,6 +127,9 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
   if (!gl.getExtension('EXT_color_buffer_float')) return
   const extent = pump ? [1862, 846] : [840, 452]
   const count = pump ? 28 : 144
+  // Keep the side chamber seeds and contacts separate from the deck spray.
+  const capacity = pump ? count + 56 : count
+  let active = count
   const bind = (unit: number, tex: WebGLTexture | null) => {
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, tex)
@@ -144,8 +166,8 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
   }
   trails.use()
   gl.uniform1i(trails.u('wake'), 1)
-  let bodies = target(count, 2, true),
-    next = target(count, 2, true)
+  let bodies = target(capacity, 2, true),
+    next = target(capacity, 2, true)
   let grid: Target[] = []
   let last = -1,
     accumulated = 0
@@ -156,6 +178,11 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
     }
   }
   function reset(initial: Float32Array) {
+    active = count
+    if (pump) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bodies.fbo)
+      gl.clearBufferfv(gl.COLOR, 0, new Float32Array(4))
+    }
     bind(6, bodies.tex)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, count, 2, gl.RGBA, gl.FLOAT, initial)
     clear()
@@ -186,8 +213,16 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
     gl.uniform1i(step.u('pass'), pass)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  function advance(mode: LiquidMode, time: number, power: number, impulse: number, cue?: LiquidCue) {
+  function advance(
+    mode: LiquidMode,
+    time: number,
+    power: number,
+    impulse: number,
+    cue?: LiquidCue,
+    jets?: JetTimeline,
+  ) {
     prepare(mode)
+    active = jets ? capacity : count
     const params = cueVector(cue)
     const magnify = cue?.kind === 'challenge' ? 1.38 : cue?.kind === 'upgrade' ? 1.22 : 1
     for (const p of [trails, bubbles]) {
@@ -210,10 +245,12 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
         gl.uniform1f(p.u('time'), time - accumulated)
         gl.uniform1f(p.u('power'), power)
         gl.uniform1f(p.u('impulse'), impulse)
+        if (jets && p !== trails) setJet(gl, p, jets, time - accumulated + jets.cue)
+        else if (p === step && pump) gl.uniform4f(p.u('jet'), 0, 0, 0, 0)
       }
       move.use()
       gl.uniform1i(move.u('flowing'), Number(!!velocity))
-      gl.viewport(0, 0, count, 2)
+      gl.viewport(0, 0, active, 2)
       gl.bindFramebuffer(gl.FRAMEBUFFER, next.fbo)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       const old = bodies
@@ -229,7 +266,7 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
       gl.uniform1f(trails.u('seam'), pump ? 0 : velocity.w * 0.5)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, active)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.disable(gl.BLEND)
       step.use()
@@ -259,7 +296,7 @@ export function gpuLiquid(gl: GL, pump: boolean, film: string) {
     gl.uniform1f(bubbles.u('power'), power)
     gl.uniform3fv(bubbles.u(pump ? 'juice[0]' : 'dye'), dye)
     if (hitAge) gl.uniform3fv(bubbles.u('hitAge'), hitAge)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, active)
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0)

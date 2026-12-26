@@ -2,6 +2,8 @@
 precision highp float;
 uniform highp sampler2D velocity;
 uniform float flowing,t,power,cue,finishAt,drainAt,reelX;
+uniform float legendary;
+#include <pumpJet>
 uniform int spray;
 layout(location=0) in vec4 data;
 layout(location=1) in vec3 shape;
@@ -48,6 +50,16 @@ void main(){
    if(opacity<.004||info.z<.65){gl_Position=vec4(2.,2.,0.,1.);return;}
  }
  if(flowing>.5 && row<0.)info.xy+=texture(velocity,info.xy/vec2(1862.,846.)).xy*.041;
+ if(legendary<.5 && row<0. && abs(info.y-715.)<96. && jetFade()>0.){
+   Jet j=jetShape(info.xy,jet);
+   float gap=jetDistance(j)-info.z;
+   if(gap<24.){
+     vec2 n=jetNormal(j,sign(info.x-931.));
+     info.xy+=n*jetFade()*max(0.,3.-gap);
+     // A rising speck passes behind the stream before emerging on top.
+     opacity*=mix(1.,smoothstep(1.,10.,length(j.delta)),jetFade());
+   }
+ }
  uv=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.14;
  vec2 p=info.xy+uv*info.z*vec2(squash,1./squash);
  gl_Position=vec4(2.*p/vec2(1862.,846.)-1.,0.,1.);

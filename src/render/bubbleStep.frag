@@ -4,14 +4,50 @@ precision highp sampler2D;
 uniform sampler2D bodies, fluid;
 uniform vec2 extent;
 uniform float time, power, impulse, dt;
+uniform float finishAt;
 uniform bool pump, flowing;
 out vec4 state;
 #include <cueField>
+#include <pumpJet>
+// Each bead keeps its position and velocity in row zero and its optical
+// properties in row one. Recycle only after it has left the panel.
+void deckBead(int i,vec4 s){
+ float id=float(i-28);
+ float side=mod(id,2.)*2.-1.;
+ float bank=mod(floor(id*.5),2.)*2.-1.;
+ float seed=fract(id*.618034);
+ float r=2.+5.8*seed*seed;
+ vec2 p=s.xy,v=s.zw;
+ float x=abs(p.x-931.)-205.;
+ if(s.x==0. || x>680. || x< -20. || abs(p.y-715.)>90.){
+   x=s.x==0.?fract(floor(id*.25)*.38197+seed*.25)*610.:0.;
+   p=vec2(931.+side*(205.+x),715.+bank*(19.+22.*seed));
+   v=vec2(side*130.,0.);
+ }
+ vec2 flow=flowing?texture(fluid,p/extent).xy:vec2(0.);
+ float returnFlow=3.*(715.+bank*(31.+15.*seed)-p.y);
+ vec2 drift=vec2(side*(148.+86.*seed),returnFlow+14.*sin(time*6.+id));
+ v+=dt*7.*(drift+.56*flow-v);
+ p+=dt*v;
+ Jet j=jetShape(p,jet);
+ float gap=jetDistance(j)-r;
+ float fade=jetFade();
+ if(gap<22. && fade>0.){
+   vec2 n=jetNormal(j,side);
+   float push=wallSpeed(p,j)-dot(v,n);
+   v+=n*max(0.,push)*fade*bellJet(max(0.,gap)/12.);
+   p+=n*max(0.,1.-gap)*fade;
+ }
+ float a=fade*smoothstep(0.,45.,x-j.tail)*smoothstep(-36.,12.,j.tip-x)
+             *(1.-smoothstep(66.,82.,abs(p.y-715.)));
+ state=gl_FragCoord.y<1.?vec4(p,v):vec4(r,seed,a,1.+.08*sin(id+time*8.));
+}
 void main(){
- int i=int(gl_FragCoord.x), count=textureSize(bodies,0).x;
+ int i=int(gl_FragCoord.x), count=pump?28:textureSize(bodies,0).x;
  int halfCount=count/2, start=i<halfCount?0:halfCount;
  float j=float(start>0);
  vec4 s=texelFetch(bodies,ivec2(i,0),0), shape=texelFetch(bodies,ivec2(i,1),0);
+ if(i>=count){deckBead(i,s);return;}
  vec2 p=s.xy,v=s.zw;
  float r=shape.x,seed=shape.y,z=shape.z,t=time;
  if(gl_FragCoord.y>1.){

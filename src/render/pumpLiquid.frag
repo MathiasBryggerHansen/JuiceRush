@@ -1,10 +1,11 @@
 #version 300 es
 precision highp float;
 uniform float t,power,finishAt,scale,beat;
+#include <pumpJet>
 uniform float legendary;
 uniform float flowing;
+uniform vec4 trailingJet;
 uniform highp sampler2D velocity;
-uniform vec3 juice[3];
 out vec4 frag;
 #define S smoothstep
 #define TAU 6.2831853
@@ -32,11 +33,39 @@ vec3 chroma(float u){
 void main(){
  vec2 p=gl_FragCoord.xy/scale;
  vec4 current=vec4(0.);
+ float foamTrail=0.;
+ vec3 foamInk=vec3(0.);
  if(flowing>.5){
    current=texture(velocity,p/vec2(1862.,846.));
    vec2 drift=current.xy*(.035+.019*power);
    // Refract the base pattern without moving the cabinet masks or fruit.
    p-=drift*vec2(1.,.68);
+ }
+ if(legendary<.5 && abs(gl_FragCoord.y/scale-715.)<88. && jet.x>2.88){
+   vec2 point=gl_FragCoord.xy/scale;
+   Jet j=jetShape(point,jet);
+   foamInk=jetInk(point.x-931.,j.u/max(1.,j.tip),j.pulse);
+   float gap=jetDistance(j);
+   // The glass also samples inside the jet. Taper refraction to zero
+   // across the centerline so the two sides meet without a seam.
+   vec2 n=jetNormal(j,sign(point.x-931.))*S(-max(1.,j.radius),0.,gap);
+   float push=jetFade()*bellJet(max(0.,gap)/32.);
+   // Displace the surface texture around the stream. The grid transports
+   // the disturbed dye after contact, including when a pulse has passed.
+   p-=n*push*j.radius*.52;
+   if(flowing>.5){
+     p-=jetFade()*current.xy*vec2(.036,.054);
+     foamTrail=smoothstep(.45,1.28,current.z)*(1.-S(.88,1.55,t-finishAt));
+   }else{
+     // Without a pressure grid, sample the outline a short time earlier
+     // for the roll of water returning behind the crest.
+     Jet trail=jetShape(point,trailingJet);
+     float curl=trail.pulse*bellJet((jetDistance(trail)-6.)/16.)*jetFade();
+     float speed=wallSpeed(point,j);
+     p-=n*(push*speed*.048-10.*curl);
+     foamTrail=push*abs(speed)/650.+curl;
+   }
+   p.y=max(p.y,619.);
  }
  if(legendary>.5 && p.x>460. && p.x<1400. && p.y>155. && p.y<618.){frag=vec4(0.);return;}
  vec2 v=(p-vec2(931.,383.))/421.;
@@ -122,5 +151,6 @@ void main(){
    float gleam=length(vec2(dFdx(current.z),dFdy(current.z)));
    col+=lightcol*(.084*current.z+.3*min(1.,gleam*26.));
  }
+ col+=foamTrail*(.32*foamInk+.045+.11*col);
  frag=vec4(col,1.);
 }

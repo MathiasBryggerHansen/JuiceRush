@@ -205,8 +205,23 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
   // instance IDs on the GPU.
   const spray = new Float32Array(specs.slice(0, 1590).flat())
   const largeBubbles = gpu ? undefined : bubblePath(seq, specs)
-  function show(t: number) {
+  // Tier hits and the rise track share a beat grid ending at the bonus downbeat.
+  const accents = new Map<number, number>()
+  seq.hits.forEach((hits, row) => {
+    for (const h of hits) accents.set(round((seq.finish - h) / seq.beat), row)
+  })
+  function pressureAt(t: number) {
     const progress = clamp((t - 2.52) / (seq.finish - 2.52))
+    const beatsLeft = (seq.finish - t) / seq.beat
+    const beat = max(0, Math.ceil(beatsLeft - 1e-6))
+    const phase = clamp(beat - beatsLeft)
+    const pulseRow = accents.get(beat) ?? -1
+    const strength = beat === 0 ? 1.15 : pulseRow >= 0 ? 1 : 0.55
+    const pulse = strength * ramp((t - 2.88) / 0.32) * ramp(phase / 0.09) * (1 - ramp((phase - 0.8) / 0.2))
+    return { t, progress, phase, pulse, pulseRow }
+  }
+  function show(t: number) {
+    const pressureBeat = pressureAt(t)
     const hitAge: number[] = [],
       stage: number[] = [],
       upcoming: number[] = [],
@@ -222,15 +237,15 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
     const pressure = seq.rows.map(
       (r, i) => r.from + seq.hits[i].reduce((v, h) => v + ramp((t - h + 0.08) / 0.37), 0),
     )
-    const power = clamp(0.025 + 0.38 * progress + (0.6 * max(...pressure)) / 5)
+    const power = clamp(0.025 + 0.38 * pressureBeat.progress + (0.6 * max(...pressure)) / 5)
     while (hitAge.length < 3) {
       hitAge.push(20)
       stage.push(0)
       upcoming.push(0)
     }
-    return { t, progress, power, levels, stage, upcoming, hitAge }
+    return { ...pressureBeat, power, levels, stage, upcoming, hitAge }
   }
-  function particles(state: ReturnType<typeof show>, light: boolean) {
+  function particles(state: Pick<ReturnType<typeof show>, 't' | 'power' | 'hitAge'>, light: boolean) {
     const { t, power, hitAge } = state,
       u = t - seq.cue
 
@@ -347,8 +362,12 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
     }
     return new Float32Array(drops.concat(carriers).flat())
   }
-  function score(context: Brush, panel: number, s: ReturnType<typeof show>) {
-    const { t, levels, progress, hitAge, power } = s
+  function score(
+    context: Brush,
+    panel: number,
+    s: Pick<ReturnType<typeof show>, 't' | 'levels' | 'progress' | 'hitAge'>,
+  ) {
+    const { t, levels, progress, hitAge } = s
     const visible = ramp((t - 2.88) / 0.32) * (1 - ramp((t - seq.drain + 0.3) / 0.26))
     if (visible < 0.003) return
     const won = t >= seq.finish
@@ -356,26 +375,6 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
     const crest = bell((t - seq.finish - 0.135) / 0.12)
     if (panel === 0) title(c, won ? 'POWER UP!' : 'PUMP', 931, 80, won ? 79 + 6 * crest : 80, won, visible)
     if (panel === 4) {
-      c.save()
-      c.globalAlpha = visible
-      for (const sign of [-1, 1]) {
-        for (let i = 0; i < 26; i++) {
-          const x = 931 + sign * (241 + (25 - i) * 19)
-          const col = 'hsl(' + ((214 + sign * 96 + i * 7 + power * 101) % 360) + ' 96% 64%)'
-          const on = i < 26 * progress,
-            dy = 11 + (3 + 5 * power) * (1 + sin(7 * t + i * 0.38))
-          c.beginPath()
-          c.strokeStyle = on ? col : '#c6cff455'
-          c.lineWidth = 7
-          c.lineCap = 'round'
-          c.shadowBlur = on ? 10 : 0
-          c.shadowColor = col
-          c.moveTo(x - 6, 715 + dy)
-          c.lineTo(x + 6, 715 - dy)
-          c.stroke()
-        }
-      }
-      c.restore()
       title(c, won ? 'REEL ' + (reel + 1) : min(99, round(progress * 100)) + '%', 931, 703, 60, won, visible)
       c.save()
       c.globalAlpha = visible
@@ -418,5 +417,5 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
       c.restore()
     }
   }
-  return { show, particles, score, initial, spray }
+  return { show, particles, score, initial, spray, pressureAt }
 }

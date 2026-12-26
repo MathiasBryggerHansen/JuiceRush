@@ -63,6 +63,52 @@ try {
         } else if (!changed(yes.grid, no.grid) || !changed(yes.bodies, no.bodies))
           throw Error('Broken two-way feedback ' + mode)
       }
+      if (pump) {
+        // Hold the rest of the scene fixed. Only the moving stream boundary
+        // changes, and no display shader runs during these measurements.
+        gl.drawArraysInstanced = wake
+        function pulseRun(mode, strength, w, h) {
+          sim.reset(init)
+          const jets = {
+            cue: 4,
+            finish: 8,
+            pressureAt(t) {
+              const phase = (t - 4.2) / 0.45
+              return { t, progress: 0.9, phase, pulse: phase > 0 && phase < 1 ? strength : 0 }
+            },
+          }
+          const snapshots = []
+          for (let frame = 0; frame <= 41; frame++) {
+            sim.advance(mode, frame / 60, 0.5, 0, undefined, jets)
+            if ([20, 25, 41].includes(frame)) {
+              snapshots.push({
+                beads: read(6, 84, 2).slice(28 * 4, 84 * 4),
+                grid: mode === 'light' ? null : read(4, w, h),
+              })
+            }
+          }
+          return snapshots
+        }
+        for (const mode of ['ultra', 'high', 'light']) {
+          const [w, h] = mode === 'ultra' ? [448, 204] : [224, 102]
+          const on = pulseRun(mode, 1, w, h)
+          const off = pulseRun(mode, 0, w, h)
+          let lift = 0
+          for (let i = 1; i < on[1].beads.length; i += 4) {
+            lift = Math.max(lift, Math.abs(on[1].beads[i] - 715) - Math.abs(off[1].beads[i] - 715))
+          }
+          if (lift < 3) throw Error('Stream did not lift beads in ' + mode)
+          if (mode === 'light') continue
+          const delta = (k, channel, x, y) => {
+            const i = 4 * (Math.floor(y * h / 846) * w + Math.floor(x * w / 1862)) + channel
+            return on[k].grid[i] - off[k].grid[i]
+          }
+          // Sample the same column as the pulse enters and leaves it.
+          const spread = (k) => delta(k, 1, 1385, 747) - delta(k, 1, 1385, 683)
+          if (spread(0) < 10 || spread(1) > -10) throw Error('Missing stream displacement or return flow')
+          if (delta(2, 2, 1385, 747) < 0.01) throw Error('Wake vanished with the pulse')
+        }
+      }
       return pump ? 'PUMP' : 'SPIN'
     }, pump)
     console.log(result, 'passed all three profiles')

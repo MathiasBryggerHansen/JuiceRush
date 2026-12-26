@@ -4,10 +4,12 @@ precision highp sampler2D;
 uniform sampler2D fluid, pressure;
 uniform vec2 extent;
 uniform float time, power, impulse, dt;
+uniform float finishAt;
 uniform bool pump;
 uniform int pass;
 out vec4 nextState;
 #include <cueField>
+#include <pumpJet>
 float gaussian(vec2 d){return exp(-dot(d,d));}
 void main(){
  vec2 grid=vec2(textureSize(fluid,0)), cell=1./grid;
@@ -34,10 +36,10 @@ void main(){
    float ink=0.;
    if(pump){
      // Inward jets at the deck feed the two rising columns.
-     float jet=exp(-pow(abs(y-715.)/85.,2.));
-     force=vec2(-dir*jet*188.+78.*sin(y*.022+3.1*t)*ribbon,-34.-ribbon*186.);
+     float inlet=exp(-pow(abs(y-715.)/85.,2.));
+     force=vec2(-dir*inlet*188.+78.*sin(y*.022+3.1*t)*ribbon,-34.-ribbon*186.);
      force*=.58+.74*power+.43*impulse;
-     ink=(jet*.42+ribbon*.5)*(.5+power);
+     ink=(inlet*.42+ribbon*.5)*(.5+power);
      vec2 d=(p-vec2(931.,383.))/212.;
      force+=impulse*480.*d*gaussian(d*.63);
    }else{
@@ -55,6 +57,19 @@ void main(){
    }
    v=mix(state.xy,force,1.-exp(-dt*(pump?3.5:2.6)));
    float density=state.z*exp(-dt*1.8)+dt*ink;
+   if(pump && cue.x<.5 && jetFade()>0. && abs(y-715.)<110.){
+     Jet j=jetShape(p,jet);
+     float gap=jetDistance(j);
+     if(abs(gap)<56.){
+       vec2 n=jetNormal(j,dir);
+       float speed=wallSpeed(p,j);
+       float contact=jetFade()*bellJet(gap/22.);
+       // Match normal velocity at the moving wall before pressure projection.
+       // Outward drag along the surface rolls the displaced water into eddies.
+       v+=contact*(n*(speed-dot(v,n))+.44*j.pulse*vec2(dir*330.,0.));
+       density+=dt*jetFade()*bellJet((gap-7.)/8.)*abs(speed)*.043;
+     }
+   }
    nextState=vec4(v,clamp(density,0.,1.4),state.w*.84);
    return;
  }

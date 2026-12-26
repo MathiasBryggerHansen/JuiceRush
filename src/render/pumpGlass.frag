@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 uniform float t, power, finishAt, cue;
-uniform vec3 juice[3];
+#include <pumpJet>
 uniform vec3 hitAge; uniform float reelX;
 uniform float drainAt;
 uniform sampler2D field;
@@ -17,6 +17,40 @@ float box(vec2 p,vec2 size,float r){
  return min(max(a.x,a.y),0.)+length(max(a,0.))-r;
 }
 vec3 chroma(float u){vec3 tone=clamp(abs(fract(u+vec3(0.,2./3.,1./3.))*6.-3.)-1.,0.,1.);return .025+.975*pow(tone,vec3(1.34));}
+// Both jets grow away from the pressure readout. After the last hit the
+// trailing ends catch up with the tips, leaving the reel result clear.
+vec3 pressureJet(vec3 back, vec2 q, vec2 uv, vec2 res){
+ float alpha=jetFade();
+ if(alpha<=0. || abs(q.y)>75.) return back;
+ Jet j=jetShape(q+vec2(931.,715.),jet);
+ float side=sign(q.x);
+ float u=j.u, phase=j.phase, r=j.radius, pulse=j.pulse;
+ float dist=jetDistance(j);
+ if(dist>22.) return back;
+ vec3 ink=jetInk(side,u/max(j.tip,1.),pulse);
+ vec3 halo=(.34+.31*pulse)*ink*g(max(0.,dist)/13.);
+ float aa=.95/scale;
+ if(dist>aa) return back+alpha*halo;
+
+ // A rounded cross section refracts the moving field. The curved surface
+ // reflects a broad strip of light and a sharper glint on the leading drop.
+ vec2 xy=j.delta/max(1.,r);
+ float z=sqrt(max(0.,1.-dot(xy,xy)));
+ float slope=.23*cos(phase)+.15*cos(1.63*phase+.86*t)-.033*sin(.011*u-2.7*t);
+ vec3 n=normalize(vec3(xy.x-slope*xy.y*S(6.,10.,r)*(1.-j.bulge),xy.y,z));
+ vec3 ray=reflect(vec3(0.,0.,-1.),n);
+ vec2 bend=vec2(side,1.)*n.xy*r*(.6+1.25*(1.-z));
+ vec3 under=texture(field,uv-bend/res).rgb;
+ vec3 reflected=texture(field,uv+vec2(side,1.)*ray.xy*33./res).rgb;
+ float rim=pow(1.-z,2.);
+ float strip=g((n.y+.58+.07*sin(phase))*10.)*(.46+.54*g(n.x*3.));
+ float spot=pow(max(0.,dot(n,normalize(vec3(.38,-.47,.8)))),90.);
+ vec3 glass=ink*(.39+.48*z)+under*(.14+.15*z)*(.38+.62*ink)+reflected*(.13+.47*rim);
+ glass+=mix(ink,vec3(1.),.53)*(.72*g((n.y-.77)*8.)+1.12*rim);
+ glass+=vec3(.95,.99,1.)*(strip+1.45*spot+.2*g((n.y+.43)*3.));
+ glass+=pulse*(.38*ink+vec3(.09))*(.38+.65*z);
+ return mix(back+alpha*halo,glass,alpha*(1.-S(-aa,aa,dist)));
+}
 void main(){
  vec2 p=vec2(gl_FragCoord.x/scale,846.-gl_FragCoord.y/scale), res=vec2(1862.,846.);
 
@@ -50,6 +84,23 @@ void main(){
  float front=g(level*4.);
  vec3 shock=vec3(0.);
  vec2 offset=vec2(0.);
+ // The swell reaches the growing tip in three quarters of a beat. Its
+ // wake pushes the background and bubbles, then climbs the side panes.
+ vec2 pumpPulse=jet.zw;
+ float crest=565.*jet.y*pumpPulse.x/.74;
+ float wake=0.;
+ if(legendary<.5 && pumpPulse.y>0.){
+  if(bottom){
+   float dx=abs(q.x)-205.-crest;
+   wake=pumpPulse.y*g(dx/86.)*S(165.,235.,abs(q.x));
+  }else if(side && !middle){
+   float rise=(pumpPulse.x-.64)*1400.;
+   float dy=q.y-235.+rise-.0015*q.x*q.x;
+   wake=pumpPulse.y*g(dy/85.);
+   offset.y+=15.*wake;
+  }
+  if(wake>0.) tone=mix(tone,jetInk(p.x-931.,1.,wake),min(wake,1.));
+ }
  for(int i=0;i<3;i++){
   float dt=hitAge[i];
   if(dt>0.&&dt<1.){
@@ -62,7 +113,7 @@ void main(){
  }
  float l=S(.0,.32,u)*(1.-S(drainAt+.50,drainAt+1.03,t));
  float track=fract(phase-.65*t);
- float flux=.39+.33*power+.28*sin(12.566*track)+.38*bounce;
+ float flux=.39+.33*power+.28*sin(12.566*track)+.38*bounce+.92*wake;
  float spark=g((track-.5)*17.)+.32*g((track-.77)*20.);
  if(edge>0.||level<-.25||l<=0.){frag=vec4(0.);return;}
  vec2 uv=p/res;
@@ -77,12 +128,16 @@ void main(){
  liquid+=blur*.042;
  liquid+=vec3(.69,.85,.98)*(.065*g((v.x+.29*v.y+.59)*8.)+.085*g((v.x+.29*v.y+.43)*29.));
  liquid+=shock*(.20+.38*power);
+ liquid+=wake*(bottom?.06:.24)*(liquid+.37*tone);
  if(legendary>.5){
   float lum=dot(liquid,vec3(.58,.8,.41));
   liquid=vec3(.12,.001,.012)+vec3(1.47,.26,.014)*lum+vec3(.6,.81,.083)*max(0.,lum-.48)*1.8+vec3(.59,.63,.77)*max(0.,lum-1.);
  }
  if(bottom && legendary>.5)liquid*=.23+.77*S(240.,558.,abs(p.x-931.));
- else if(bottom)liquid*=1.-.52*g((p.y-712.)/43.)*S(2.64,3.01,t)*(1.-S(drainAt-.32,drainAt+.01,t));
+ else if(bottom){
+  liquid*=1.-.52*g((p.y-712.)/43.)*S(2.64,3.01,t)*(1.-S(drainAt-.32,drainAt+.01,t));
+  liquid=pressureJet(liquid,q,uv,res);
+ }
  if(top)liquid*=1.-.84*g((p.x-931.)/306.);
  if(middle)liquid*=1.-.24*g((p.y-535.)/32.);
  vec3 col=liquid;

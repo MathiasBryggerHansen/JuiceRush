@@ -1,6 +1,6 @@
 import particle from './pumpSpray.vert?raw'
 import type { Texture } from 'pixi.js'
-import { gpuLiquid, compilePass, triangle } from './gpuLiquid'
+import { gpuLiquid, compilePass, setJet, triangle } from './gpuLiquid'
 import { LiquidQuality, requestedLiquid } from './liquidQuality'
 import { pumpMotion } from './pumpMotion'
 import { legendaryMotion } from './legendaryMotion'
@@ -132,6 +132,9 @@ export function pumpGlass() {
     if (gl.isContextLost()) return
     const legendary = 'targets' in seq
     const motion = legendary ? legendaryMotion(seq, tiers[0], !!sim) : pumpMotion(seq, !!sim)
+    const jets = 'pressureAt' in motion
+      ? { cue: seq.cue, finish: seq.finish, pressureAt: motion.pressureAt }
+      : undefined
     sim?.reset(motion.initial)
     if (motion.spray) {
       gl.bindBuffer(gl.ARRAY_BUFFER, seeds)
@@ -161,19 +164,25 @@ export function pumpGlass() {
         const pulse = hitAge.reduce((sum, h) => sum + 0.24 * Math.exp(-(((h - 0.08) / 0.14) ** 2)), 0)
         const hold = Math.exp(-(((t - seq.finish + 0.38) / 0.235) ** 2))
         const push = Math.exp(-(((t - seq.finish - 0.11) / 0.17) ** 2))
-        const surge = legendary
-          ? 0.48 * (0.5 + 0.5 * Math.cos((Math.PI * 2 * (t - seq.finish)) / beat)) ** 4
-          : 0
+        const surge = 'pulse' in state
+          ? 0.65 * state.pulse * Math.exp(-(((state.phase - 0.74) / 0.13) ** 2))
+          : 0.48 * (0.5 + 0.5 * Math.cos((Math.PI * 2 * (t - seq.finish)) / beat)) ** 4
         sim.advance(
           quality.mode,
           t - seq.cue,
           power,
           pulse - 0.73 * hold + 1.4 * push + surge,
           legendary ? { kind: 'legendary', phase: state.progress, strength: power } : undefined,
+          jets,
         )
       }
       for (const prog of [fluid, ball, lens]) {
         prog.use()
+        if (jets && 'pulseRow' in state) {
+          setJet(gl, prog, jets, t)
+          gl.uniform1i(prog.u('fruitCount'), state.levels.length)
+          gl.uniform1i(prog.u('pulseRow'), state.pulseRow)
+        }
         for (const [tag, n] of Object.entries({
           t,
           power,
@@ -198,6 +207,10 @@ export function pumpGlass() {
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, water)
       fluid.use()
+      if (jets && (!sim || quality.mode === 'light')) {
+        const trail = jets.pressureAt(t - 0.1)
+        gl.uniform4f(fluid.u('trailingJet'), trail.t, trail.progress, trail.phase, trail.pulse)
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, withBubbles)
       gl.blitFramebuffer(

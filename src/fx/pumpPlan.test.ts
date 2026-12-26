@@ -30,6 +30,23 @@ it.each(arrangements.map((_, i) => i + 1))('matches the rise and bonus handoff o
   }
 })
 
+it('sends a stronger pulse on tier hits and lets the final pulse finish at the rise tempo', () => {
+  const { plan } = setup([0, 0, 124, 0, 0, 0], 0.6)
+  const { show } = pumpMotion(plan, true)
+  const first = plan.hits[0][0]
+  const hit = show(first + 0.37 * plan.beat)
+  const between = show(first + 1.37 * plan.beat)
+  expect(hit.phase).toBeCloseTo(0.37)
+  expect(between.phase).toBeCloseTo(hit.phase)
+  expect(between.pulseRow).toBe(-1)
+  expect(between.pulse).toBeGreaterThan(0)
+  expect(hit.pulse).toBeGreaterThan(between.pulse)
+  const final = show(plan.finish + 0.74 * plan.beat)
+  expect(final.phase).toBeCloseTo(0.74)
+  expect(final.pulse).toBeGreaterThan(hit.pulse)
+  expect(show(plan.finish + 1.1 * plan.beat).pulse).toBe(0)
+})
+
 it('reveals exactly the tiers purchased and shows the actual juice savings', () => {
   const { plan, wheel, moves } = setup([130, 112, 123, 128, 124, 115])
   const { show } = pumpMotion(plan)
@@ -39,6 +56,7 @@ it('reveals exactly the tiers purchased and shows the actual juice savings', () 
     expect(plan.hits[i]).toHaveLength(move.gained)
     for (const t of plan.hits[i]) {
       expect(show(t).levels[i]).toBe(show(t - 0.001).levels[i] + 1)
+      expect(show(t + 0.5 * plan.beat).pulseRow).toBe(i)
     }
     expect(show(plan.finish).levels[i]).toBe(wheel.tiers[slot(wheel, move.row)])
   }
