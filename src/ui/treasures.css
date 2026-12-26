@@ -38,20 +38,6 @@
 #cost > div span {
   gap: 0.1em;
 }
-.reel.upgraded::before {
-  inset-block: max(1px, 0.12cqw);
-  border: clamp(1px, 0.12cqw, 2px) solid #e8ba60;
-  border-radius: max(4px, 0.45cqw);
-}
-.gauge.upgraded .rank {
-  margin: 0 0.44cqw 0.6cqw 0;
-}
-#game #board:has(.reel.upgraded:first-child) {
-  border-top-left-radius: 0.45cqw;
-}
-#game #board:has(.reel.upgraded:last-child) {
-  border-top-right-radius: 0.45cqw;
-}
 #modal .forge strong {
   display: flex;
   align-items: center;

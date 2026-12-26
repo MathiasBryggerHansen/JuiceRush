@@ -195,6 +195,10 @@
   font-size: 0.96cqw;
 }
 .hold[aria-pressed='true'] .icon { color: inherit; }
+/* Hover replaces the price icon. Keep the click target on the stable button. */
+.hold > * {
+  pointer-events: none;
+}
 .hold.can-juice {
   color: #eeffff;
   border-color: #71dcea;
