@@ -1,4 +1,5 @@
 import { pumpGlass } from './pumpGlass'
+import { winStreams } from './winStreams'
 import type { PumpPlan } from '../fx/pumpPlan'
 import type { LegendaryPlan } from '../fx/challenge'
 import type { Texture } from 'pixi.js'
@@ -1007,15 +1008,8 @@ export class Displays {
           g.fillStyle = '#090728'
           g.fillRect(0, 0, w, h)
           flare(g, w / 2, h, h * 1.8, ink, 0.18 + pulse * 0.19)
-          caption(g, label, w / 2, h * 0.61, Math.min(h * 0.36, w * 0.086) * scale, w * 0.71, ink)
-          for (const sign of [-1, 1]) {
-            for (let k = 0; k < 8; k++) {
-              const x = w * (0.5 + sign * (0.38 + k * 0.011))
-              const a = h * (0.05 + (0.08 + 0.09 * pulse) * (0.5 + 0.5 * cos(k * 0.9 - time * 10)))
-              g.fillStyle = k < count ? ink : '#907bbc77'
-              g.fillRect(x, h / 2 - a, w * 0.006, a * 2)
-            }
-          }
+          winStreams(g, w, h, phone, position, count, colors[hit.fruit])
+          caption(g, label, w / 2, h * 0.61, Math.min(h * 0.36, w * 0.086) * scale, w * 0.63, ink)
           tide(g, w, h * 0.34, h * 0.66, 0.96)
           rim(g, w, h)
           return
@@ -1027,22 +1021,8 @@ export class Displays {
         shade.addColorStop(0.765, '#09072800')
         g.fillStyle = shade
         g.fillRect(0, 0, w, h)
-        caption(g, label, w / 2, h * 0.62, h * 0.4 * scale, w * 0.35, ink)
-        for (const sign of [-1, 1]) {
-          g.save()
-          g.lineCap = 'round'
-          g.lineWidth = w * 0.002
-          for (let i = 0; i < 21; i++) {
-            const x = w * (0.5 + sign * (0.174 + i * 0.0028))
-            const len = h * (0.04 + (0.045 + 0.12 * pulse) * (0.5 + 0.5 * cos(i * 0.55 - time * 9)))
-            g.strokeStyle = i < count * 3 ? 'hsl(' + (187 + i * 5 + time * 44) + ' 100% 70%)' : '#ffffff41'
-            g.beginPath()
-            g.moveTo(x - w * 0.002, h * 0.5 + len)
-            g.lineTo(x + w * 0.002, h * 0.5 - len)
-            g.stroke()
-          }
-          g.restore()
-        }
+        winStreams(g, w, h, phone, position, count, colors[hit.fruit])
+        caption(g, label, w / 2, h * 0.62, h * 0.4 * scale, w * 0.31, ink)
       }
       if (phone) rim(g, w, h)
     })
