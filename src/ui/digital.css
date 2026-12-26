@@ -190,6 +190,9 @@
     text-shadow: 0 .1em .12em #370409, 0 0 .38em #ff6700;
   }
 }
+#game[data-powers] main #console #controls:has(.deck-water.phoenix.whirling) #spin-area #spin > span {
+  left: 63%;
+}
 @keyframes spin-polish {
   0%, 27% { background-position: 100% 0, 0 0; }
   72%, 100% { background-position: 0 0, 0 0; }

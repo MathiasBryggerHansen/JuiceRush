@@ -305,13 +305,15 @@ export class GlassWater {
     if (this.canvas.width !== width) this.canvas.width = width
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
-    const wings = roll < 0 && !!art(phoenix).naturalWidth &&
-      this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin:not(.alt, .pump-preview, .busy):has(.icon.spin)')
+    // Keep ownership of the powered label while the vortex covers the deck.
+    // Busy also spans the lead-in and payout, outside the reel animation.
+    const wings = !!art(phoenix).naturalWidth &&
+      this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin:not(.alt, .pump-preview):has(.icon.spin)')
     const blades = roll >= 0 || (!wings && this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)'))
     this.canvas.classList.toggle('phoenix', wings)
     this.canvas.classList.toggle('rotor', blades)
     this.canvas.classList.toggle('whirling', roll >= 0)
-    this.draw(age, origin, portrait, roll, blades, wings)
+    this.draw(age, origin, portrait, roll, blades, wings && roll < 0)
     return true
   }
 }

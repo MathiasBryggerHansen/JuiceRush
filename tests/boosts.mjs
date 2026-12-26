@@ -105,6 +105,8 @@ try {
   assert.match(await banner.innerText(), /active/i)
   await page.waitForSelector('.deck-water.phoenix')
   await page.click('#spin')
+  await page.waitForSelector('#spin.busy')
+  assert.equal(await page.locator('#spin').evaluate(button => getComputedStyle(button, '::before').display), 'none')
   await page.click('#skip')
   await page.waitForSelector('#spin:enabled')
   assert.equal(await banner.locator(':scope > span').count(), 1)
