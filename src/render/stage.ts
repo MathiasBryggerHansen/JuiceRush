@@ -1663,9 +1663,13 @@ export class Stage {
       }
       if (result.combo > 1) {
         tl.call(() => {
-          // Keep the persistent combo label off top-row Royal crowns.
+          // Leave room for both the top-row crown and the lead payout.
           const berries = matches.filter(h => h.royal).map(h => matchPowers(landed, h).berry)
-          const column = [3, 1, 5].find(i => !berries.some(b => b?.row === 0 && Math.abs(b.wheel - i) <= 1)) ?? 3
+          const clear = [3, 1, 5].filter(i => !berries.some(b => b?.row === 0 && Math.abs(b.wheel - i) <= 1))
+          const mid = lead && lead.start + Math.floor(lead.length / 2)
+          if (berries.length && lead && mid !== undefined && LINES[lead.line][mid] === 0)
+            clear.sort((a, b) => Math.abs(b - mid) - Math.abs(a - mid))
+          const column = clear[0] ?? 3
           const top = { x: this.pos(column, 0).x, y: this.y + this.size * 0.27 }
           this.fx.combo(top, result.combo, this.size, this.reduceMotion.matches)
         }, [], cursor)
