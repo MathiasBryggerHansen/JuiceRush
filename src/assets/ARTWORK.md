@@ -18,7 +18,9 @@ These [local WebP assets](./) were made with the built-in ImageGen tool and enco
 | [press-lives.webp](press-lives.webp) | Fresh and dried strawberry lives for the Juice Press |
 | [legendary-win.webp](legendary-win.webp) | Victory marquee above the reels during a successful collection |
 | [game-over.webp](game-over.webp) | End-of-run lettering over the dimmed reels |
-| [legendary-ring.webp](legendary-ring.webp) | Golden juice ring behind each collected symbol |
+| [legendary-ring.webp](legendary-ring.webp) | Collection ring for Royal and Overflow |
+| [legendary-splash.webp](legendary-splash.webp) | Filled, glowing juice behind secured Legendary fruit |
+| [legendary-splash-glow.webp](legendary-splash-glow.webp) | Bright frame of the Legendary juice pulse |
 | [fruit-drained.webp](fruit-drained.webp) | Drained tier 0 sprites on the same 3 × 2 grid as the fresh fruit. |
 | [juice-lock.webp](juice-lock.webp) | Original 256 px padlock for the Juice button |
 | [pressure-gauge.webp](pressure-gauge.webp) | 256 px pressure gauge with integrated arrow for Pump |
@@ -135,6 +137,16 @@ Built-in ImageGen generated this sprite. FFmpeg scaled it to 128 × 128 for the 
 ### Legendary win marquee
 
 > Use case: logo-brand. A premium arcade game victory marquee cutout for a tropical fruit game. The exact text "LEGENDARY WIN" in ONE LONG horizontal line, both words side by side, all caps, no other writing. Wide landscape canvas, very wide and low wordmark about 5:1. Fill the width edge to edge, fully visible. Bold, chunky, tightly kerned, slightly forward-leaning custom sculpted 3D letters in a subtle arch. LEGENDARY is shimmering polished lemon-gold with tangerine lower bevels and white specular glints, WIN is brilliant icy cyan with electric blue lower bevels. Strong shared deep plum extrusion rimmed with hot pink neon and fine polished gold trim. A small ornate gleaming gold crown with ruby gems tilts over the first L. Symmetric energetic curling golden liquid juice splashes and a couple of teal droplets kick out from the left and right ends. A few crisp four-point diamond glints. Gorgeous tactile hand-painted candy enamel game art designed to pop against dark indigo. Pure transparent PNG, completely transparent outside the wordmark silhouette, open counters. No plate, no background, no haze, no extra words, no second line, no frame, no crop.
+
+### Legendary collection splash
+
+Built-in ImageGen generated the filled splash, then edited that image to create the brighter frame. FFmpeg encoded each transparent sprite as a 384 × 384 WebP. The two sprites rotate together while the upper sprite fades in and out.
+
+> Use case: stylized-concept. A single square transparent 2D game sprite for a legendary fruit match. Paint a splash of luminous golden tropical juice viewed straight down, a round completely FILLED pool of golden liquid with a dynamic swirling splash at its perimeter. The center must be solid luminous golden yellow juice, continuous all the way across, no hole. The outside shape is almost circular with 5 or 6 short, thick, curved, rounded waves folding clockwise outward, a few suspended round juice droplets tucked close. Concentrate detail in the outer 25 percent because a fruit will be placed over the middle later. Delicious translucent honey-orange depths, luminous lemon yellow backlighting, bright white-gold curved wet highlights, glossy bubbles and refracted light inside the ripples. Bold smooth sculpted hand-painted 3D casual arcade game art that reads at 70 pixels on dark indigo. Center exactly in the square, main pool 84 percent canvas width, splash tips and drops within 95 percent, clear transparent margin all around. Transparent outside the liquid. No fruit, no other object, no border, no text, no hole, no metallic coin, no fire, no rays or ground shadow.
+
+### Legendary splash glow
+
+> Use case: lighting-weather. Edit the attached transparent golden juice splash game sprite into the peak glow frame of a seamless two-frame pulse. Lock the canvas, framing, position, size, outer contour, all six curls, droplets, bubbles and their positions EXACTLY to the input. Change lighting only. Make this same juice look lit from within by an intense radiant white-gold light. Along each individual curled wave add luminous curved ivory caustic streaks and a few tiny crisp four-point glints on the wet highlights. Keep rich orange amber shadows between the glowing ridges so the liquid reads at small size. Add a narrow feathered semi-transparent golden bloom hugging the liquid rim and droplets fading to fully transparent at the outside. Keep the entire center filled with brilliant yellow gold juice. No opaque background, rays, smoke or extra splash shapes. No text. Transparent RGBA game asset, same orientation as source.
 
 ### Legendary collection ring
 

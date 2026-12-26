@@ -280,7 +280,16 @@ export class Stage {
     return { x: this.x + (i + 0.5) * this.width, y: this.y + (row + 0.5) * this.height }
   }
   private alignLegendaryRings() {
-    for (const cell of this.board.getElementsByClassName('secured')) {
+    const secured = this.board.getElementsByClassName('secured')
+    if (secured.length && !this.reduceMotion.matches) {
+      // The loop and drum roll have different tempos. Victory shares the fruit's clock.
+      const position = this.audio.music.beatPosition ?? (this.elapsed - this.spinOrigin) / this.audio.music.beat
+      const time = this.lights.victoryTime ?? position * victoryBeat
+      this.board.style.setProperty('--splash-beat', String(heartbeat(time)))
+    } else {
+      this.board.style.removeProperty('--splash-beat')
+    }
+    for (const cell of secured) {
       if (!(cell instanceof HTMLElement)) continue
       const i = Number(cell.dataset.i)
       const row = Number(cell.dataset.r)

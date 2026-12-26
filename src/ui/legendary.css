@@ -257,20 +257,41 @@
   --glow: 1;
   box-shadow: inset 0 0 0.9cqw #ffab20;
 }
-.legend-mode .cell.secured:before {
+.legend-mode .cell.secured::before,
+.legend-mode:not(.royal, .overflow-mode) .cell.secured::after {
   content: '';
-  opacity: var(--glow);
   pointer-events: none;
   position: absolute;
   width: 108%;
   aspect-ratio: 1;
   top: 50%;
   left: 50%;
-  /* Keep the fruit's subpixel movement outside the rotating ring. */
+  /* Keep both exposures centered on the moving fruit. */
   translate: var(--fruit-dx, 0px) var(--fruit-dy, 0px);
   transform: translate(-50%, -50%);
   will-change: translate;
+}
+.legend-mode .cell.secured::before {
+  opacity: var(--glow);
   background: url('../assets/legendary-ring.webp') center / contain no-repeat;
+}
+.legend-mode:not(.royal, .overflow-mode) .cell.secured::before,
+.legend-mode:not(.royal, .overflow-mode) .cell.secured::after {
+  width: 102%;
+  background: url('../assets/legendary-splash.webp') center / contain no-repeat;
+}
+.legend-mode:not(.royal, .overflow-mode) .cell.secured::after {
+  opacity: calc(.3 + .52 * var(--splash-beat, .5));
+  background-image: url('../assets/legendary-splash-glow.webp');
+  filter: drop-shadow(0 0 .4cqw #ff8500);
+}
+.legend-mode:not(.royal, .overflow-mode) .win-fruit .cell.secured::after {
+  opacity: calc(.5 + .5 * var(--splash-beat, .5));
+  filter: brightness(calc(1 + .4 * var(--splash-beat, .5))) drop-shadow(0 0 .65cqw #ffb000);
+}
+/* Keep the win lettering legible while the outer rows pulse through the glass. */
+main[data-victory='legendary'] ~ .board-cue {
+  mask-image: linear-gradient(#0005, #0009 21%, black 39% 61%, #0009 79%, #0005);
 }
 .legend-win .target.complete .fruit {
   animation: none;
@@ -281,10 +302,15 @@
   .legend-win #win-art {
     animation: win-arrival 0.44s cubic-bezier(0.18, 0.86, 0.32, 1.35);
   }
-  .win-fruit .cell.secured:before {
+  .legend-mode:not(.royal, .overflow-mode) .cell.secured::before,
+  .legend-mode:not(.royal, .overflow-mode) .cell.secured::after {
+    animation: win-swirl 7s linear infinite;
+  }
+  .legend-mode:is(.royal, .overflow-mode) .win-fruit .cell.secured::before {
     animation: win-swirl 3s linear infinite;
   }
-  .win-fruit .reel:nth-child(even) .cell.secured:before {
+  .legend-mode .reel:nth-child(even) .cell.secured::before,
+  .legend-mode .reel:nth-child(even) .cell.secured::after {
     animation-direction: reverse;
   }
   #legendary:before {

@@ -319,6 +319,7 @@ export class Displays {
   private protectedTargets = false
   private prize = document.querySelector<HTMLElement>('#win-payout')!
   constructor() {
+    this.panels[2].node.classList.add('board-cue')
     preparePowerArt()
     for (const name of [
       'tracks',

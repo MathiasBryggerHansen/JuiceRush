@@ -140,13 +140,40 @@ try {
   assert.deepEqual(await marks.evaluateAll(cells => cells.map(c => [
     c.dataset.i, c.dataset.r, getComputedStyle(c, '::before').opacity,
   ])), [['1', '1', '0.3'], ['1', '2', '0.3']])
+  assert(await marks.first().evaluate(cell => {
+    const splash = getComputedStyle(cell, '::before')
+    const glow = getComputedStyle(cell, '::after')
+    return splash.backgroundImage.includes('legendary-splash') && glow.backgroundImage.includes('legendary-splash-glow')
+      && splash.backgroundImage !== glow.backgroundImage
+      && splash.width === glow.width && splash.transform === glow.transform
+  }), 'The glowing exposure should pulse in place over the base splash')
   await page.locator('.hold').nth(1).click()
   assert.equal(await marks.count(), 0)
   await page.locator('.hold').nth(1).click()
   await page.mouse.move(0, 0)
   assert.deepEqual(await read(), g)
   assert((await page.locator('#odds').innerText()).includes(Math.round(betQuote(g, 80).chance * 100) + '%'))
-  await page.waitForTimeout(1000)
+  // Sample the rendered glow against the Web Audio clock, including resumed loops.
+  const sampleGlow = () => marks.first().evaluate(async cell => {
+    const board = document.querySelector('#board')
+    const samples = []
+    const observer = new MutationObserver(() => samples.push({
+      time: window.audioClock.currentTime,
+      opacity: Number(getComputedStyle(cell, '::after').opacity),
+    }))
+    observer.observe(board, { attributes: true, attributeFilter: ['style'] })
+    await new Promise(resolve => setTimeout(resolve, 1100))
+    observer.disconnect()
+    return samples
+  })
+  const theme = await page.evaluate(() => window.music.at(-1))
+  const planGlow = await sampleGlow()
+  assert(planGlow.some(s => s.opacity <= .32))
+  const bright = planGlow.filter(s => s.opacity > .6)
+  assert(bright.length && bright.every(s => {
+    const beats = (s.time - theme.when + theme.offset) * 64 / theme.duration
+    return Math.abs(beats - Math.round(beats)) < .3
+  }), 'Locked fruit should pulse on the Legendary loop')
   assert(await beam.isVisible(), 'Expected reflections to continue while choosing locks')
   await shot('plan')
   const stake = await page.locator('#wager h3').innerText()
@@ -169,8 +196,10 @@ try {
     await page.waitForFunction((sign) => {
       const cell = document.querySelector('.cell.secured[data-i="1"][data-r="1"]')
       const fruitY = parseFloat(cell.style.getPropertyValue('--fruit-dy'))
-      const ringY = parseFloat(getComputedStyle(cell, '::before').translate.split(' ')[1])
-      return sign * fruitY > 1 && Math.abs(ringY - fruitY) < 0.001
+      return sign * fruitY > 1 && ['::before', '::after'].every(layer => {
+        const y = parseFloat(getComputedStyle(cell, layer).translate.split(' ')[1])
+        return Math.abs(y - fruitY) < 0.001
+      })
     }, direction, { timeout: 3000 })
   }
   await page.evaluate(() => {
@@ -182,6 +211,7 @@ try {
       if (border > 0.9) window.flashes.push({
         time: window.audioClock.currentTime,
         sky: Number(document.querySelector('#sunset .amber').style.opacity),
+        splash: Number(getComputedStyle(document.querySelector('.cell.secured'), '::after').opacity),
       })
     }).observe(panel, { attributes: true, attributeFilter: ['style'] })
     window.glowingWheels = new Set()
@@ -222,6 +252,7 @@ try {
   assert(Math.abs(downbeat - drums.when - 6.391) < 0.01)
   const flashes = await page.evaluate(() => window.flashes)
   assert(flashes.some(f => f.time > drums.when + 4.6), 'The extra bar should pulse')
+  assert(flashes.some(f => f.splash > .6), 'Secured fruit should flash with the drum roll')
   for (const { time, sky } of flashes) {
     assert(sky > 0.59, 'Sky and particle highlights should peak with the panel')
     const beats = (downbeat - time) / (7.164 / 16)
@@ -233,7 +264,9 @@ try {
   assert(await page.evaluate(() => window.glowingWheels.size > 1), 'Landed targets should glow alongside locked fruit')
   assert.equal(await marks.count(), 11)
   assert.equal(await marks.first().evaluate(cell => getComputedStyle(cell, '::before').opacity), '1')
-  await page.waitForTimeout(360)
+  const winGlow = await sampleGlow()
+  assert(winGlow.some(s => s.opacity > .84) && winGlow.some(s => s.opacity <= .52),
+    'Victory should pulse brighter than the locked fruit')
   await shot('result')
   const beats = await lampChanges()
   assert(beats.every((difference) => difference > 5), 'Expected both light strips to pulse, got ' + beats)
