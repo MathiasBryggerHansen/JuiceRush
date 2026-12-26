@@ -1,6 +1,8 @@
 #version 300 es
 precision highp float;
 uniform highp sampler2D profileMap;
+uniform sampler2D wingMap;
+uniform bool boosted;
 uniform vec4 clock; // time, roll phase, rotor drive, water time
 
 in vec2 lens;
@@ -240,6 +242,33 @@ vec3 vortex(vec3 bg,vec2 p,float k,float a){
  bg=mix(bg,gold,1.-smoothstep(-.4,.4,sd));
  return bg+vec3(1.,.77,.31)*(G(r/2.)+.54*G(r/6.));
 }
+// Both wings use the same local coordinates, measured inward from each edge.
+// Each crest narrows as it rises, forks, and folds back toward the feathers.
+float splash(vec2 p,float t,float energy){
+ float height=90.+17.*sin(t*3.)+13.*energy;
+ float u=clamp((132.-p.y)/height,0.,1.);
+ float wave=sin(12.*u-t*6.)+sin(22.*u-t*7.)*.32;
+ float x=46.-32.*sin(u*2.9)+wave*2.8;
+ float width=26.*(1.-u)*(1.-u)+2.+3.*G((u-.64)/.16);
+ float crest=width-length(vec2(p.x-x,p.y-132.+height*u));
+ float fork=clamp((119.-p.y)/(height*.65),0.,1.);
+ float tip=38.+20.*fork*fork+wave*2.;
+ float spray=13.-11.*fork-length(vec2(p.x-tip,p.y-119.+height*.65*fork));
+ return joinSurface(crest,spray,9.);
+}
+vec3 metal(vec2 pos,float t){
+ vec2 uv=clamp((pos-vec2(22.,7.))/vec2(436.,128.),.002,.998);
+ vec3 feather=textureLod(wingMap,uv,deck.z< -100.?2.:.55).rgb;
+ float band=pos.x+.49*pos.y-700.*fract(t*.41)+85.;
+ float shine=G(band/20.)+.36*G((band-44.)/8.);
+ float light=feather.g+.19*feather.b;
+ vec3 gold=mix(vec3(.48,.073,.003),vec3(1.,.51,.012),smoothstep(.06,.68,light));
+ gold=mix(gold,vec3(1.,.98,.65),smoothstep(.63,1.08,light));
+ gold+=vec3(.69,.63,.54)*shine*(.4+light);
+ float wing=smoothstep(.04,.27,feather.g)*smoothstep(0.,18.,pos.y)*(1.-smoothstep(109.,133.,pos.y));
+ vec3 base=vec3(.12,.008,.065)+vec3(.36,.028,.018)*feather.r;
+ return mix(base,gold,wing);
+}
 void main(){
  float age=clock.y;
  float k=speed(age),a=phase(min(age,3.28));
@@ -251,8 +280,20 @@ void main(){
  // Limit the dial by both deck height and the space before the P.
  dial/=min(1.,deck.y/(deck.z< -100.?.59:1.04));
  bool meter=pass==0 && pump.w>0. && dot(dial,dial)<76.*76.;
+ float scale=deck.z< -100.?912./480.:1824.*.264/480.;
+ vec2 key=vec2(480.+(point.x-1824.)/scale,point.y+92.);
+ bool phoenix=boosted && key.x> -56. && key.y> -12.;
+ if(pass==6){
+   float r=length(lens);
+   if(r>1.) discard;
+   vec3 tint=mix(vec3(1.,.34,.018),vec3(1.,.96,.6),smoothstep(.35,.91,r));
+   tint+=vec3(1.)*G(length(lens+vec2(.27,.38))/.32);
+   float opacity=bubbleData.w*(1.-smoothstep(.74,1.,r));
+   color=vec4(tint*opacity,opacity);
+   return;
+ }
  // Sky above the resting pool is transparent so all real controls stay live.
- if(pass==0 && !meter && age>3.52 && point.y<0. && (!blades || local.x<flowStart)){
+ if(pass==0 && !meter && !phoenix && age>3.52 && point.y<0. && (!blades || local.x<flowStart)){
    color=vec4(0.);return;
  }
  float radius=max(1660.,deck.x+180.)*smoothstep(.49,1.52,age);
@@ -292,6 +333,11 @@ void main(){
    color=vec4(water,1.);return;
  }
  vec2 q=point;
+ vec2 side=vec2(240.-abs(key.x-240.),key.y);
+ float beat=clock.w+.3*smoothstep(100.,380.,key.x);
+ if(phoenix){
+   q.y+=(34.+6.*sin(4.*beat)+cursor.z*10.)*G((side.x-36.)/43.);
+ }
  if(blades && local.x>flowStart){
    vec2 curved=flow(local,k,a);
    q+=vec2((curved.x-local.x)/deck.y,curved.y-local.y);
@@ -358,6 +404,26 @@ void main(){
  rgb+=pink*(.36*G(depth/6.)+.28*G(depth/2.))+vec3(1.,.73,.94)*.85*G(depth/.79);
  // Composite over the HTML only where liquid or the blade graphic exists.
  float alpha=max(smoothstep(-13.,-1.,depth),smoothstep(0.,18.,point.y));
+ if(phoenix){
+   float edge=smoothstep(-55.,37.,key.x)*smoothstep(-10.,14.,key.y);
+   float pool=joinSurface(depth,splash(side,beat,cursor.z),10.);
+   float hot=smoothstep(-36.,27.,key.x);
+   // Keep the glass's underlying currents and bubbles visible through the gold.
+   float fold=.096*key.x+.053*key.y+2.2*sin(.048*key.x+key.y*.094+t*5.);
+   float veins=.5+.5*cos(fold+2.*sin(.23*pool+t*4.));
+   float gleam=G(sin(.41*pool+.9*sin(fold)+t*2.)/.23);
+   // Extend the gold reflection up the jets without a second waterline
+   // cutting through their roots.
+   vec3 under=mix(vec3(.26,.015,.25),water,smoothstep(0.,6.,depth));
+   vec3 fire=under*vec3(.76,.5,.49)+vec3(.17,.006,.04);
+   fire+=vec3(1.,.52,.04)*(.19+.71*veins+.29*gleam)*G(pool/21.);
+   fire+=vec3(1.,.26,.014)*(.32*gleam+.22*caustic)*G(pool/55.);
+   fire+=vec3(1.,.88,.45)*(.57*G(pool/5.)+.96*G(pool/1.6)+.41*G((pool-7.)/1.6)*veins);
+   vec3 gilded=metal(key,clock.w)+vec3(1.,.41,.03)*(.55*G(pool/10.)+.36*G(pool/3.));
+   float wet=smoothstep(-2.,1.,pool);
+   rgb=mix(rgb,mix(gilded,fire,wet),max(edge,hot*wet));
+   alpha=max(alpha,max(edge,hot*smoothstep(-9.,-1.,pool)));
+ }
  if(meter){
    float glow=1.-smoothstep(52.,76.,length(dial));
    rgb=mix(rgb,gauge(dial)*pump.w,glow);

@@ -9,8 +9,7 @@ page.setDefaultTimeout(20000)
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 const banner = page.locator('#active-powers')
-const phoenixVisible = () => page.locator('#spin').evaluate(button =>
-  getComputedStyle(button, '::before').backgroundImage.includes('phoenix'))
+const phoenixVisible = () => page.locator('.deck-water.phoenix').isVisible()
 async function load(g) {
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
   await page.reload()
@@ -18,6 +17,21 @@ async function load(g) {
   await banner.waitFor()
 }
 try {
+  // Sample the shader before the spray particles and HTML label are drawn.
+  await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawArrays
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
+      draw.apply(this, args)
+      if (window.splashes || !this.canvas.classList?.contains('phoenix')) return
+      const w = this.drawingBufferWidth, h = this.drawingBufferHeight
+      const width = Math.floor(w * .264 * .075)
+      const pixels = new Uint8Array(width * 4)
+      window.splashes = [Math.round(w * .736), w - width].map(x => {
+        this.readPixels(x, Math.floor(h * .53), width, 1, this.RGBA, this.UNSIGNED_BYTE, pixels)
+        return pixels.some((red, i) => i % 4 === 0 && red > 210 && pixels[i + 1] > 74)
+      })
+    }
+  })
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#spin:enabled')
   assert.equal(await phoenixVisible(), false)
@@ -31,11 +45,13 @@ try {
   })
   g.wheels[0].cooldown = true
   await load(g)
-  assert.equal(await phoenixVisible(), true)
-  const glow = () => page.locator('#spin').evaluate(button => getComputedStyle(button, '::after').animationName)
+  await page.waitForSelector('.deck-water.phoenix')
+  assert.deepEqual(await page.evaluate(() => window.splashes), [true, true], 'Gold spray on both sides')
+  assert.equal(await page.locator('#spin').evaluate(button => getComputedStyle(button, '::before').display), 'none')
+  const glow = () => page.locator('#spin > span').evaluate(label => getComputedStyle(label).animationName)
   assert.equal(await glow(), 'none')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  assert.equal(await glow(), 'phoenix-fire')
+  assert.equal(await glow(), 'spin-polish')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   assert.equal(await page.locator('.hold').first().isEnabled(), true)
   assert.match(await banner.innerText(), /last spin/i)
@@ -77,7 +93,7 @@ try {
   assert.deepEqual(result.lines, [0, 1, 2])
   assert.equal(result.last.completed[0].fruit, 3)
   assert.deepEqual(result.boosts, [3])
-  assert.equal(await phoenixVisible(), true)
+  await page.waitForSelector('.deck-water.phoenix')
   const paused = createGame(52)
   assert(spin(paused).offer)
   paused.boosts = [1,5]
@@ -87,7 +103,7 @@ try {
   assert.equal(await phoenixVisible(), false)
   await page.click('#decline')
   assert.match(await banner.innerText(), /active/i)
-  assert.equal(await phoenixVisible(), true)
+  await page.waitForSelector('.deck-water.phoenix')
   await page.click('#spin')
   await page.click('#skip')
   await page.waitForSelector('#spin:enabled')
