@@ -203,9 +203,29 @@ vec2 cubic(vec2 a,vec2 b,vec2 c,vec2 d,float s){
 void main(){
   vec2 p=vUV.xy;
   int f=int(vEffect.x+.5);
-  vec4 fruit=texture(uSheet,vUV.zw)*vTint;
   float uForce=vEffect.y;
   float t=vEffect.z;
+  vec4 fruit;
+  if(f==5 && t>0.){
+    // The five blueberry frames share two curved crown rims on a 3x2 sheet.
+    // Open a gap at that rim, sampling both parts from the original tier.
+    float lower=step(.25,vUV.w-.5*p.y);
+    float x=p.x-.505;
+    float rim=mix(.322,.417,lower)+min(.061,1.42*x*x);
+    float open=smoothstep(0.,.24,t);
+    float gap=open*(.052+.014*sin(t*4.8));
+    float scale=1.-.076*open;
+    float top=.5*(1.-scale-gap);
+    float edge=top+rim*scale;
+    vec2 ys=(p.y-top-vec2(0.,gap))/scale;
+    vec2 uv=vUV.w+.5*(clamp(ys,.005,.995)-p.y);
+    vec4 crown=texture(uSheet,vec2(vUV.z,uv.x));
+    vec4 berry=texture(uSheet,vec2(vUV.z,uv.y));
+    float lowerEdge=smoothstep(edge+gap-.007,edge+gap+.007,p.y);
+    fruit=crown*(1.-smoothstep(edge-.007,edge+.007,p.y))*smoothstep(-.004,.005,ys.x)+berry*lowerEdge;
+    p.y=mix(ys.x,ys.y,lowerEdge);
+  } else fruit=texture(uSheet,vUV.zw);
+  fruit*=vTint;
   vec3 glowColor=vec3(0.);
   vec3 light=vec3(0.);
   float halo=.11;

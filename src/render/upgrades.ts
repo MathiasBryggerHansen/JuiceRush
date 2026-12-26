@@ -77,8 +77,10 @@ export class Upgrades {
     this.skins.set(sprite, { batch: group, fruit, force, time: this.get(sprite)?.time ?? 0 })
   }
 
-  update() {
+  update(delta: number) {
     for (const [s, skin] of this.skins) {
+      // Start the hover when the reel settles and keep the clock through payouts.
+      if (skin.fruit === 5) skin.time = delta ? skin.time + delta : 0
       // Pour filters temporarily need the original sprite.
       s.renderable = !!s.filters?.length
       if (s.renderable) continue

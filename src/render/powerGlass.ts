@@ -1,5 +1,5 @@
 import type { LiquidPaint } from './liquidCue'
-import { type PowerScene, powers } from '../fx/powerScene'
+import { type PowerScene, powers, royalDisplay } from '../fx/powerScene'
 import { art, caption, clamp, flare, random, TAU, type Brush } from './panelArt'
 import { lens } from './lightGlass'
 import { foam } from './glassEdges'
@@ -408,22 +408,13 @@ function fortuneClock({ power, t }: Frame) {
   }
 }
 
-function crown(g: Brush, x: number, y: number, width: number, fruit: string, phase: number) {
+function crown(g: Brush, x: number, rim: number, width: number, fruit: string, phase: number) {
   const img = art('fortune-crown')
   if (!img.naturalWidth || width < 1) return
   const h = (width * img.height) / img.width
   g.save()
-  g.translate(x, y)
-  const rise = smooth((phase - 0.4) / 0.26)
-  // The diadem emerges through a moving liquid surface, tip first.
-  g.beginPath()
-  g.moveTo(-width / 2, -h)
-  for (let i = 0; i <= 44; i++) {
-    const v = i / 44
-    g.lineTo(width * (v - 0.5), h * (-0.59 + rise * 1.22 + 0.062 * sin(v * 13 + phase * 24)))
-  }
-  g.lineTo(width / 2, -h)
-  g.clip()
+  g.translate(x, rim - h / 2)
+  flare(g, 0, 0, width * 0.64, '#ffd369', 0.34)
   g.drawImage(img, -width / 2, -h / 2, width, h)
   const dy = h * 0.18
   // Colour the centre stone only, keeping its specular facets.
@@ -453,9 +444,13 @@ function crown(g: Brush, x: number, y: number, width: number, fruit: string, pha
 }
 
 // A five-tipped crest is drawn from the waterline in the middle tier.
-function crest(g: Brush, w: number, h: number, p: number, ink: string) {
+function crest(g: Brush, x: number, rim: number, w: number, p: number, ink: string) {
   const lift = smooth((p - 0.37) / 0.26) * (1 - smooth((p - 0.74) / 0.19))
   if (!lift) return
+  const h = w * 0.8
+  g.save()
+  g.translate(x - w / 2, rim - h * 0.8)
+  g.globalAlpha *= lift
   const edge = (s: number) => {
     const tip = (0.5 + 0.5 * cos(s * 8 * PI)) ** 3
     return { x: w * (0.11 + 0.78 * s), y: h * (0.68 - lift * (0.11 + 0.28 * tip + 0.11 * sin(s * PI))) }
@@ -479,6 +474,7 @@ function crest(g: Brush, w: number, h: number, p: number, ink: string) {
     bubble(g, ink, a.x, a.y - 0.03 * h, lift * 0.048 * w)
     glimmer(g, a.x, a.y - 0.047 * h, 0.095 * w * lift * peak(p, 0.52 + i * 0.055, 0.08), ink)
   }
+  g.restore()
 }
 
 // On portrait phones the two screens run across the cabinet. A moving
@@ -539,32 +535,23 @@ function crossCurrent(frame: Frame) {
       g.restore()
     }
   }
-  if (level === 2 && side > 0) crest(g, w, h, p, ink)
-  const crowned = level === 3 && side > 0
-  const x = cx + side * w * (0.32 * (1 - charge) + 0.08 * sin(p * TAU) * (1 - focus))
-  const y = cy + h * 0.08 * sin(p * TAU)
+  const lift = level > 1 ? focus : 0
+  const x = cx + side * w * (0.32 * (1 - charge) + 0.08 * sin(p * TAU) * (1 - 0.65 * focus))
+  const { y, diameter, rim, width } = royalDisplay(h,
+    cy + h * (0.08 * sin(p * TAU) + 0.2 * lift), h * (0.46 + 0.17 * charge + 0.08 * release), lift, p)
   for (let i = 0; i < 3; i++) {
     const a = clamp((p - 0.13 * i) * 1.36)
     bubble(g, i % 2 ? ink : royal.blue, x, y, h * (0.19 + a * 0.67), 1, sin(a * PI))
   }
-  const cover = crowned ? smooth((p - 0.4) / 0.18) : 0
-  if (cover < 1) {
-    const r = h * (0.46 + 0.17 * charge + 0.08 * release) * (1 - cover)
-    g.save()
-    g.globalAlpha = smooth(p * 8)
-    flare(g, x, y, r, ink, 0.56)
-    pumpFruit(g, power.target, x, y, r, clock)
-    bubble(g, release ? ink : royal.blue, x, y, r * 0.64)
-    g.restore()
-  }
-  if (cover) {
-    flare(g, cx, cy, h * 0.61, royal.gold, 0.52 * focus)
-    g.save()
-    g.globalAlpha = 1 - release
-    crown(g, cx, cy + h * (0.17 * (1 - focus) + 0.032 * sin(10 * p)), h * (1.02 + 0.15 * focus), ink, p)
-    g.restore()
-  }
   if (release) splash(g, ink, cx, cy, h * 1.8, release, side + 3)
+  g.save()
+  g.globalAlpha = smooth(p * 8)
+  flare(g, x, y, diameter, ink, 0.56)
+  pumpFruit(g, power.target, x, y, diameter, clock)
+  bubble(g, release ? ink : royal.blue, x, y, diameter * 0.64)
+  if (level === 2) crest(g, x, rim, width, p, ink)
+  if (level === 3) crown(g, x, rim, width, ink, p)
+  g.restore()
 }
 
 function royal(frame: Frame) {
@@ -645,23 +632,16 @@ function royal(frame: Frame) {
   }
   // Ripple carries the fruit itself. Ascent sketches a crown in the current.
   // Only Coronation draws the complete gold and sapphire diadem.
-  if (level === 2) crest(g, w, h, p, fruit)
-  const fruitSize = u * (0.46 + 0.085 * sin(PI * clamp(p)) + 0.17 * release)
-  const fy = cy + h * (0.12 * cos(p * PI) + 0.27 * focus + 0.12 * (level === 2 ? tide : 0))
-  const fx = cx + side * u * 0.055 * sin(spin * 4) * (1 - focus)
+  const lift = level === 2 ? smooth((p - 0.3) / 0.26) * (1 - release) : focus
+  const { y: fy, diameter: fruitSize, rim, width } = royalDisplay(h,
+    cy + h * (0.12 * cos(p * PI) + 0.27 * lift), u * (0.46 + 0.085 * sin(PI * clamp(p)) + 0.17 * release), lift, p)
+  const fx = cx + side * u * 0.055 * sin(spin * 4)
   flare(g, fx, fy, fruitSize, fruit, 0.43 + 0.28 * release)
   if (level === 1) {
     for (let i = 0; i < 3; i++) {
       const v = clamp((p - 0.13 * i) * 1.31)
       bubble(g, i === 1 ? fruit : blue, fx, fy, u * (0.19 + v * 0.5), 1 + 0.09 * sin(v * 7), sin(v * PI))
     }
-  }
-  pumpFruit(g, power.target, fx, fy, fruitSize, t * 2)
-  bubble(g, release ? fruit : blue, fx, fy, fruitSize * 0.62, 1 + 0.045 * cos(19 * t), 0.94)
-  if (imperial && p > 0.4 && p < 1.04) {
-    const y = h * (0.46 - 0.21 * smooth((p - 0.41) / 0.31) + 0.03 * sin(p * 10))
-    flare(g, cx, y, u * 0.58, gold, focus * 0.42)
-    crown(g, cx, y, u * 0.88 * (1 - 0.5 * release), fruit, p)
   }
   if (electrical > 0.05) {
     const seed = Math.floor(spin * 29)
@@ -681,6 +661,10 @@ function royal(frame: Frame) {
     )
   }
   flare(g, fx, fy, u * 0.96, fruit, peak(p, 1, 0.047) * 0.74)
+  pumpFruit(g, power.target, fx, fy, fruitSize, t * 2)
+  bubble(g, release ? fruit : blue, fx, fy, fruitSize * 0.62, 1 + 0.045 * cos(19 * t), 0.94)
+  if (level === 2) crest(g, fx, rim, width, p, fruit)
+  if (imperial) crown(g, fx, rim, width, fruit, p)
 }
 
 function royalBoard(frame: Frame, point: (c: XYCell) => XY, u: number) {
@@ -693,20 +677,24 @@ function royalBoard(frame: Frame, point: (c: XYCell) => XY, u: number) {
   const root = path[near]
   // Both colours of an upward link wrap around the hovering crown.
   const side = root.x < source.x || source.x > frame.w - u ? -1 : 1
-  const aroundCrown = (v: number) => root.y < source.y ? side * u * 0.43 * sin(PI * Math.sqrt(v)) : 0
+  const up = root.y < source.y
+  const origin = up
+    ? { x: source.x + side * u * 0.27, y: source.y + 0.12 * u }
+    : { x: source.x, y: source.y + 0.16 * u }
+  const aroundCrown = (v: number) => up ? side * u * 0.34 * sin(PI * Math.sqrt(v)) : 0
   if (p >= 0) {
     const wave = smooth(p / 0.54)
     for (let i = 0; i < level; i++) {
       const v = clamp(1.7 * p - 0.19 * i)
-      bubble(g, i === 1 ? fruit : blue, source.x, source.y, u * (0.37 + 1.22 * v), 1, 0.8 * sin(PI * v))
+      bubble(g, i === 1 ? fruit : blue, source.x, source.y, u * (0.51 + 1.08 * v), 1, 0.5 * sin(PI * v))
     }
     strand(
       g,
       (s) => {
         const v = wave * s
         return {
-          x: source.x + (root.x - source.x) * v + (root.y < source.y ? aroundCrown(v) : u * 0.16 * sin(PI * v)),
-          y: source.y + (root.y - source.y) * v,
+          x: origin.x + (root.x - origin.x) * v + (up ? aroundCrown(v) : u * 0.16 * sin(PI * v)),
+          y: origin.y + (root.y - origin.y) * v,
         }
       },
       u * 0.056,
@@ -720,7 +708,7 @@ function royalBoard(frame: Frame, point: (c: XYCell) => XY, u: number) {
     const pop = 0.8 + 0.17 * distance
     if (i && electrical > 0.04) bolt(g, path[i - 1], dest, u, Math.floor(p * 57) + 91 * i, electrical)
     if (!local) continue
-    const from = i === near ? source : path[i + Math.sign(near - i)]
+    const from = i === near ? origin : path[i + Math.sign(near - i)]
     for (const dir of [-1, 1]) {
       strand(
         g,

@@ -4,14 +4,27 @@ import type { WinTiming } from './winTiming'
 export type Power = 'zest' | 'concentrate' | 'basket' | 'wild' | 'flavor' | 'royal'
 export const powers: Power[] = ['zest', 'concentrate', 'basket', 'wild', 'flavor', 'royal']
 
-// Fit both sprites in the same cell, even when a winning line runs directly above it.
-export function royalPose(size: number, height: number, time: number) {
+// Use the original reel symbol for the entire cue. Enter and leave at rest.
+export function royalPose(time: number, duration: number) {
+  const edge = Math.min(1, Math.max(0, Math.min(time, duration - time) / 0.16))
+  const strength = edge * edge * (3 - 2 * edge)
   const wave = time * Math.PI * 2
-  const diameter = Math.min(size, height * 0.69) * (0.97 + 0.03 * Math.cos(wave))
-  const y = diameter * (0.25 - 0.036 * Math.sin(wave))
-  const gap = diameter * (0.056 + 0.018 * Math.sin(wave * 2))
-  // The fresh berry's top is 38% of the sprite height above its centre.
-  return { diameter, y, crownLift: 0.38 * diameter + gap, crownWidth: diameter * 0.72 }
+  return {
+    strength,
+    y: -strength * (0.012 + 0.021 * Math.sin(wave)),
+    scale: 1 + strength * (0.025 + 0.018 * Math.cos(wave)),
+  }
+}
+
+// Fit the orb and its crown together, including the shallow phone displays.
+export function royalDisplay(h: number, desiredY: number, size: number, focus: number, phase: number) {
+  const gap = 0.045 + 0.014 * Math.sin(phase * 16)
+  const crown = 1.2 * focus
+  const diameter = Math.min(size, h * 0.92 / (1.34 + gap + crown * 2 / 3))
+  const lift = diameter * (0.66 + gap)
+  const width = diameter * crown
+  const y = Math.max(0.04 * h + lift + width * 2 / 3, Math.min(h * 0.96 - diameter * 0.67, desiredY))
+  return { y, diameter, width, rim: y - lift }
 }
 
 export interface PowerScene {

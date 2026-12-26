@@ -96,6 +96,19 @@ export class Effects {
     el.dataset.powerFx = String(f)
     const label = ['Zest', 'Concentrate', 'Basket', 'Wild', 'Flavor', 'Royal'][f]
     el.setAttribute('aria-label', (figure + ' ' + label).trim())
+    if (f === 5) {
+      // The glass already names Royal Fortune. Keep the multiplier below the crown.
+      el.textContent = figure
+      el.style.fontSize = Math.max(12, size * 0.235) + 'px'
+      el.style.top = p.y + size * 0.33 + 'px'
+      this.animate(el, [
+        { transform: 'scale(.8)', opacity: 0 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.14 },
+        { opacity: 1, offset: 0.77 },
+        { opacity: 0 },
+      ], 740)
+      return
+    }
     el.innerHTML = `${figure ? '<b>' + figure + '</b>' : ''}<i style="background-image:url(${lettering});background-position:${(f % 2) * 100}% ${Math.floor(f / 2) * 50}%"></i>`
     const margin = el.offsetWidth * 0.56
     const x = Math.max(margin, Math.min(this.host.clientWidth - margin, p.x))
@@ -200,28 +213,6 @@ export class Effects {
         onComplete: () => this.release(s),
       })
     }
-  }
-
-  mesh(from: Point, to: Point, size: number, tier: number) {
-    const dx = to.x - from.x, dy = to.y - from.y
-    const distance = Math.hypot(dx, dy)
-    const s = this.get('flare', from, size, '#ffffff')
-    s.texture = this.powers[7]
-    s.anchor.set(0.06, 0.5)
-    s.rotation = Math.atan2(dy, dx)
-    s.blendMode = 'normal'
-    s.width = size * 0.1
-    s.height = size * 0.4
-    s.alpha = 0
-    const height = size * (0.87 + tier * 0.09)
-    gsap.to(s, {
-      keyframes: [
-        { width: distance * 1.13, height, alpha: 1, duration: 0.17, ease: 'power1.out' },
-        { height: height * 0.81, alpha: 0.87, duration: 0.29 },
-        { height: height * 0.35, alpha: 0, duration: 0.24 },
-      ],
-      onComplete: () => this.release(s),
-    })
   }
 
   power(p: Point, f: number, size: number, tier: number, duration = 0.62, opacity = 1) {

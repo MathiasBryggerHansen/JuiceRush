@@ -23,7 +23,7 @@ import {
   type Wheel,
 } from '../engine/game'
 import { type Synth } from '../audio/synth'
-import { drawJuiceBubbles, drawReply, glint, juiceArc, lightning } from '../fx/powerPaths'
+import { drawJuiceBubbles, drawReply, juiceArc, lightning } from '../fx/powerPaths'
 import { Effects, type Point } from '../fx/effects'
 import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/marquee'
 import { Lights } from './lights'
@@ -101,7 +101,6 @@ export class Stage {
   private upgrades = new Upgrades(this.window.addChild(new Container()))
   // Above the fruit and their upgrades, below gleams, paylines and every win effect.
   private badges = this.window.addChild(new Container<Sprite>())
-  private crown = this.window.addChild(new Sprite())
   private markers = document.querySelector('#markers')!.getElementsByTagName('span')
   private tanks = colors.map((color, i) => {
     const sprite = new Sprite(Texture.WHITE)
@@ -204,7 +203,7 @@ export class Stage {
       else if (!this.active && !this.reduceMotion.matches) this.animateUpgrades(delta)
       this.alignLegendaryRings()
       if (this.line !== -1) this.drawBeam()
-      this.upgrades.update()
+      this.upgrades.update(this.reduceMotion.matches ? 0 : delta)
       this.updateBadges()
       this.updateShadows()
       // All three lighting layers keep the same clock when the render rate changes.
@@ -267,16 +266,13 @@ export class Stage {
         if (!effect) continue
         const f = effect.fruit
         const time = this.idleTime + i * 0.83 + f * 0.37
-        effect.time = time
+        if (f !== 5) effect.time = time
         const phase = time * idleSpeed[f] + row
         const p = this.pos(i, row)
         // A short, pendulum-like arc for the cherries. Other fruit gently lift.
         const dx = f === 3 ? 0.032 * Math.sin(phase) : 0
         const dy = f === 3 ? 0.01 * Math.cos(2 * phase) : 0.024 * Math.sin(phase)
         sprite.position.set(p.x + dx * this.size, p.y + dy * this.size)
-        if (f === 5 && Math.floor(time / 2.4) !== Math.floor((time - delta) / 2.4)) {
-          this.fx.crown({ x: p.x + this.size * 0.27, y: p.y - this.size * 0.23 }, this.size * 0.18)
-        }
       }
     })
   }
@@ -445,7 +441,6 @@ export class Stage {
     if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
   }
   sync(g: Game, animate = false) {
-    this.crown.visible = false
     this.opening = undefined
     this.displays.prepare(g)
     if (animate && !this.reduceMotion.matches) this.lights.play('pour', 1.2)
@@ -1142,52 +1137,31 @@ export class Stage {
     return Math.max(release + 0.59, delay + duration)
   }
 
-  private floatRoyal(tl: gsap.core.Timeline, cell: Cell, tier: number, start: number, duration: number) {
+  private floatRoyal(tl: gsap.core.Timeline, cell: Cell, start: number, duration: number) {
     const berry = this.reels[cell.wheel].sprites[cell.row + 1]
-    const crown = this.crown
     const clock = { time: 0 }
-    const imperial = tier >= 5
     let alpha: number, tint: number
     tl.to(clock, {
       time: duration, duration, ease: 'none',
       onStart: () => {
         alpha = berry.alpha
         tint = berry.tint
-        crown.texture = imperial ? this.textures.diadem : this.textures.winged
-        // Anchor at the visible lower rim, excluding the winged sprite's padding.
-        crown.anchor.set(0.5, imperial ? 1 : 0.75)
-        crown.visible = true
       },
       onUpdate: () => {
         const p = this.cellPoint(cell)
-        const pose = royalPose(this.size, this.height, clock.time)
-        // The tier artwork already wears a crown. Use the plain fruit while it floats.
-        if (berry.texture !== this.textures.tiers[0][5]) {
-          this.upgrades.set(berry, 5, 0)
-          berry.texture = this.textures.tiers[0][5]
-        }
-        berry.alpha = 1
+        const pose = royalPose(clock.time, duration)
+        berry.alpha = alpha + (1 - alpha) * pose.strength
         berry.tint = 0xffffff
-        berry.position.set(p.x, p.y + pose.y)
-        berry.scale.set(pose.diameter / berry.texture.width)
-        crown.position.set(berry.x, berry.y - pose.crownLift)
-        crown.scale.set(pose.crownWidth / crown.texture.width)
+        berry.position.set(p.x, p.y + this.size * pose.y)
+        berry.scale.set((this.size * pose.scale) / berry.texture.width)
       },
-      onComplete: () => {
-        crown.visible = false
-        berry.texture = this.textures.tiers[artTier(tier)][5]
-        this.upgrades.set(berry, 5, tier)
-        berry.position.copyFrom(this.cellPoint(cell))
-        berry.scale.set(this.size / berry.texture.width)
-        berry.alpha = alpha
-        berry.tint = tint
-      },
+      onComplete: () => { berry.tint = tint },
     }, start)
   }
 
   private matchEffects(
     g: Game, hit: Hit, tl: gsap.core.Timeline, begin: number,
-    timing: WinTiming, powers: ReturnType<typeof matchPowers>, wildAt: number,
+    timing: WinTiming, powers: ReturnType<typeof matchPowers>, wildAt: number, hasFortuneScene: boolean,
   ) {
     const { lemon, zest, berry, royal } = powers
     const { powerStart, concentrateAt, surgeAt, royalDelay } = timing
@@ -1214,7 +1188,6 @@ export class Stage {
       // The jet is released 350 ms into the squeeze. Land it on the next beat.
       this.concentrate(g, [lemon, berry].filter((c): c is Cell => !!c), tl, begin + timing.jetAt - 0.35)
     }
-    const links: [Point, Point][] = []
     if (lemon) {
       tl.call(() => {
         if (this.chain?.hit === hit) {
@@ -1232,34 +1205,22 @@ export class Stage {
     }
     if (berry) {
       const start = cursor + royalDelay
-      const origin = this.pos(berry.wheel, berry.row)
-      const tier = this.tier(g, berry)
-      const near = Math.max(0, Math.min(path.length - 1, berry.wheel - hit.start))
-      links.push([origin, path[near]])
-      for (let i = 1; i < path.length; i++)
-        links.push(i <= near ? [path[i], path[i - 1]] : [path[i - 1], path[i]])
       tl.call(() => {
         this.beamTint = parseInt(colors[hit.fruit].slice(1), 16)
         this.activate(g, berry, 5, '×' + royal, false)
-        this.fx.power(origin, 5, this.size * 1.14, tier, 0.88)
       }, [], start)
-      this.floatRoyal(tl, berry, tier, start, begin + timing.awards[0].impact - start)
-      links.forEach(([a, b], i) => {
-        const delay = i * 0.035
-        tl.call(() => this.fx.mesh(a, b, this.size, tier), [], start + delay)
-        tl.call(() => this.fx.power(b, 5, this.size * 0.87, tier, 0.52, 0.49), [], start + delay + 0.13)
-      })
+      this.floatRoyal(tl, berry, start, begin + timing.awards[0].impact - start)
+      // Royal Fortune already draws the source and payline on the glass.
+      // Other modes get the short link used by the follow-up wins.
+      if (!hasFortuneScene) {
+        this.drawPower(tl, start, 0.49, time =>
+          drawReply(this.streams, { berry, jets: [], wilds: [], juice: false, lemon: undefined },
+            path, hit.start, this.size, time / 0.49, this.cellPoint))
+      }
     }
-    if (lemon || berry) {
-      const duration = berry ? royalDelay + 0.72 + (links.length - 1) * 0.035 : 0.75
-      const tier = lemon ? this.tier(g, lemon) : 0
-      this.drawPower(tl, cursor, duration, time => {
-        if (lemon && time < 0.92) lightning(this.streams, path, lemon.wheel - hit.start, this.size, time, tier)
-        links.forEach(([a, b], i) => {
-          const t = (time - royalDelay - i * 0.035) / 0.49
-          if (t > 0 && t < 1) glint(this.streams, a, b, this.size, t)
-        })
-      })
+    if (lemon) {
+      const tier = this.tier(g, lemon)
+      this.drawPower(tl, cursor, 0.75, time => lightning(this.streams, path, lemon.wheel - hit.start, this.size, time, tier))
     }
     // Restore the physical Cherries before resolving another line.
     if (wilds.length)
@@ -1778,13 +1739,13 @@ export class Stage {
           if (powers) {
             const wild = scenes.find(scene => scene.kind === 'wild')
             const collision = wild ? wild.start + wild.duration * 0.5 : timing.wildAt
-            this.matchEffects(landed, hit, tl, begin, timing, powers, collision)
+            this.matchEffects(landed, hit, tl, begin, timing, powers, collision, scenes.some(s => s.fortune))
           }
         }
         const impactAt = impact - begin
         const replyDuration = Math.min(payoutBeat * 1.2, award.end - award.impact, 0.62)
         if (reply?.berry && !this.reduceMotion.matches) {
-          this.floatRoyal(tl, reply.berry, this.tier(landed, reply.berry), impact, replyDuration)
+          this.floatRoyal(tl, reply.berry, impact, replyDuration)
         }
         tl.call(
           () => {

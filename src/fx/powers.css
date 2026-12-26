@@ -7,6 +7,15 @@
   translate: -50% -50%;
   filter: drop-shadow(0 3px 2px #100424cc) drop-shadow(0 0 0.22em var(--glow));
 }
+.signature[data-power-fx='5'] {
+  font: italic 1000 1em/1 Arial, sans-serif;
+  padding: .12em .34em;
+  color: #fff3a2;
+  background: #100d48f5;
+  border: 1px solid #68dfff;
+  border-radius: .7em;
+  white-space: nowrap;
+}
 .signature i {
   background-size: 200% 300%;
   background-repeat: no-repeat;

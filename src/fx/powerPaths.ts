@@ -91,8 +91,9 @@ export function lightning(g: Graphics, path: Point[], source: number, size: numb
 }
 
 // A moving point of light crosses the facets on each link.
-export function glint(g: Graphics, a: Point, b: Point, size: number, t: number) {
-  const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
+function glint(g: Graphics, a: Point, b: Point, size: number, t: number, bend: number) {
+  const x = a.x + (b.x - a.x) * t + bend * (1 - Math.abs(t * 2 - 1))
+  const y = a.y + (b.y - a.y) * t
   const r = size * (0.07 + 0.09 * Math.sin(Math.PI * t))
   g.circle(x, y, r).fill({ color: 0x37baff, alpha: 0.36 })
   g.star(x, y, 4, r, r * 0.24).fill(0xffffff)
@@ -124,20 +125,24 @@ export function drawReply(
 
   // A blue facet travels from the real berry, then fans out across the line.
   if (p.berry && phase >= 0) {
-    const origin = pos(p.berry)
+    const berry = pos(p.berry)
     const near = Math.max(0, Math.min(nodes.length - 1, p.berry.wheel - start))
+    const up = nodes[near].y < berry.y
+    const side = nodes[near].x < berry.x || p.berry.wheel === 6 ? -1 : 1
+    const origin = { x: berry.x + (up ? side * size * 0.35 : 0), y: berry.y + size * 0.12 }
     source(p.berry, 0x4abaff)
     nodes.forEach((b, i) => {
       const a = i === near ? origin : nodes[i + Math.sign(near - i)]
       const local = (phase - Math.abs(i - near) * 0.095) / 0.42
       if (local <= 0 || local >= 1) return
       const light = Math.sin(local * Math.PI)
-      for (const side of [-1, 1]) {
-        const h = 0.115 * side * light
-        g.moveTo(a.x, a.y).lineTo((a.x + b.x)/2 + (b.y - a.y)*h, (a.y + b.y)/2 - (b.x - a.x)*h)
+      const bend = i === near && up && b.x === berry.x ? side * size * 0.32 : 0
+      for (const dir of [-1, 1]) {
+        const h = 0.115 * dir * light
+        g.moveTo(a.x, a.y).lineTo((a.x + b.x)/2 + bend + (b.y - a.y)*h, (a.y + b.y)/2 - (b.x - a.x)*h)
           .lineTo(b.x, b.y).stroke({ color: 0x60caff, width: size * 0.028, alpha: light })
       }
-      glint(g, a, b, size * 1.35, local)
+      glint(g, a, b, size * 1.35, local, bend)
     })
   }
   // Twin red trails cross over the cherry as it takes the matched fruit's shape.
