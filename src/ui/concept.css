@@ -360,13 +360,11 @@
   }
 }
 
-/* The concept lettering is a sprite. Leave the live button and its text
-   accessible and use the game's labels for previews and alternate actions. */
+/* Keep the SPIN sprite as a fallback if the shader is unavailable. */
 #game main:not(.betting) #soak,
 #game main:not(.betting) #spin-area {
   position: relative;
 }
-#game main:not(.betting) #soak:has(#juice:not(.used, [aria-pressed='true']))::after,
 #game main:not(.betting) #spin-area:has(#spin:not(.alt, .pump-preview, .free-spin) .icon.spin)::after {
   content: '';
   pointer-events: none;
@@ -382,14 +380,6 @@
     filter 0.14s,
     scale 0.14s;
 }
-#game main:not(.betting) #soak::after {
-  left: 5.32%;
-  top: 4.4%;
-  width: 95%;
-  height: 59%;
-  background-size: 404.7826% 845%;
-  background-position: 2.9957% 85.7718%;
-}
 #game main:not(.betting) #spin-area::after {
   left: 2.83%;
   top: 4.4%;
@@ -398,24 +388,20 @@
   background-size: 454.1463% 871.134%;
   background-position: 94.697% 85.1604%;
 }
-#game main:not(.betting) #juice:not(.used, [aria-pressed='true']) > span,
 #game main:not(.betting) #spin:not(.alt, .pump-preview, .free-spin):has(.icon.spin) > span {
   opacity: 0;
 }
-#game main:not(.betting) :is(#soak, #spin-area):has(button:hover:enabled)::after {
+#game main:not(.betting) #spin-area:has(button:hover:enabled)::after {
   filter: brightness(1.14);
 }
-#game main:not(.betting) :is(#soak, #spin-area):has(button:active:enabled)::after {
+#game main:not(.betting) #spin-area:has(button:active:enabled)::after {
   scale: 0.96;
   filter: brightness(1.5);
 }
 @media (orientation: landscape) {
-  #game main:not(.betting) :is(#spin-area, #soak)::after {
-    top: auto;
-    bottom: 36.6%;
-    max-height: 6.35cqw;
-  }
   #game main:not(.betting) #spin-area::after {
+    top: auto;
+    max-height: 6.35cqw;
     bottom: 39.4%;
   }
   #game main:not(.betting) #console #spin:has(.icon.spin) > small:only-of-type {
@@ -449,12 +435,6 @@
   }
   #game #legendary .target .track {
     height: min(1.35cqw, 0.66cqh);
-  }
-  #game main:not(.betting) #console #soak::after {
-    width: 83%;
-    left: 8.5%;
-    height: 72%;
-    top: 9%;
   }
   #game main:not(.betting) #console #spin-area::after {
     width: 68%;
@@ -626,8 +606,34 @@
 #game main[data-show]:not([data-liquid]) .deck-water {
   visibility: hidden;
 }
-/* In WebGL the moving gold rotor replaces the arrows baked into the
-   concept sprite. Keep the sprite as the fallback during context loss. */
+/* The glass draws the instruments. The labels stay on the live buttons. */
+#game main #console #controls:has(.deck-water:not([hidden])) #juice {
+  & .pressure { display: none; }
+  & > span {
+    position: absolute;
+    left: 61.5%;
+    top: 39%;
+    margin: 0;
+    transform: translate(-50%, -50%) skewX(-9deg) scaleX(1.09);
+    font: italic 900 min(16.4cqw, 47cqh) / 1 Exo, sans-serif;
+    pointer-events: none;
+  }
+  &:hover:enabled strong {
+    filter: drop-shadow(0 .06em .02em #0056db) drop-shadow(0 0 .22em #00ceff) brightness(1.16);
+  }
+  &[aria-pressed='true'] > span {
+    left: 57.5%;
+    font-size: min(14cqw, 43cqh);
+  }
+  &.used > span {
+    font-size: min(14cqw, 38cqh);
+  }
+  @media (orientation: portrait) {
+    & > span { font-size: min(18cqw, 64cqh); }
+    &[aria-pressed='true'] > span { font-size: min(15cqw, 53cqh); }
+    &.used > span { font-size: min(15cqw, 41cqh); }
+  }
+}
 #game #controls .deck-water.whirling {
   z-index: 3;
 }
@@ -739,14 +745,6 @@
 }
 #game main:not(.betting) #spin-area::before {
   display: none;
-}
-#game main:not(.betting) #soak:has(#juice)::after {
-  mask-image:
-    linear-gradient(transparent, black 16% 85%, transparent 98%),
-    linear-gradient(90deg, transparent, black 6% 91%, transparent),
-    radial-gradient(ellipse 4% 12% at 87% 98%, transparent 60%, black),
-    radial-gradient(ellipse 3% 7% at 15% 100%, transparent 50%, black);
-  mask-composite: intersect, intersect, intersect;
 }
 #game main:not(.betting) #spin-area:has(#spin)::after {
   mask-image:

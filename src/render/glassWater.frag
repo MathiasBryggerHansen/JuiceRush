@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 uniform highp sampler2D profileMap;
-uniform vec4 clock;
+uniform vec4 clock; // time, roll phase, rotor drive, water time
 
 in vec2 lens;
 in vec2 point;
@@ -56,7 +56,7 @@ float speed(float t){
 }
 uniform vec4 deck; // eye x, aspect correction, top of glass, show blades
 uniform vec4 cursor; // pointer in native deck units, proximity, accumulated turn
-uniform vec2 pump; // pressure source and strength
+uniform vec4 pump; // ripple source, amplitude, needle pressure, gauge brightness
 float hash(vec2 p){
  vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
  v+=dot(v,v.yzx+33.33);
@@ -115,6 +115,7 @@ vec3 whirl(vec2 point,vec2 eye,float age){
 }
 // Inverse polar flow bends the actual sampled surface into an overturning lip.
 // The differential rotation pulls the inside of the crest around faster than the outside.
+const float flowStart=1300.;
 vec2 flow(vec2 p,float k,float a){
  float t=clock.w;
  float lift=smoothstep(.03,.56,clock.y)*(1.-smoothstep(1.51,2.34,clock.y));
@@ -137,7 +138,7 @@ vec2 flow(vec2 p,float k,float a){
  q=mix(p,q,smoothstep(1350.,1415.,p.x));
  float hover=cursor.z;
  float delta=p.x-cursor.x;
- q.y+=hover*(8.+(17.+16.*(1.-smoothstep(-70.,66.,cursor.y)))*G(delta/70.)+3.*sin(delta*.076-6.*t)*G(delta/120.))*smoothstep(1300.,1430.,p.x);
+ q.y+=hover*(8.+(17.+16.*(1.-smoothstep(-70.,66.,cursor.y)))*G(delta/70.)+3.*sin(delta*.076-6.*t)*G(delta/120.))*smoothstep(flowStart,1430.,p.x);
 
  return q;
 }
@@ -192,18 +193,49 @@ vec3 streamLight(vec3 rgb,vec3 jet,float a,float k,float depth){
  float mask=smoothstep(-1.,1.,jet.x)*smoothstep(0.,65.,jet.y)*(1.-smoothstep(12.,56.,point.y))*(.74+.24*k);
  return mix(rgb,tint,mask);
 }
+// A segmented dial with a moving pool of light behind the needle.
+vec3 gauge(vec2 p){
+ float r=length(p);
+ float angle=atan(p.x,-p.y+.0001);
+ float pressure=pump.z;
+ float needle=.32+1.55*pressure+(.016+.062*pressure)*sin(clock.w*29.);
+ bool phone=deck.z< -100.;
+ float tick=angle/(phone?.38:.25);
+ float arc=1.-smoothstep(2.07,2.14,abs(angle));
+ float segment=1.-smoothstep(phone?.22:.31,phone?.49:.43,abs(fract(tick+.5)-.5));
+ float lit=1.-smoothstep(needle-.12,needle+.19,angle);
+ vec3 cyan=vec3(.01,.71,1.);
+ vec3 ink=mix(vec3(.018,.19,.56),cyan,lit);
+ ink+=vec3(.48,.49,.35)*G((angle-needle)/.31);
+ vec3 c=vec3(.008,.04,.16)+cyan*(.12+.09*pressure)*G(r/35.);
+ c+=arc*ink*(.65*G((r-44.)/11.)+.35*G((r-45.)/19.));
+ float blocks=arc*segment*(1.-smoothstep(5.1,6.6,abs(r-44.)));
+ c+=blocks*(ink+vec3(.52,.56,.58)*G((r-48.)/2.)+cyan*.3*G((r-40.)/1.5));
+ if(!phone)c+=arc*cyan*(.76*G((r-34.)/1.)+.46*G((r-53.)/.85));
+ // Rotate into needle space. A warm bevel joins the tapered shaft to its hub.
+ vec2 n=rot(-needle)*p;
+ float shaft=max(max(n.y,-n.y-37.),abs(n.x)-4.5-.105*n.y);
+ float d=min(shaft,r-7.);
+ c+=vec3(1.,.34,.01)*.74*G(d/5.);
+ vec3 gold=vec3(1.,.56,.025)+vec3(.24,.43,.32)*G((n.x+1.4)/2.4);
+ gold+=vec3(.28,.29,.45)*(G((r-5.8)/1.)+G((d+.7)/.8));
+ return mix(c,gold,1.-smoothstep(-.8,.8,d));
+}
 vec3 vortex(vec3 bg,vec2 p,float k,float a){
  float r=max(length(p),.001),theta=atan(p.y,p.x+.0001);
  float u=r/(45.-3.*k);
  float arg=theta-a+4.15*u;
  // Three tapering gold arms. The angle wraps in phase space, away from the contour.
  float da=(fract(3.*arg/TAU+.5)-.5)*TAU/3.;
- float width=.87*pow(max(0.,sin(3.14159*clamp((u-.13)/.87,0.,1.))),.66);
+ float width=(.87-.13*clock.z)*pow(max(0.,sin(3.14159*clamp((u-.13)/.87,0.,1.))),.66);
  float sd=max(max(.13-u,u-1.)*45.,(abs(da)-width)*r*inversesqrt(1.+17.*u*u));
  float bevel=clamp(.5+.5*da/(.02+width),0.,1.);
  float lit=.55-.34*p.y/r+.28*cos(bevel*4.9);
  vec3 gold=mix(vec3(1.,.22,.005),vec3(1.,.94,.12),clamp(lit,0.,1.));
  gold+=vec3(.8,.54,.48)*G((sd+1.)/.68)+vec3(.62,.42,.29)*G((bevel-.18)/.12);
+ // A single bright leading edge makes the three-fold rotation easy to follow.
+ float glint=clock.z*smoothstep(.55,.95,cos(arg))*smoothstep(.38,.86,u);
+ gold+=vec3(.16,.42,.78)*glint;
  bg+=vec3(1.,.12,.01)*(.44*G(sd/4.)+.36*G(sd/1.6)+.28*G(r/46.));
  bg=mix(bg,gold,1.-smoothstep(-.4,.4,sd));
  return bg+vec3(1.,.77,.31)*(G(r/2.)+.54*G(r/6.));
@@ -215,8 +247,12 @@ void main(){
  vec2 p=(point-center)*vec2(deck.y,1.);
  vec2 local=vec2(1465.+p.x,point.y);
  bool blades=deck.w>.5;
+ vec2 dial=(point-vec2(deck.z< -100.?175.:93.,-25.))*vec2(deck.y,1.);
+ // Limit the dial by both deck height and the space before the P.
+ dial/=min(1.,deck.y/(deck.z< -100.?.59:1.04));
+ bool meter=pass==0 && pump.w>0. && dot(dial,dial)<76.*76.;
  // Sky above the resting pool is transparent so all real controls stay live.
- if(pass==0 && age>3.52 && point.y<0. && (!blades || local.x<1340.)){
+ if(pass==0 && !meter && age>3.52 && point.y<0. && (!blades || local.x<flowStart)){
    color=vec4(0.);return;
  }
  float radius=max(1660.,deck.x+180.)*smoothstep(.49,1.52,age);
@@ -228,7 +264,7 @@ void main(){
  float cover=rise*smoothstep(0.,.44,drain);
  float wave=sin(point.x*.021+age*9.)+cos(point.x*.057-age*7.);
  float surge=rise*drain;
- float bladeAngle=a+cursor.w;
+ float bladeAngle=cursor.w;
  if(pass==3){
    // Refract the current through a spherical bubble. The upper glint and
    // lower reflected rim stay lit from the same direction as the idle pool.
@@ -256,7 +292,7 @@ void main(){
    color=vec4(water,1.);return;
  }
  vec2 q=point;
- if(blades && local.x>1369.){
+ if(blades && local.x>flowStart){
    vec2 curved=flow(local,k,a);
    q+=vec2((curved.x-local.x)/deck.y,curved.y-local.y);
  }
@@ -296,8 +332,6 @@ void main(){
  pink=mix(pink,vec3(1.,.014,.45),smoothstep(1220.,1430.,point.x));
  vec3 bg=vec3(.045,.018,.112)+pink*(.105+.14*k)*G(length((point-vec2(1620.,-33.))*vec2(.34,1.))/83.);
  bg+=pink*cursor.z*(.21*G(length((local-cursor.xy)*vec2(.4,1.))/86.)+.12*G(length(p)/83.));
- float sep=local.x-1384.+point.y*.29;
- if(blades)bg+=pink*(.6*G(sep/2.5)+.31*G(sep/7.))*G((point.y+32.)/58.)+vec3(1.,.76,.97)*G(sep/.69)*G((point.y+32.)/49.);
  float throat=length(p);
  float angle=atan(p.y,p.x+.0001);
  float rad=throat+3.*sin(angle*3.-a*2.+throat*.09);
@@ -324,9 +358,13 @@ void main(){
  rgb+=pink*(.36*G(depth/6.)+.28*G(depth/2.))+vec3(1.,.73,.94)*.85*G(depth/.79);
  // Composite over the HTML only where liquid or the blade graphic exists.
  float alpha=max(smoothstep(-13.,-1.,depth),smoothstep(0.,18.,point.y));
+ if(meter){
+   float glow=1.-smoothstep(52.,76.,length(dial));
+   rgb=mix(rgb,gauge(dial)*pump.w,glow);
+   alpha=max(alpha,glow);
+ }
  if(blades){
    alpha=max(alpha,1.-smoothstep(53.,74.,throat));
-   alpha=max(alpha,G(sep/5.)*G((point.y+32.)/58.));
    if(age>3.52)alpha=max(alpha,smoothstep(1470.,1550.,local.x)*smoothstep(-92.,-63.,point.y));
  }
  if(cover>0.){

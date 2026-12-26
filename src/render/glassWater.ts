@@ -126,7 +126,7 @@ export function waterline() {
   }
 }
 
-type Hover = { x: number; y: number; power: number }
+type Hover = { x: number; y: number; power: number; button: HTMLButtonElement }
 
 function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   const program = gl.createProgram()!
@@ -163,8 +163,8 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   gl.vertexAttribDivisor(0, 1)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   const sim = waterline()
-  let x = pump.x, strength = 0, last = 0
-  let sx = spin.x, sy = spin.y, hover = 0, angle = 0
+  let x = pump.x, strength = 0, pressure = 0, last = 0
+  let sx = spin.x, sy = spin.y, hover = 0, angle = 0, drive = 0
   const particles = (kind: number, count: number) => {
     gl.uniform1i(pass, kind)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
@@ -178,16 +178,24 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     x += (pump.x - x) * track
     sx += (spin.x - sx) * track
     sy += (spin.y - sy) * track
-    strength += ((roll < 0 ? pump.power : 0) - strength) * ease
+    const pumping = pump.button.matches(':enabled:active, [aria-pressed="true"]')
+    const vibration = roll < 0 && !pump.button.disabled ? pump.power : 0
+    strength += (vibration - strength) * ease
+    pressure += ((pumping ? 1 : .53 * vibration) - pressure) * ease
     hover += ((roll < 0 && blades ? spin.power : 0) - hover) * ease
-    angle = (angle + hover * dt * 1.28) % (Math.PI * 2)
+    // Start on press, carry the same angle into the roll and coast to a stop,
+    // even when the roll is skipped before the water drains.
+    const pressed = blades && spin.button.matches(':enabled:active')
+    const target = roll >= 0 ? Math.max(0, Math.min(1, (1 - roll) * 5)) : pressed ? .74 : 0
+    drive += (target - drive) * (1 - Math.exp(-(target > drive ? 23 : 8) * dt))
+    angle = (angle + (hover * 1.28 + drive * 12) * dt) % (Math.PI * 2)
     // Keep the 76-unit simulation at the foot of the deck even when the
     // controls stack. Correct the icon's aspect separately from the waves.
     const height = portrait ? 360 : 168
     const eye = portrait ? 1072 : 1465
     const aspect = Math.max(portrait ? .4 : .65, gl.drawingBufferWidth / gl.drawingBufferHeight * height / 1824)
     gl.uniform4f(deck, eye, aspect, 76 - height, Number(blades))
-    gl.uniform2f(pressureSource, x, strength)
+    gl.uniform4f(pressureSource, x, strength, pressure, roll >= 0 ? 0 : pump.button.disabled ? .52 : 1)
     gl.uniform4f(cursor, 1465 + (sx - eye) * aspect, 76 - (1 - sy) * height, hover, angle)
     const { data, drops, n } = sim(now, age, origin * 1824)
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
@@ -195,7 +203,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     gl.bufferData(gl.ARRAY_BUFFER, drops, gl.DYNAMIC_DRAW)
     // The animation follows reel progress, including variable-length rolls.
     const phase = roll < 0 ? 10 : roll * 3.52
-    gl.uniform4f(clock, now, phase, 0, now)
+    gl.uniform4f(clock, now, phase, drive, now)
     gl.uniform1i(pass, 0)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.enable(gl.BLEND)
@@ -213,20 +221,21 @@ export class GlassWater {
   private draw?: ReturnType<typeof compile>
   private gl?: WebGL2RenderingContext
   private failed = false
-  private pump = { x: 220, y: .5, power: 0 }
-  private spin = { x: 1600, y: .5, power: 0 }
-  private readonly action: HTMLButtonElement
+  private readonly pump: Hover
+  private readonly spin: Hover
   constructor(parent: HTMLElement, invalidate: () => void) {
     this.canvas.className = 'deck-water'
+    this.canvas.hidden = true
     this.canvas.setAttribute('aria-hidden', 'true')
     parent.prepend(this.canvas)
-    const juice = parent.querySelector<HTMLButtonElement>('#juice')!
-    this.action = parent.querySelector<HTMLButtonElement>('#spin')!
+    this.pump = { button: parent.querySelector<HTMLButtonElement>('#juice')!, x: 220, y: .5, power: 0 }
+    this.spin = { button: parent.querySelector<HTMLButtonElement>('#spin')!, x: 1600, y: .5, power: 0 }
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
     const release = () => {
       this.pump.power = this.spin.power = 0
     }
-    const update = (button: HTMLButtonElement, hover: Hover, event: PointerEvent, deck: DOMRect) => {
+    const update = (hover: Hover, event: PointerEvent, deck: DOMRect) => {
+      const { button } = hover
       const box = button.getBoundingClientRect()
       const x = Math.max(box.left, Math.min(box.right, event.clientX))
       const y = Math.max(box.top, Math.min(box.bottom, event.clientY))
@@ -241,14 +250,14 @@ export class GlassWater {
       if (event.pointerType === 'touch' || reduce.matches) return release()
       const deck = parent.getBoundingClientRect()
       if (!deck.width || !deck.height) return release()
-      update(juice, this.pump, event, deck)
-      update(this.action, this.spin, event, deck)
+      update(this.pump, event, deck)
+      update(this.spin, event, deck)
     })
     window.addEventListener('blur', release)
     document.documentElement.addEventListener('pointerleave', release)
     reduce.addEventListener('change', release)
     // Reduced motion still needs a repaint when an alternate label replaces SPIN.
-    new MutationObserver(invalidate).observe(this.action, { childList: true })
+    new MutationObserver(invalidate).observe(this.spin.button, { childList: true })
     this.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.draw = undefined
@@ -281,7 +290,7 @@ export class GlassWater {
     if (this.canvas.width !== width) this.canvas.width = width
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
-    const blades = roll >= 0 || this.action.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
+    const blades = roll >= 0 || this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
     this.canvas.classList.toggle('rotor', blades)
     this.canvas.classList.toggle('whirling', roll >= 0)
     this.draw(age, origin, portrait, roll, blades)

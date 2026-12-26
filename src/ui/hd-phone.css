@@ -324,9 +324,6 @@
   #game #cost > div {
     height: 6.6cqw;
   }
-  #game #console #spin-area {
-    box-shadow: -1px 0 #c4bfff5e;
-  }
   #game #deck #cost.coached:not(:focus-visible) {
     outline-offset: -1px;
     --pulse-inset: -1px;

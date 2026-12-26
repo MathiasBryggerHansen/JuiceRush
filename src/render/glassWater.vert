@@ -3,7 +3,7 @@ layout(location=0) in vec4 orb;
 uniform int pass;
 uniform vec4 clock;
 uniform vec4 cursor;
-uniform vec2 pump;
+uniform vec4 pump;
 uniform vec4 deck;
 out vec2 lens;
 out vec2 point;

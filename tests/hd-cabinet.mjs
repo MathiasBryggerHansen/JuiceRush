@@ -198,7 +198,9 @@ try {
         const game = getComputedStyle(document.querySelector('#game'))
         const sprite = (id) => getComputedStyle(document.querySelector(id), '::after').content !== 'none'
         return Math.abs(cabinet.width - innerWidth) < 1 && Math.abs(cabinet.height - innerHeight) < 1 &&
-          game.backgroundColor === 'rgb(7, 6, 25)' && sprite('#soak') && !sprite('#spin-area') &&
+          game.backgroundColor === 'rgb(7, 6, 25)' && !sprite('#soak') && !sprite('#spin-area') &&
+          getComputedStyle(document.querySelector('#juice > span')).opacity === '1' &&
+          getComputedStyle(document.querySelector('#juice .pressure')).display === 'none' &&
           document.querySelector('.deck-water.rotor:not([hidden])') !== null &&
           getComputedStyle(document.querySelector('#spin > span')).opacity === '1'
       })

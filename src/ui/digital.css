@@ -195,9 +195,6 @@
   #game main:not(.betting) #console #deck {
     background: linear-gradient(90deg, #138ded99, #985bff9c, #fe4fa699) bottom/100% 1px no-repeat;
   }
-  #game main:not(.betting) #console #spin-area {
-    box-shadow: -1px 0 #b388ff85;
-  }
   #game main:not(.betting) #console #spin:has(.icon.spin) > small:only-of-type {
     font-size: 2.45cqw;
     max-width: 11cqw;
