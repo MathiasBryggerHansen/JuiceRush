@@ -384,7 +384,7 @@ export class Displays {
       art('eclipse-combo')
       if (!this.triedWaves) this.prepareWaves()
     }
-    return this.resting.tap()
+    this.resting.tap()
   }
   land(wheel: number) {
     this.rolling.delete(wheel)

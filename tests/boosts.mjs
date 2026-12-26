@@ -58,8 +58,9 @@ try {
         const program = this.getParameter(this.CURRENT_PROGRAM)
         window.strength = this.getUniform(program, this.getUniformLocation(program, 'splashPower'))
         window.phase = this.getUniform(program, this.getUniformLocation(program, 'crestPhase'))
-        window.drive = this.getUniform(program, this.getUniformLocation(program, 'clock'))[2]
-        if (window.drop) window.drop.push([window.strength, window.drive])
+        const [, age, drive] = this.getUniform(program, this.getUniformLocation(program, 'clock'))
+        window.drive = drive
+        if (window.handoff) window.handoff.push({ height: window.strength, age, drive })
         const span = w * .264 / 480
         const width = Math.floor(28 * span), height = Math.floor(h * .24)
         const pixels = new Uint8Array(width * height * 4)
@@ -67,18 +68,15 @@ try {
           this.readPixels(Math.floor(x), Math.floor(h * .51), width, height, this.RGBA, this.UNSIGNED_BYTE, pixels)
           return pixels.some((red, i) => i % 4 === 0 && red > 230 && pixels[i + 1] > 170)
         })
-        // Scan upward at the inside of each curl. A rising mound has
-        // just one rim. A breaker has a second rim above a pocket of air.
-        if (window.strength === 1 && !window.curls) {
+        // Before the pull, the inner face should slope down into the pool.
+        // A folded-over lip would leave a second bright rim above that slope.
+        if (window.phase >= .43 && window.strength === 1 && !window.upright) {
           const column = new Uint8Array(4 * h)
-          window.curls = [w * .736 + 52 * span, w - 58 * span].every(x => {
+          window.upright = [w * .736 + 54 * span, w - 62 * span].every(x => {
             this.readPixels(Math.floor(x), 0, 1, h, this.RGBA, this.UNSIGNED_BYTE, column)
-            let pool = false, gap = 0
-            for (let y = 0; y < .93 * h; y++) {
+            for (let y = h - 1; y > .26 * h; y--) {
               const bright = column[y * 4] > 220 && column[y * 4 + 1] > 145
-              if (bright && gap > .09 * h) return true
-              if (bright) pool = true
-              if (pool && column[y * 4] < 130) gap++
+              if (bright) return y < .48 * h
             }
             return false
           })
@@ -117,7 +115,7 @@ try {
   await page.waitForFunction(() => window.strength === 0)
   assert.equal(await page.evaluate(() => window.waveWidth), undefined)
   await page.hover('#spin')
-  await page.waitForFunction(() => window.propagated && window.curls && window.crests.every(Boolean))
+  await page.waitForFunction(() => window.propagated && window.upright && window.crests.every(Boolean))
   assert.equal(await page.evaluate(() => window.waveWidth), 96)
   await page.mouse.move(0, 0)
   await page.waitForFunction(() => window.strength === 0)
@@ -210,21 +208,25 @@ try {
   await page.waitForSelector('.deck-water.powered')
   await page.evaluate(() => { window.probeCrests = true })
   await page.hover('#spin')
-  await page.waitForFunction(() => window.propagated && window.curls && window.crests.every(Boolean))
+  await page.waitForFunction(() => window.propagated && window.upright && window.crests.every(Boolean))
   assert.equal(await page.evaluate(() => window.waveWidth), 48)
   await page.waitForFunction(() => window.phase >= .43)
   const steps = await page.evaluate(() => window.waveSteps)
   await page.waitForTimeout(1000)
   assert.equal(await page.evaluate(() => window.waveSteps), steps, 'Hover must hold the first crest')
   assert.equal(await page.evaluate(() => window.strength), 1)
-  await page.evaluate(() => { window.drop = [] })
+  await page.evaluate(() => { window.handoff = [] })
   await page.mouse.down()
   await page.waitForFunction(() => window.drive > .6)
-  const drop = await page.evaluate(() => window.drop)
-  assert(drop.some(([height]) => height > 0 && height < 1), 'Press should lower the water gradually')
-  assert(drop.every(([height, drive]) => !height || !drive), 'Water should fall before spin-up')
+  assert.equal(await page.evaluate(() => window.strength), 1, 'Press must keep the crests raised')
   await page.mouse.up()
   await page.waitForSelector('#spin.busy')
+  await page.mouse.move(0, 0)
+  await page.waitForFunction(() => window.handoff.some(f => f.age < 3.52 && !f.height))
+  const handoff = await page.evaluate(() => window.handoff)
+  assert(handoff.filter(f => f.age === 10).every(f => f.height === 1), 'Hold throughout pre-spin effects')
+  assert(handoff.some(f => f.age < .64 && f.height && f.drive), 'Carry crests into the vortex')
+  assert.equal(await page.evaluate(() => window.waveSteps), steps, 'Keep the original wave field')
   assert.deepEqual(errors, [])
   console.log('Timed powers, pause, countdown and stacked layouts passed.')
 } finally {

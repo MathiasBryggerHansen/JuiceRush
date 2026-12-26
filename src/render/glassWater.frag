@@ -251,25 +251,39 @@ vec3 gild(vec3 c,float amount){
 // into the next control and leave a trough under the price.
 float waveHeight(float x,bool right){
  float u=x/240.+.5/float(textureSize(splashField,0).x);
- return texture(splashField,vec2(u,right?.75:.25)).x*splashPower;
+ return texture(splashField,vec2(u,right?.75:.25)).x;
 }
 float swellAt(float across,bool right){
- float weight=smoothstep(-78.,12.,across)*(1.-smoothstep(2.,65.,across));
+ float weight=1.16*smoothstep(-78.,24.,across)*(1.-smoothstep(24.,86.,across));
  // Round the shoulder where the wave enters the glass.
  float u=sqrt(across*across+196.)-14.;
- return waveHeight(u,right)*weight;
+ return waveHeight(u,right)*weight*splashPower;
 }
-// Follow the travelling pulse. The underside of an overturning sheet and
-// the pool below it occupy the same column, so a height map alone won't do.
-float breaker(vec2 p,float cycle,float lift){
+// A rounded crest with a steep inner face. Let it lean into the spin
+// only when the rotor starts pulling the water across the glass.
+float breaker(vec2 p,float cycle,float lift,float pull,vec2 eye,bool right){
  float drop=smoothstep(.43,.64,cycle);
  float wash=smoothstep(.49,.81,cycle);
- float end=smoothstep(.12,.48,cycle);
+ float start=0.,end=smoothstep(.12,.43,cycle);
  float h=lift*(1.-.90*wash);
+ float taper=mix(11.,17.,pull);
  vec2 root=vec2(8.+32.*wash,.30*h);
- vec2 shoulder=vec2(13.+42.*wash,1.16*h);
- vec2 crown=vec2(87.+19.*wash,1.17*h);
- vec2 tip=vec2(67.+11.*drop+29.*wash,h*(.43-.98*drop));
+ vec2 shoulder=vec2(12.+42.*wash,.82*h);
+ vec2 crown=vec2(21.+19.*wash,.96*h);
+ vec2 tip=vec2(24.+41.*drop+29.*wash,h*(.92-1.47*drop));
+ // Draw the same lip out into a tapered jet. The far tip skims the
+ // pool below the lettering, then turns up into the eye of the rotor.
+ if(pull>0.){
+   float chase=pull*pull;
+   // Once the tip lands, feed the rest of the sheet along the same curve.
+   start=(1.-splashPower)*chase;
+   end=mix(end,1.,pull);
+   root+=vec2(16.,-12.)*chase;
+   shoulder=mix(shoulder,vec2(right?112.:34.,h*1.62),pull);
+   crown=mix(crown,vec2(eye.x-(right?66.:34.),right?-26.:h*1.48),chase);
+   tip.x=mix(tip.x,eye.x,right?pull*smoothstep(0.,.32,pull):pull);
+   tip.y=mix(tip.y,eye.y,pull)+sin(3.14159*pull)*(right?-48.:8.);
+ }
  // Cubic Bezier in power form. Sweep a thinning sheet along it and
  // refine the nearest section to keep the silhouette smooth as it grows.
  vec2 a=tip-root+3.*(shoulder-crown);
@@ -278,22 +292,32 @@ float breaker(vec2 p,float cycle,float lift){
  vec2 offset=p-root;
  float best=-1e6,t=0.;
  for(int i=0;i<=7;i++){
-   float u=end*float(i)/7.;
+   float u=mix(start,end,float(i)/7.);
    vec2 v=offset-u*(c+u*(b+u*a));
-   float r=23.-17.*smoothstep(0.,1.,u);
+   float r=23.-taper*smoothstep(0.,1.,u);
    float score=r*r-dot(v,v);
    if(score>best){best=score;t=u;}
  }
  for(int i=0;i<2;i++){
    vec2 v=offset-t*(c+t*(b+t*a));
    vec2 tangent=c+t*(2.*b+3.*t*a);
-   float r=23.-17.*smoothstep(0.,1.,t),dr=-102.*t*(1.-t);
-   float den=dot(tangent,tangent)-dot(v,2.*b+6.*t*a)-dr*dr+102.*r*(1.-2.*t);
-   t=clamp(t+clamp((dot(v,tangent)+r*dr)/max(1.,den),-.09,.09),0.,end);
+   float r=23.-taper*smoothstep(0.,1.,t),dr=-6.*taper*t*(1.-t);
+   float den=dot(tangent,tangent)-dot(v,2.*b+6.*t*a)-dr*dr+6.*taper*r*(1.-2.*t);
+   t=clamp(t+clamp((dot(v,tangent)+r*dr)/max(1.,den),-.09,.09),start,end);
  }
  vec2 v=offset-t*(c+t*(b+t*a));
- float r=23.-17.*smoothstep(0.,1.,t);
+ float r=23.-taper*smoothstep(0.,1.,t);
  return (r*r-dot(v,v))/(2.*r);
+}
+float lip(vec2 key,float surface,float stretch,bool right,vec2 eye,float pull){
+ float x=(right?480.-key.x:key.x)*stretch;
+ float reach=right?480.-eye.x:eye.x;
+ if(x< -50. || x>160.+reach*stretch*pull || crestPhase<=.10)return -200.;
+ float crest=waveHeight(max(0.,(min(crestPhase,.43)-.21)*195.),right)*mix(splashPower,1.,pull);
+ float energy=smoothstep(12.,60.,crest);
+ if(energy<=0.)return -200.;
+ float sink=(1.-smoothstep(.10,.24,crestPhase)+smoothstep(.68,.90,crestPhase)+1.-energy)*55.;
+ return breaker(vec2(x,surface+sink),crestPhase,min(100.,crest),pull,vec2(reach*stretch,eye.y),right);
 }
 // Shade the displaced surface once, in its final palette. Feeding the
 // small highlights back through gild turns them into broad white bands.
@@ -424,13 +448,13 @@ void main(){
    float hold=splashPower*smoothstep(-78.,0.,x)*(1.-smoothstep(68.,120.,x));
    s.xy=mix(s.xy,vec2(39.,0.),hold);
    float cycle=crestPhase;
-   float crest=waveHeight(max(0.,(min(cycle,.43)-.21)*195.),right);
+   float crest=waveHeight(max(0.,(min(cycle,.43)-.21)*195.),right)*splashPower;
    float energy=smoothstep(12.,60.,crest);
-   if(x> -50. && x<160. && cycle>.10 && cycle<.9 && energy>0.){
-     float lift=min(100.,crest);
-     float sink=(1.-smoothstep(.10,.24,cycle)+smoothstep(.68,.90,cycle)+1.-energy)*55.;
-     sheet=breaker(vec2(x,s.x-q.y+sink),cycle,lift);
-   }
+   float pull=age<1.?smoothstep(0.,.36,age):0.;
+   vec2 eye=vec2(480.+(deck.x-1824.)/scale,39.-center.y);
+   float surface=mix(s.x-q.y,39.-point.y,pull);
+   if(!right)sheet=lip(key,surface,stretch,false,eye,smoothstep(0.,.68,pull));
+   if(right || pull>0.)sheet=max(sheet,lip(key,surface,phone?1.95:1.,true,eye,pull));
    float slope=(swellAt(x+3.,right)-swellAt(x-3.,right))/6.;
    // The plunging lip drives a smaller crest and entrains air below it.
    float impact=energy*smoothstep(.49,.58,cycle)*(1.-smoothstep(.61,.96,cycle));

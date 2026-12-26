@@ -150,7 +150,6 @@ export class RestingGlass {
     this.origin = this.touch && rect.width ? clamp((this.touch - rect.left) / rect.width) : 0.95
     this.touch = 0
     this.press = performance.now() / 1000
-    return this.water.fallRemaining
   }
   flow(phone: boolean, pulse = 0, roll = -1, amount = 0, mode?: LiquidMode) {
     // Keep the last adaptive setting when the roll hands back to idle.

@@ -18,7 +18,7 @@ void main(){
    // A broad push at the wall. Only this cell is driven. All other
    // motion follows from pressure gradients in the water.
    // A single damped rise, with no rebound while hovering.
-   float target=80.*(1.+bias*(1.-2.*side));
+   float target=66.*(1.+bias*(1.-2.*side));
    float v=center.y+dt*(780.*(target-center.x)-56.*center.y);
    nextWave=vec2(center.x+dt*v,v);
    return;
