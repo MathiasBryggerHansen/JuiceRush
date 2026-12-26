@@ -9,7 +9,7 @@ page.setDefaultTimeout(20000)
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 const banner = page.locator('#active-powers')
-const phoenixVisible = () => page.locator('.deck-water.phoenix').isVisible()
+const poweredVisible = () => page.locator('.deck-water.powered').isVisible()
 async function load(g) {
   await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
   await page.reload()
@@ -22,8 +22,22 @@ try {
     const draw = WebGL2RenderingContext.prototype.drawArrays
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       draw.apply(this, args)
-      if (window.splashes || !this.canvas.classList?.contains('phoenix')) return
+      if (!this.canvas.classList?.contains('powered')) return
       const w = this.drawingBufferWidth, h = this.drawingBufferHeight
+      if (this.canvas.classList.contains('whirling') && !window.goldVortex) {
+        const row = new Uint8Array(w * 4)
+        this.readPixels(0, Math.floor(h / 2), w, 1, this.RGBA, this.UNSIGNED_BYTE, row)
+        // The middle of the roll should carry gold to the far left too.
+        window.goldVortex = [.08, .5, .92].every(f => {
+          let gold = 0
+          for (let x = Math.floor(w * (f - .04)); x < w * (f + .04); x++) {
+            const i = x * 4
+            if (row[i] > row[i + 2] + 45 && row[i + 1] > row[i + 2] + 20) gold++
+          }
+          return gold > .015 * w
+        })
+      }
+      if (window.splashes) return
       const width = Math.floor(w * .264 * .075)
       const pixels = new Uint8Array(width * 4)
       window.splashes = [Math.round(w * .736), w - width].map(x => {
@@ -34,7 +48,7 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#spin:enabled')
-  assert.equal(await phoenixVisible(), false)
+  assert.equal(await poweredVisible(), false)
   const g = createGame(12)
   g.juice[0] = 270
   g.boosts = [0,1,2,3,4,5]
@@ -45,7 +59,7 @@ try {
   })
   g.wheels[0].cooldown = true
   await load(g)
-  await page.waitForSelector('.deck-water.phoenix')
+  await page.waitForSelector('.deck-water.powered')
   assert.deepEqual(await page.evaluate(() => window.splashes), [true, true], 'Gold spray on both sides')
   assert.equal(await page.locator('#spin').evaluate(button => getComputedStyle(button, '::before').display), 'none')
   const glow = () => page.locator('#spin > span').evaluate(label => getComputedStyle(label).animationName)
@@ -93,17 +107,17 @@ try {
   assert.deepEqual(result.lines, [0, 1, 2])
   assert.equal(result.last.completed[0].fruit, 3)
   assert.deepEqual(result.boosts, [3])
-  await page.waitForSelector('.deck-water.phoenix')
+  await page.waitForSelector('.deck-water.powered')
   const paused = createGame(52)
   assert(spin(paused).offer)
   paused.boosts = [1,5]
   paused.boostTurns = [0,2,0,0,0,1]
   await load(paused)
   assert.match(await banner.innerText(), /paused/i)
-  assert.equal(await phoenixVisible(), false)
+  assert.equal(await poweredVisible(), false)
   await page.click('#decline')
   assert.match(await banner.innerText(), /active/i)
-  await page.waitForSelector('.deck-water.phoenix')
+  await page.waitForSelector('.deck-water.powered')
   await page.click('#spin')
   await page.waitForSelector('#spin.busy')
   assert.equal(await page.locator('#spin').evaluate(button => getComputedStyle(button, '::before').display), 'none')
@@ -111,6 +125,22 @@ try {
   await page.waitForSelector('#spin:enabled')
   assert.equal(await banner.locator(':scope > span').count(), 1)
   assert.match(await banner.innerText(), /last spin/i)
+  // The outcome spends the last turn immediately, but the liquid stays gold
+  // until the animation finishes. The rotor stays in its normal position.
+  const last = createGame(12)
+  last.boosts = [5]
+  last.boostTurns = [0, 0, 0, 0, 0, 1]
+  await page.setViewportSize({width: 1280, height: 720})
+  await load(last)
+  await page.waitForSelector('.deck-water.powered.rotor')
+  const label = () => page.locator('#spin > span').evaluate(el => el.getBoundingClientRect().x)
+  const x = await label()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.click('#spin')
+  await page.waitForFunction(() => window.goldVortex)
+  await page.waitForSelector('#spin:enabled')
+  await page.waitForSelector('.deck-water.rotor:not(.powered)')
+  assert(Math.abs(await label() - x) < 1)
   assert.deepEqual(errors, [])
   console.log('Timed powers, pause, countdown and stacked layouts passed.')
 } finally {

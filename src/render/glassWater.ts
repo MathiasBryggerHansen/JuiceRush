@@ -1,7 +1,6 @@
 import vertex from './glassWater.vert?raw'
 import { art } from './panelArt'
 import fragment from './glassWater.frag?raw'
-import phoenix from '../assets/phoenix.webp'
 const dx = 2,
   N = 913,
   dt = 1 / 150
@@ -165,27 +164,21 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   gl.vertexAttribDivisor(0, 1)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   const sim = waterline()
-  let wingsLoaded = false
+  let gold = 0
   let x = pump.x, strength = 0, pressure = 0, last = 0
   let sx = spin.x, sy = spin.y, hover = 0, angle = 0, drive = 0
   const particles = (kind: number, count: number) => {
     gl.uniform1i(pass, kind)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
   }
-  return (age: number, origin: number, portrait: boolean, roll: number, blades: boolean, wings: boolean) => {
-    if (wings && !wingsLoaded) {
-      gl.activeTexture(gl.TEXTURE1)
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art(phoenix))
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.uniform1i(gl.getUniformLocation(program, 'wingMap'), 1)
-      gl.activeTexture(gl.TEXTURE0)
-      wingsLoaded = true
-    }
-    gl.uniform1i(boosted, Number(wings))
+  return (age: number, origin: number, portrait: boolean, roll: number, blades: boolean, powered: boolean, reduced: boolean) => {
     const now = performance.now() / 1000
     const dt = Math.min(.09, now - last)
     last = now
+    // The HUD shows the pre-spin powers until the result is revealed.
+    // Fade back to pink only after the final powered roll has finished.
+    gold = powered ? 1 : reduced || !blades || roll >= 0 ? 0 : Math.max(0, gold - dt * 2)
+    gl.uniform1f(boosted, gold)
     const track = 1 - Math.exp(-18 * dt)
     const ease = 1 - Math.exp(-11 * dt)
     x += (pump.x - x) * track
@@ -195,7 +188,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     const vibration = roll < 0 && !pump.button.disabled ? pump.power : 0
     strength += (vibration - strength) * ease
     pressure += ((pumping ? 1 : .53 * vibration) - pressure) * ease
-    hover += ((roll < 0 && (blades || wings) ? spin.power : 0) - hover) * ease
+    hover += ((roll < 0 && blades ? spin.power : 0) - hover) * ease
     // Start on press, carry the same angle into the roll and coast to a stop,
     // even when the roll is skipped before the water drains.
     const pressed = blades && spin.button.matches(':enabled:active')
@@ -223,8 +216,8 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     particles(1, n)
     if (phase < 1.3) particles(2, 710)
     if (phase > .48 && phase < 3.46) particles(3, 620)
-    if (wings) particles(6, 90)
-    else if (hover > .01) particles(4, 34)
+    if (gold > 0) particles(6, 72)
+    if (hover > .01) particles(4, 34)
     if (strength > .01) particles(5, 64)
     gl.disable(gl.BLEND)
   }
@@ -235,6 +228,7 @@ export class GlassWater {
   private draw?: ReturnType<typeof compile>
   private gl?: WebGL2RenderingContext
   private failed = false
+  private readonly reduce = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly pump: Hover
   private readonly spin: Hover
   constructor(parent: HTMLElement, invalidate: () => void) {
@@ -244,7 +238,7 @@ export class GlassWater {
     parent.prepend(this.canvas)
     this.pump = { button: parent.querySelector<HTMLButtonElement>('#juice')!, x: 220, y: .5, power: 0 }
     this.spin = { button: parent.querySelector<HTMLButtonElement>('#spin')!, x: 1600, y: .5, power: 0 }
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const reduce = this.reduce
     const release = () => {
       this.pump.power = this.spin.power = 0
     }
@@ -272,7 +266,6 @@ export class GlassWater {
     reduce.addEventListener('change', release)
     // Reduced motion still needs a repaint when an alternate label replaces SPIN.
     new MutationObserver(invalidate).observe(this.spin.button, { childList: true })
-    art(phoenix).addEventListener('load', invalidate)
     this.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.draw = undefined
@@ -305,15 +298,12 @@ export class GlassWater {
     if (this.canvas.width !== width) this.canvas.width = width
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
-    // Keep ownership of the powered label while the vortex covers the deck.
-    // Busy also spans the lead-in and payout, outside the reel animation.
-    const wings = !!art(phoenix).naturalWidth &&
-      this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin:not(.alt, .pump-preview):has(.icon.spin)')
-    const blades = roll >= 0 || (!wings && this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)'))
-    this.canvas.classList.toggle('phoenix', wings)
+    const blades = roll >= 0 || this.spin.button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
+    const powered = blades && this.spin.button.matches('#game[data-powers]:not([data-powers=""]) #spin')
+    this.canvas.classList.toggle('powered', powered)
     this.canvas.classList.toggle('rotor', blades)
     this.canvas.classList.toggle('whirling', roll >= 0)
-    this.draw(age, origin, portrait, roll, blades, wings && roll < 0)
+    this.draw(age, origin, portrait, roll, blades, powered, this.reduce.matches)
     return true
   }
 }

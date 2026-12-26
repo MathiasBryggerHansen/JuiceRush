@@ -149,24 +149,9 @@
   }
 }
 
-/* The powered deck supplies the wing artwork and spray behind the live price. */
-#game[data-powers] main #console #controls:has(.deck-water.phoenix:not([hidden])) #spin-area {
-  &::after, & #spin::before, & #spin::after, & #spin .icon {
-    display: none;
-  }
-  & #spin {
-    container-type: size;
-    background: none;
-    box-shadow: none;
-  }
-  & #spin > span {
-    position: absolute;
-    opacity: 1;
-    left: 50%;
-    top: 35%;
-    transform: translate(-50%, -50%) skewX(-9deg);
-    font: italic 900 min(14.8cqw, 44cqh) / 1 Exo, sans-serif;
-    letter-spacing: 0;
+/* A power changes the finish, leaving the normal rotor, label and price in place. */
+#game main #console #controls:has(.deck-water.powered:not([hidden])) #spin {
+  & > span {
     background:
       linear-gradient(113deg, transparent 41%, #fffbc9 48%, white 50%, transparent 57%) 100% 0 / 300% 100%,
       linear-gradient(#fff9c6 15%, #ffd546 39%, #fffde1 47%, #ee8b07 53%, #ffc12b 67%, #fff7af 82%);
@@ -177,21 +162,13 @@
       animation: spin-polish 2.44s linear infinite;
     }
   }
-  & #spin > small:only-of-type {
-    position: absolute;
-    inset: 56% 0 auto;
-    width: 100%;
-    max-width: none;
-    border: 0;
-    padding: 0;
-    text-align: center;
-    font: italic 900 min(5.5cqw, 16cqh) / 1 Exo, sans-serif;
+  & > small:only-of-type {
     color: #ffed93;
-    text-shadow: 0 .1em .12em #370409, 0 0 .38em #ff6700;
+    text-shadow: 0 .1em .12em #370409, 0 0 .24em #370409, 0 0 .38em #ff6700;
+    @media (orientation: portrait) {
+      right: 9%;
+    }
   }
-}
-#game[data-powers] main #console #controls:has(.deck-water.phoenix.whirling) #spin-area #spin > span {
-  left: 63%;
 }
 @keyframes spin-polish {
   0%, 27% { background-position: 100% 0, 0 0; }

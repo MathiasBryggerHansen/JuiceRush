@@ -91,8 +91,10 @@ void main(){
    float i=float(gl_InstanceID);
    float life=fract(rand(i+13.)+clock.w*(.84+.55*rand(i+61.)));
    float inward=mod(i,2.)<1.?1.:-1.;
-   float width=deck.z< -100.?912.:1824.*.264;
+   bool phone=deck.z< -100.;
+   float width=phone?912.:1824.*.264;
    float spread=30.+life*(120.*rand(i+76.)-43.);
+   if(phone)spread/=inward<0.?1.95:1.26;
    float height=(54.+75.*rand(i+5.)+cursor.z*13.)*4.*life*(1.-life);
    vec2 center=vec2(1824.-width*.5+inward*(spread-240.)*width/480.,35.-height);
    float r=1.3+2.6*pow(rand(i+9.),3.);

@@ -737,10 +737,6 @@
 #game #console .action:after {
   display: none;
 }
-#game[data-powers]:not([data-powers='']) #console #spin:not(.alt, .pump-preview)::before,
-#game[data-powers]:not([data-powers='']) #console #spin:not(.alt, .pump-preview)::after {
-  display: block;
-}
 #game main:not(.legend-win):has(:is(#active-powers, #risk, #coach):not([hidden])) header .title-art {
   visibility: visible;
 }
