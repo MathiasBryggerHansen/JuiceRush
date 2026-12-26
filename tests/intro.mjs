@@ -43,7 +43,7 @@ try {
     const gl = canvas.getContext('webgl2')
     const program = gl.getParameter(gl.CURRENT_PROGRAM)
     const read = name => Array.from(gl.getUniform(program, gl.getUniformLocation(program, name)))
-    return { pump: read('pump').slice(1), angle: read('cursor')[3], time: read('clock')[0] }
+    return { pump: read('pump').slice(1), angle: read('cursor')[3], time: read('clock')[3] }
   })
   const before = await water()
   await pump.hover()
