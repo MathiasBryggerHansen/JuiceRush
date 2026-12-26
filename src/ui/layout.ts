@@ -71,6 +71,8 @@ export function layout() {
     <header>
       <button id="run-level" aria-haspopup="dialog" data-open="level"></button>
       <button id="risk" hidden data-open="risk" aria-haspopup="dialog"></button>
+      <button id="active-powers" data-open="boosts" aria-haspopup="dialog" hidden></button>
+      <aside id="coach" hidden aria-live="polite"></aside>
       <section id="score">
         <button id="wallet" data-open="bank" title="Coin balance and score">${coin}<span>Coins</span><strong id="coins">0</strong></button>
         <button id="last" title="View spin breakdown" aria-haspopup="dialog">${icon('trophy')}<span>Last win</span><strong id="won">0</strong></button>
@@ -86,7 +88,6 @@ export function layout() {
         <button id="restart" title="Restart run" aria-label="Restart run">${icon('restart')}</button>
       </nav>
     </header>
-    <div class="risk-slot"><button id="active-powers" data-open="boosts" aria-haspopup="dialog" hidden></button><aside id="coach" hidden aria-live="polite"></aside></div>
     <div id="console">
       <section class="panel" id="tanks"><h2>${icon('drop')} Juice tanks
         <button id="spin-odds" hidden aria-haspopup="dialog" data-open="spin-odds">★ Legendary <strong aria-live="polite"></strong> ${icon('info')}</button>

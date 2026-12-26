@@ -132,27 +132,6 @@
   #game #paytable span {
     display: none;
   }
-  #game main .risk-slot {
-    top: calc(18.25% - var(--banner-shift));
-    left: 1.6%;
-    width: 96.8%;
-    height: 4.5%;
-  }
-  #game #coach,
-  #game #risk,
-  #game #active-powers {
-    font-size: 2.44cqw;
-    max-height: 100%;
-    padding: 0.28em 0.38em;
-    gap: 0.36em;
-  }
-  #game #risk {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  #game #risk[hidden] {
-    display: none;
-  }
   #game #win-payout {
     font-size: 2.86cqw;
   }
@@ -398,8 +377,6 @@
   #game #console #spin.alt > span {
     font-size: 4.4cqw;
   }
-  #game main:has(.risk-slot > :not([hidden], #win-payout, #coach)),
-  #game main:not(:has(.house)):has(#coach:not([hidden])),
   #game main.legend-win {
     --banner-shift: min(3.5%, 33.1% - var(--tanks-bottom));
     --tanks-top: calc(23% - var(--banner-shift));
@@ -444,28 +421,13 @@
   #game #console #spin:has(small + small) small {
     line-height: 0.96;
   }
-  #game main .risk-slot {
-    overflow: hidden;
-  }
 }
 @media (orientation: portrait) {
-  #game main .risk-slot #active-powers:is([data-count='4'], [data-count='5'], [data-count='6']) {
-    font-size: min(2.06cqw, 1.08cqh);
-    gap: 0;
-  }
-  #game main .risk-slot #active-powers span .fruit {
-    width: 1.5em;
-  }
   #game #console {
     height: 74%;
   }
   #game main::before {
     height: 23%;
-  }
-  #game main #boost-notice {
-    top: -204%;
-    font-size: 2cqw;
-    max-width: 49%;
   }
   #game #run-level.met > em .check {
     width: 0.9em;
@@ -476,23 +438,6 @@
   }
 }
 @media (orientation: portrait) {
-  #game main .risk-slot #risk {
-    flex-wrap: nowrap;
-    justify-content: space-evenly;
-    line-height: 1.04;
-    gap: 0.45em;
-    font-size: 2.4cqw;
-    padding: 0.26em 0.4em;
-  }
-  #game .risk-slot #risk span + span {
-    display: none;
-  }
-  #game .risk-slot #risk strong {
-    width: auto;
-  }
-  #game .risk-slot #risk .fruit {
-    width: 3.85cqw;
-  }
   #game #tanks .tank .level strong[data-after] {
     font-size: min(2.12cqw, 21cqw / var(--digits));
     line-height: 1;

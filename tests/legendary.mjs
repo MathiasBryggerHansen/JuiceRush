@@ -438,7 +438,7 @@ try {
   await page.waitForTimeout(300)
   await shot('forced-mobile')
   assert(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth))
-  await click('#risk')
+  await click('header #risk')
   await page.waitForTimeout(550)
   await shot('overflow-mobile')
   await click('#close')

@@ -111,7 +111,7 @@ function lesson(g: Game, mode: JuiceMode): Lesson | undefined {
       'This spin costs ' + coinCost(g) + ' coins. Green pays juice. Other lines pay coins.',
     ])
     if (g.boosts?.length)
-      tips.push(['boost', '#active-powers', 'Tap the Legendary banner to see each power and its remaining spins.'])
+      tips.push(['boost', '#active-powers', 'Tap Legendary to see each power and its remaining spins.'])
     if (g.tasks.some((t) => t.kind === 'collect'))
       tips.push([
         'collect',

@@ -222,10 +222,10 @@ dialog {
 }
 @media (orientation: landscape) and (height > 570px) {
   /* The same gap carries live overflow, guide and payout messages. */
-  main:is(.legend-win, :has(.risk-slot > :not([hidden], #win-payout))) .title-art::before {
+  main.legend-win .title-art::before {
     inset: 3% -5% 12%;
   }
-  main:not(.legend-win, :has(.risk-slot > :not([hidden], #win-payout))) #machine::before {
+  main:not(.legend-win) #machine::before {
     content: '';
     position: absolute;
     pointer-events: none;

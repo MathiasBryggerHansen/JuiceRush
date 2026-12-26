@@ -1,58 +1,3 @@
-/* Reserve the warning strip for live powers, leaving reels and hit areas fixed. */
-.risk-slot:has(#active-powers:not([hidden])) {
-  display:flex;
-  align-items:flex-start;
-  justify-content:center;
-  gap:1cqw;
-}
-#active-powers:not([hidden]) ~ #coach, .legend-win #active-powers {display:none}
-#active-powers:not([hidden]) ~ #risk:not([hidden]) {
-  width:auto;
-  flex:0 1 auto;
-  gap:1em;
-}
-#active-powers:not([hidden]) ~ #risk strong {width:auto}
-#active-powers:not([hidden]) ~ #risk :is(span+span,b) {display:none}
-#active-powers {
-  display:flex;
-  align-items:center;
-  justify-content:space-evenly;
-  width:max-content;
-  max-width:100%;
-  gap:1em;
-  height:4.1cqw;
-  padding:0 1.2em;
-  border:.12em solid #ffc748;
-  border-radius:.85em;
-  color:#fff9de;
-  background:linear-gradient(112deg,#71354a,#29103e 45%,#30104b);
-  box-shadow:inset 0 0 1em #ffa9003b,0 0 .85em #ff9a2644;
-  text-shadow:0 .09em .1em #120427;
-  font:800 1.24cqw/1.05 'Trebuchet MS',Arial,sans-serif;
-}
-#active-powers > strong {
-  display:grid;
-  grid-template-columns:auto auto;
-  align-items:center;
-  column-gap:.3em;
-  text-transform:uppercase;
-  color:#ffdf72;
-  font-style:italic;
-  font-weight:1000;
-}
-#active-powers .bolt {grid-row:span 2;fill:currentColor;width:1.55em;height:1.7em}
-#active-powers em {font-size:.77em;letter-spacing:.18em;color:#9fffe3}
-#active-powers.paused {border-color:#bea9ed;background:#20173e;box-shadow:none}
-#active-powers.paused em {color:#ebcfff}
-#active-powers > span {display:grid;grid-template-columns:auto auto;align-items:center;text-align:left;column-gap:.36em}
-#active-powers .fruit {width:2.4em;grid-row:1/3;filter:drop-shadow(0 .15em .17em #0d0325)}
-#active-powers b {white-space:nowrap}
-#active-powers > span b {grid-row:1}
-#active-powers > span small {grid-row:2}
-#active-powers small {color:#ffe06e;font-size:.86em}
-#active-powers .last-turn {text-transform:uppercase;color:#ffaf93}
-#active-powers:is([data-count="4"],[data-count="5"],[data-count="6"]) {font-size:1.03cqw}
-#active-powers:is([data-count="5"],[data-count="6"]) .fruit {display:none}
 #tasks .legendary-task {
   background:linear-gradient(100deg,#ffb12e22,#ff8a1410);
   border-radius:.5em;
@@ -85,46 +30,7 @@
   #game[data-powers~="3"] .cell.wild-aura {animation:power-pulse 1.2s ease-in-out infinite alternate}
 }
 @keyframes power-pulse {to {filter:brightness(1.45) drop-shadow(0 0 .2em #ff9c62)}}
-@media (orientation:portrait),(max-height:570px) {
-  main:not(.legend-win):has(#active-powers:not([hidden])) .title-art {visibility:hidden}
-  .risk-slot:has(#active-powers:not([hidden])) {align-items:center}
-  #active-powers:not([hidden]) ~ #risk:not([hidden]) {display:flex;flex:0 0 24%;padding:.3em;justify-content:center}
-  #active-powers:not([hidden]) ~ #risk strong {display:block}
-  #active-powers:not([hidden]) ~ #risk span {display:none}
-  #active-powers {height:5cqw;font-size:1.15cqw;flex:1;gap:.3em;padding:0 .35em}
-  #active-powers .fruit {width:1.75em}
-  #active-powers:not([data-count="1"]) .bolt {display:none}
-  #active-powers:not([data-count="1"]) strong {display:block}
-  #active-powers em {display:block}
-  #active-powers:is([data-count="3"],[data-count="4"],[data-count="5"],[data-count="6"]) {display:grid;grid-template-columns:repeat(3,1fr);height:5.7cqw;font-size:1cqw}
-  #active-powers[data-count="3"] .fruit {display:none}
-  #active-powers:is([data-count="4"],[data-count="5"],[data-count="6"]) {
-    grid-template-columns:1.55fr repeat(3,1fr);
-    gap:0;
-  }
-  #active-powers:is([data-count="4"],[data-count="5"],[data-count="6"]) strong {
-    grid-row:1/3;
-    font-size:.86em;
-  }
-  #active-powers:is([data-count="4"],[data-count="5"],[data-count="6"]) .fruit {
-    display:block;
-    width:1.6em;
-  }
-  #active-powers:is([data-count="4"],[data-count="5"],[data-count="6"]) b {display:none}
-  #active-powers:is([data-count="4"],[data-count="5"],[data-count="6"]) small {
-    grid-row:1/3;
-    text-align:center;
-    font-size:.95em;
-  }
-  .risk-slot:has(#boost-notice) #active-powers {display:none}
-}
 @media (orientation:portrait) {
-  main:has(#active-powers:not([hidden])) #paytable {width:10cqw}
-  main:has(#active-powers:not([hidden])) #paytable span {display:none}
-  #active-powers {height:10cqw;font-size:2.7cqw}
-  #active-powers:not([data-count="1"]) {font-size:2.2cqw}
-  #active-powers:is([data-count="2"],[data-count="3"]) .fruit {display:none}
-  #active-powers:is([data-count="3"],[data-count="4"],[data-count="5"],[data-count="6"]) {height:10.7cqw;font-size:2.06cqw}
   #tasks .task-boost span {display:none}
   #tasks .task-boost {padding:.18em .25em;font-size:.82em}
   #tasks .task h4 {font-size:2.73cqw}

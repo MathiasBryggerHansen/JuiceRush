@@ -8,7 +8,7 @@ import { amount, drop, el, icon, many, pic } from './layout'
 
 export function legendaryLayout() {
   el('.title-art').insertAdjacentHTML('beforeend', `<img id="win-art" src="${winArt}" alt="Legendary win"><strong id="special-win"></strong>`)
-  el('.risk-slot').insertAdjacentHTML('beforeend', '<div id="win-payout"></div>')
+  el('main').insertAdjacentHTML('afterend', '<div id="win-payout"></div>')
   el('#tasks').insertAdjacentHTML(
     'afterend',
     `<section class="panel" id="legendary" hidden aria-labelledby="legend-name">

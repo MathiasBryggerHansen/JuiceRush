@@ -360,45 +360,6 @@
   font-size: min(1.4cqw, 2.2cqh);
   color: white;
 }
-#game main .risk-slot {
-  position: absolute;
-  top: 18%;
-  left: 3%;
-  width: 94%;
-  height: 4%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4cqw;
-  padding: 0;
-  margin: 0;
-  z-index: 2;
-  pointer-events: none;
-}
-#game main .risk-slot > * {
-  pointer-events: auto;
-}
-#game #coach,
-#game #risk,
-#game #active-powers {
-  height: auto;
-  min-height: 0;
-  padding: 0.22em 0.85em;
-  font-size: 1.01cqw;
-  line-height: 1.05;
-  border: 0;
-  border-radius: 0.72em;
-  box-shadow: none;
-  background: #100d30f5;
-  justify-content: center;
-  gap: 0.88em;
-}
-#game #coach button {
-  padding: 0;
-}
-#game #risk :is(span, b, strong, em) {
-  font-size: inherit;
-}
 #game #win-payout {
   font-size: 1.25cqw;
 }
@@ -740,56 +701,6 @@
 #game main:not(.legend-win):has(:is(#active-powers, #risk, #coach):not([hidden])) header .title-art {
   visibility: visible;
 }
-#game main .risk-slot #active-powers {
-  max-height: 100%;
-  padding-block: 0;
-  gap: 0.45em;
-}
-#game main .risk-slot #active-powers .fruit {
-  width: 1.55em;
-}
-@media (orientation: landscape) {
-  #game main .risk-slot #risk:not([hidden]) {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    width: auto;
-    max-height: 100%;
-    padding: 0.18em 0.85em;
-    font-size: 1.14cqw;
-  }
-  #game .risk-slot #risk strong {
-    width: auto;
-  }
-  #game .risk-slot #risk .fruit {
-    width: 1.52em;
-  }
-  #game main .risk-slot #active-powers {
-    display: flex;
-    flex: 0 1 auto;
-    font-size: 1.06cqw;
-    gap: 1.3em;
-  }
-  #game main .risk-slot #active-powers[hidden],
-  #game main.legend-win .risk-slot #active-powers,
-  #game main .risk-slot:has(#boost-notice) #active-powers {
-    display: none;
-  }
-  #game #active-powers > span {
-    display: flex;
-    align-items: center;
-    gap: 0.32em;
-  }
-  #game main .risk-slot #active-powers span .fruit {
-    display: block;
-  }
-  #game main .risk-slot #active-powers span b {
-    display: none;
-  }
-  #game main .risk-slot #active-powers span small {
-    font-size: 1em;
-  }
-}
 #game #console .action > span {
   font-family: Exo, sans-serif;
   text-shadow: 0 0.055em 0.12em #170533;
@@ -1040,26 +951,10 @@
 #game #console #spin.alt > span {
   letter-spacing: 0;
 }
-#game main .risk-slot {
-  transform: none;
-}
-#game main .risk-slot:has(#boost-notice) {
-  overflow: visible;
-}
-#game main #boost-notice {
-  position: absolute;
-  left: 50%;
-  top: -200%;
-  translate: -50% -50%;
-  font-size: 0.96cqw;
-}
 @media (orientation: landscape) and (height <= 570px) {
   #game #console .action {
     justify-content: center;
     align-items: center;
-  }
-  #game main #boost-notice {
-    font-size: 0.85cqw;
   }
 }
 #game #win-payout {

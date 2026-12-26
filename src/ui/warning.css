@@ -131,3 +131,156 @@
     top: 0;
   }
 }
+
+/* Each status lives in the marquee. A single power fits opposite the risk
+   tile. Longer messages and groups of powers use the space over the logo. */
+#game header #risk.forced {
+  & .fruit { font-size: inherit; width: .38em; }
+  & em { font-size: .14em; }
+  & em::before, & em::after { display: none; }
+}
+#game header {
+  --message-x: 50%;
+  --message-y: 50%;
+  --message-width: 25.5%;
+  --message-size: min(1.05cqw, 2.15cqh);
+}
+#game header :is(#active-powers, #coach, #boost-notice) {
+  position: absolute;
+  z-index: 10;
+  top: var(--message-y);
+  left: var(--message-x);
+  translate: -50% -50%;
+  margin: 0;
+  width: var(--message-width);
+  font-size: var(--message-size);
+}
+#game header #coach {
+  padding: .5em .7em;
+  gap: .45em;
+  text-align: center;
+  font-family: Exo, sans-serif;
+}
+#game header #boost-notice {
+  padding: .26em .32em;
+  max-width: none;
+  line-height: 1.08;
+  font-size: calc(.9 * var(--message-size));
+  & div { font-size: 1.06em; }
+  &:has(div + div) :is(span, i) { display: none; }
+}
+#game header:has(#boost-notice) :is(#active-powers, #coach),
+#game header #active-powers:not([hidden]) ~ #coach,
+#game main.legend-win header :is(#active-powers, #coach, #risk, #boost-notice) {
+  display: none;
+}
+#game main:not(.legend-win) header:has(#active-powers:not([hidden], [data-count="1"])) .title-art > :is(.logo, .reel-light) {
+  visibility: hidden;
+}
+#game header #active-powers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .25em .8em;
+  padding: .38em .3em;
+  border-radius: .86em;
+  border: .1em solid transparent;
+  background:
+    linear-gradient(175deg, #9145e7, #401788 33%, #19083f 69%, #3b1059) padding-box,
+    linear-gradient(#fffdd1, #ffae16 40%, #fff79d 80%, #ff8e14) border-box;
+  box-shadow: inset 0 0 .58em #ee65ff96, 0 0 .45em #ff9110a6, 0 .15em .22em #13012d;
+  font-family: Exo, sans-serif;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.05;
+  text-shadow: 0 .08em .12em #120427;
+  & strong {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .32em;
+    text-transform: uppercase;
+    color: #ffe66c;
+  }
+  & .bolt { width: 1em; height: 1em; fill: currentColor; }
+  & em { color: #86ffde; }
+  &.paused em { color: #ffd2ff; }
+  & > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25em;
+    white-space: nowrap;
+  }
+  & .fruit { width: 1.65em; display: block; }
+  & b { color: #ffda7b; }
+  & small { font-size: 1em; }
+  & .last-turn { color: #ffba97; }
+  &:not([data-count="1"]) b, & > span > i { display: none; }
+  &:is([data-count="4"], [data-count="5"], [data-count="6"]) > span { width: 29%; }
+}
+@media (orientation: landscape) {
+  #game header:has(#coach:not([hidden])):has(#active-powers[hidden]) .title-art > :is(.logo, .reel-light) {
+    visibility: hidden;
+  }
+  #game header:has(#active-powers[data-count="1"]:not([hidden])) #run-level .task-meter {
+    left: 70.4%;
+    width: 25.5%;
+  }
+  #game header #active-powers[data-count="1"] {
+    left: 65.65%;
+    width: 5.55em;
+    height: 5.55em;
+    font-size: min(1cqw, 2.1cqh);
+    padding: .58em .1em .2em;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: .13em;
+    & strong { font-size: .85em; }
+    & .bolt {
+      position: absolute;
+      top: -.85em;
+      width: 1.26em;
+      height: 1.26em;
+      filter: drop-shadow(0 .08em .08em #39074d);
+    }
+    & em { position: absolute; bottom: .28em; font-size: .9em; letter-spacing: .12em; }
+    & > span { flex-direction: column; gap: .06em; margin-bottom: .95em; }
+    & .fruit { width: 1.84em; }
+    & b { display: none; }
+    & small { text-transform: uppercase; }
+  }
+}
+@media (orientation: portrait) {
+  #game header {
+    --message-y: 28%;
+    --message-width: 47%;
+    --message-size: min(2.55cqw, 1.46cqh);
+  }
+  #game header:has(#risk:not([hidden])) {
+    --message-width: 34%;
+    --message-x: 57.5%;
+    --message-size: min(2.35cqw, 1.34cqh);
+  }
+  #game main:not(:has(.house)) header:has(#active-powers:not([hidden]), #coach:not([hidden])) .title-art > :is(.logo, .reel-light) {
+    visibility: hidden;
+  }
+  #game main:has(.house) header #coach { display: none; }
+  #game header #coach {
+    font-size: min(2.23cqw, 1.39cqh);
+    line-height: 1.06;
+    gap: .18em;
+    padding: .28em;
+  }
+  #game header #active-powers {
+    gap: .17em .41em;
+    padding: .2em;
+    & .fruit { width: 1.36em; }
+    &:is([data-count="4"], [data-count="5"], [data-count="6"]) {
+      & small { display: none; }
+      & > span > i { display: block; }
+    }
+  }
+}

@@ -51,14 +51,6 @@
     font-size: 1.12cqw;
     height: 100%;
   }
-  .risk-slot {
-    position: absolute;
-    width: 43cqw;
-    left: 28.5cqw;
-    top: calc(var(--header-height) / 2);
-    transform: translateY(-50%);
-    height: 6cqw;
-  }
   main:not(.legend-win):has(#risk:not([hidden])) .title-art {
     visibility: hidden;
   }
@@ -128,10 +120,6 @@
   footer {
     top: 3.2cqw;
     height: 2.15cqw;
-  }
-  .risk-slot {
-    top: 2.8cqw;
-    height: 5cqw;
   }
   #risk {
     padding-block: 0.1cqw;
@@ -263,14 +251,6 @@
   #score span {
     position: absolute;
     clip-path: inset(50%);
-  }
-  /* An active warning takes the logo slot, keeping every reel in place. */
-  .risk-slot {
-    position: absolute;
-    top: 1.35cqw;
-    left: 0;
-    width: 65cqw;
-    height: auto;
   }
   main:not(.legend-win):has(#risk:not([hidden])) header .title-art {
     visibility: hidden;
@@ -444,11 +424,6 @@
     left: 0;
     top: 0;
   }
-  .legend-win .risk-slot {
-    top: 15.4cqw;
-    width: 100%;
-    height: 8.6cqw;
-  }
   .legend-win #win-payout {
     font-size: 3.3cqw;
     height: 100%;
@@ -557,10 +532,6 @@
   footer {
     height: 10cqw;
   }
-  .risk-slot {
-    top: 23.6cqw;
-    width: 100%;
-  }
   .legend-win #score,
   .legend-win #run-level {
     visibility: visible;
@@ -569,10 +540,6 @@
     top: 26.5cqw;
     width: 52cqw;
     left: 24cqw;
-  }
-  .legend-win .risk-slot {
-    top: 34cqw;
-    height: 7cqw;
   }
   .legend-win #win-payout {
     background: transparent;

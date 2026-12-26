@@ -47,17 +47,19 @@ export function highlightLines() {
 function showBoostNotice(completed: Result['completed']) {
   const earned = completed.filter((t) => t.special)
   if (!earned.length) return
-  const notice = document.createElement('div')
+  const notice = document.createElement('button')
   notice.id = 'boost-notice'
-  notice.setAttribute('aria-hidden', 'true') // Announced in the spin summary.
+  notice.dataset.open = 'boosts'
+  notice.setAttribute('aria-haspopup', 'dialog')
+  notice.title = 'View Legendary powers'
   const title = earned.length === 1
     ? FRUITS[earned[0].fruit] + ' task complete!'
     : earned.length + ' Legendary tasks complete!'
   notice.innerHTML = `<strong>${title}</strong>
-    ${earned.map((t) => `<div>${icon('bolt')} ${boosts[t.fruit]} · <i>${durationText(t.fruit)}</i></div>`).join('')}
+    ${earned.map((t) => `<div>${icon('bolt')} ${boosts[t.fruit]}<i> · ${durationText(t.fruit)}</i></div>`).join('')}
     <span>Legendary power earned</span>`
   notice.onanimationend = () => notice.remove()
-  el('.risk-slot').append(notice)
+  el('header').append(notice)
 }
 
 export function showResult(r: Result, g: Game, previousScore: number) {

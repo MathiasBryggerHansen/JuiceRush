@@ -259,7 +259,6 @@
   margin: auto;
   width: max-content;
   max-width: 100%;
-  pointer-events: none;
   padding: 0.45em 1.4em;
   border: 2px solid var(--gold);
   border-radius: 1em;
@@ -300,37 +299,7 @@ body:has(#modal[open]) :is(.logo, .reel-light, #boost-notice) {
   0%, 95% { opacity: 0; }
   100% { opacity: 1; }
 }
-@media (orientation: landscape) and (height > 570px) {
-  .risk-slot:has(#boost-notice) {
-    position: relative;
-  }
-  #boost-notice {
-    position: absolute;
-    left: 50%;
-    top: -5.8cqw;
-    translate: -50% -50%;
-  }
-}
 @media (orientation: portrait), (max-height: 570px) {
-  .risk-slot:has(#boost-notice) {
-    display: flex;
-    align-items: center;
-    gap: 1cqw;
-  }
-  /* Keep the Overflow odds and details button available beside the reward. */
-  .risk-slot:has(#boost-notice) #risk {
-    display: flex;
-    justify-content: center;
-    width: 25%;
-    padding: 0;
-  }
-  .risk-slot:has(#boost-notice) #risk strong {
-    display: block;
-    font-size: 0.85em;
-  }
-  .risk-slot:has(#boost-notice) :is(#coach, #risk > span, #risk b, #risk i) {
-    display: none;
-  }
   #boost-notice {
     margin-block: 0;
     padding: 0.22em 0.55em;
@@ -435,11 +404,6 @@ body:has(#modal[open]) :is(.logo, .reel-light, #boost-notice) {
   }
 }
 @media (orientation: landscape) and (max-height: 570px) {
-  .risk-slot:has(#boost-notice) {
-    top: 0;
-    height: min(100%, var(--header-height));
-    transform: none;
-  }
   footer {
     gap: 0.62cqw;
   }
@@ -448,10 +412,5 @@ body:has(#modal[open]) :is(.logo, .reel-light, #boost-notice) {
     line-height: 1.08;
     gap: 0.3em;
     padding: 0.35em 0.5em;
-  }
-}
-@media (orientation: landscape) and (max-height: 460px) {
-  .risk-slot:has(#boost-notice) {
-    height: 6cqw;
   }
 }

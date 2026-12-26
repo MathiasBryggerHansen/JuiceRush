@@ -4,7 +4,7 @@ import { levelLength, modifier } from '../engine/levels'
 import { triggerRates } from '../engine/legendary'
 import { overflowPercent, betQuote, challengeBonus, FRUITS, OVERFLOW, overflowRisks, type Game } from '../engine/game'
 import { colors } from '../render/fruit'
-import { amount, treasure, bonusDrops, el, icon, many, pic } from './layout'
+import { amount, bonusDrops, el, many, pic } from './layout'
 
 const exact = (n: number) => n.toLocaleString('en-US')
 export function odds(n: number) {
@@ -65,18 +65,11 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
     tank.disabled = busy
   })
   if (panel.hidden) return
-  // The mandatory challenge already owns the header. Keep its details in the strip.
-  const parent = el(forced ? '.risk-slot' : 'header')
-  if (panel.parentElement !== parent) parent.append(panel)
   if (forced) {
     const f = g.last!.offer!.fruit
-    panel.style.setProperty('--fruit', colors[f])
-    panel.innerHTML = `<strong>${treasure(1)} Overflow · Required</strong>
-        <span>${pic(f)} ${FRUITS[f]} · ${amount(forced)} staked</span>
-        <span>${amount(g.juice[f])} safe · ${busy ? 'Rolling…' : 'Next spin required'}</span>
-        <b>Details ${icon('info')}</b>`
-    panel.title = 'Review your mandatory challenge'
-    panel.removeAttribute('aria-label')
+    panel.innerHTML = `${pic(f)}<b>Overflow</b><em>Required</em>`
+    panel.title = `${FRUITS[f]} overflow · ${amount(forced)} staked · ${amount(g.juice[f])} safe. View details`
+    panel.setAttribute('aria-label', 'Required spin. ' + panel.title)
     return
   }
   const value = warningPercent(chance)

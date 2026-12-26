@@ -1,80 +1,5 @@
-/* Keep the reels in place as the warning appears, changes or clears. */
-.risk-slot {
-  height: 5.4cqw;
-}
-#risk {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 4.1cqw;
-  padding: 0.55cqw 1.2cqw;
-  border: 1px solid #fc8259;
-  border-radius: 1cqw;
-  background:
-    linear-gradient(108deg, #af283b 22%, transparent 22.1%),
-    radial-gradient(ellipse at 43% 0%, color-mix(in srgb, var(--fruit) 18%, transparent), transparent 49%),
-    linear-gradient(135deg, #461130, #211132 68%, #481632);
-  box-shadow:
-    inset 0 0 1cqw #ff574138,
-    0 0.22cqw 0 #380725,
-    0 0 1.06cqw #ff4d3852;
-  color: #fff4ea;
-  font:
-    700 1.21cqw/1.2 Arial,
-    sans-serif;
-  text-shadow: 0 0.12em 0.14em #360725;
-}
-#risk strong,
-#risk span,
-#risk b {
-  display: flex;
-  align-items: center;
-  gap: 0.48em;
-}
-#risk strong {
-  width: 22%;
-  font-weight: 1000;
-  font-size: 1.19cqw;
-  font-style: italic;
-  text-transform: uppercase;
-  letter-spacing: 0.012em;
-}
-#risk strong .icon {
-  fill: #ffe276;
-  color: #ffe276;
-  font-size: 1.3em;
-  filter: drop-shadow(0 0 5px #ff8e26);
-}
-#risk .fruit {
-  width: 2.68cqw;
-  filter: drop-shadow(0 0.15em 0.16em #05011e);
-}
-#risk em {
-  font-style: normal;
-}
-#risk em.reduced,
-#risk.pouring b {
-  color: #81ffce;
-}
 main:has(#risk.pouring) .hazard {
   display: none;
-}
-#risk b {
-  color: #ffd9a3;
-  font-size: 1.06cqw;
-}
-#risk span + span {
-  color: #ffcca0;
-  font-size: 1.12cqw;
-}
-#risk.forced {
-  border-color: #ffce6b;
-  background: linear-gradient(112deg, #9b1441, #510c34 31%, #351433 64%, #833119);
-}
-#risk.forced strong {
-  color: #fff3ac;
-  width: auto;
 }
 .hazard {
   display: none;
@@ -318,35 +243,6 @@ dialog.overflow-alert {
   color: #ffb270;
 }
 @media (orientation: portrait) {
-  .risk-slot {
-    height: 14.6cqw;
-  }
-  #risk {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.8cqw;
-    padding: 1.28cqw 2cqw;
-    height: 12.2cqw;
-    border-radius: 2cqw;
-    font-size: 2.88cqw;
-    background: linear-gradient(125deg, #99173b, #351132 70%);
-  }
-  #risk strong {
-    font-size: 2.92cqw;
-    width: auto;
-    gap: 0.25em;
-  }
-  #risk .fruit {
-    width: 4.7cqw;
-  }
-  #risk b,
-  #risk span + span {
-    font-size: 2.66cqw;
-  }
-  #risk b,
-  #risk span:first-of-type {
-    justify-self: end;
-  }
   .hazard {
     font-size: 2.41cqw;
     top: -0.87cqw;
@@ -430,12 +326,6 @@ dialog.overflow-alert {
   .tank .spend {
     bottom: 1.52cqw;
   }
-}
-#risk:not(.forced):not(.pouring) span + span {
-  color: #ffdf60;
-}
-#risk span + span .fruit {
-  width: 1.4em;
 }
 .tank-summary {
   display: flex;

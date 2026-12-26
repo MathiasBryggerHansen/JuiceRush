@@ -126,10 +126,6 @@
     font-weight: 900;
     font-style: italic;
   }
-  #game main .risk-slot {
-    top: 16.5%;
-    height: 3.5%;
-  }
   #game #console > :is(#tanks, #tasks, #legendary) {
     left: 1.35%;
     top: 19.96%;
