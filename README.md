@@ -42,7 +42,7 @@ Open **How to play** in the footer for an interactive spin and nine linked topic
 
 ## Coins and juice
 
-- Start with **400 coins on Normal** or **260 on Hard**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **21, 26, 33, 41, 51, 64, 80, 100, 125 and 156** coins for Levels 1–10. Cards can add charges on live crossings.
+- Start with **400 coins on Normal** or **260 on Hard**. Select three of five lines. A fourth replaces the oldest. Regular spins have a fixed bet. Base tickets cost **11, 13, 17, 21, 26, 32, 40, 50, 63 and 78** coins for Levels 1–10. Fruit cards add half a coin per live crossing. The game halves the original ticket including surcharges and Free Ride discounts, then rounds up once to whole coins.
 - Before each regular or free spin, one of the five lines turns green at random. Choose any three. Include the **Juice Line** to harvest each visible fruit on it for 1 juice plus its tier and 1 per basket extra when you press **Spin** or **Space**. After rolling, its matches pay their full coin value in matching juice. Skip it to play three coin lines. Locks, Pump, challenges and reloading keep the same designation.
 - Only coin lines build combos, trigger offers, advance Match tasks and pay coins. The combo also multiplies juice wins. A three-Blueberry match starts at 500 coins or 500 Blueberry juice. Each real matching fruit adds 5% per tier to the streak, before special powers. **Last Win** opens the receipt. Skip or Space finishes the animation.
 - When Royal Fortune boosts the top win, its animation follows the contributing Blueberry’s effective tier. Ripple (1–2), Ascent (3–4) and Coronation (5) last two, four and eight beats respectively. If Zest Rush also triggers, Lemon leads for one beat before the two effects blend. Other payouts keep their shorter highlights.
@@ -154,7 +154,7 @@ A win returns the displayed amount including the stake. A miss loses the stake. 
 | Legendary | ×2–6 plus ×0.5 per matching tier | ×2 | 25% of stake + 10 × price |
 | Royal | ×8 plus ×1 per matching tier | ×8 | 50% of stake + 20 × price |
 
-The receiving fruit price is the level number plus that fruit’s crossing surcharge. Any paid Blueberry win can unlock Royal when the hardest available goal has a best chance below 45%.
+The receiving fruit price is the level number plus one per matching fruit card. Any paid Blueberry win can unlock Royal when the hardest available goal has a best chance below 45%.
 
 ## Legendary Overflow
 
@@ -276,6 +276,8 @@ Edit `RULES` at the top of `src/engine/levels.ts`. Arrays follow Lemon, Orange, 
 | `zest`, `concentrate`, `flavor`, `royal` | Upgrade coefficients used by the engine and the in-game effect descriptions. |
 
 Consecutive runs can start anywhere. A fully locked streak already visible on the previous board pays nothing, even on a newly selected line or a shorter section of the streak. The match needs a freshly rolled fruit to pay again, even after a tier upgrade or a new Wild Cherry ability. Currency amounts saturate at JavaScript's maximum safe integer. The opening tasks award 28 Cherry, 24 Lemon and 70 Grape. Tune level growth with `RULES.taskGrowth` in `src/engine/levels.ts`.
+
+See the [half-price spin study](spin-cost-study.md) for a comparison of ticket spending, Juice Press use and level clears on Normal and Hard.
 
 ### Reel upgrade comparison
 

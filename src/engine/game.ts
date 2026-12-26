@@ -11,7 +11,7 @@ import {
 } from './modules'
 import { newTask } from './tasks'
 import { advanceBoosts, boost, specialTask } from './effects'
-import { FRUITS, RULES, levelLength, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor } from './levels'
+import { FRUITS, RULES, crossingFee, levelLength, levelOf, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor, ticketUnits } from './levels'
 export { FRUITS, RULES } from './levels'
 import { bonusAmounts, challenge, makeOffer, collectionChance, type Offer, type Gamble } from './legendary'
 import { LINES, combinations } from './lines'
@@ -261,20 +261,22 @@ export function pumpCoinFee(g: Game, destinationTier: number) {
   return g.hard ? tierCost(destinationTier - 1) : normalPumpFees[destinationTier]
 }
 
-// Fixed base, plus the per-fruit surcharges on active level cards.
+// Round once, after all fruit surcharges and Free Ride discounts.
 export function coinCost(g: Game, lines = g.lines) {
   if (g.freeSpins) return 0
   const r = rulesFor(g)
-  let price = baseTicket(g)
+  const level = levelOf(g)
+  const units = ticketUnits(level)
+  let price = units / 2
   g.wheels.forEach((w, i) => {
-    if (w.module === 'ride') price -= Math.ceil(baseTicket(g) / 7)
+    if (w.module === 'ride') price -= Math.ceil(units / 7) / 2
     else
       for (const l of lines) {
         const f = activeSymbol(w, LINES[l][i])
-        if (f >= 0) price += r.cost[f] - g.cards.length - 1
+        if (f >= 0) price += crossingFee(r.cost[f], level)
       }
   })
-  return price
+  return Math.ceil(price)
 }
 // One-spin goals count each crossing, baskets included. Only juice and
 // cumulative goals get the additional credit from boosts and reel modules.

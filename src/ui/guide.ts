@@ -1,6 +1,6 @@
 import './guide.css'
 import { FRUITS, LINES, NAMES, OVERFLOW, UPGRADES, livesLeft, baseTicket, pressValue, taskCoins, sum, tierCost, pumpCoinFee, MAX_TIER, type Game } from '../engine/game'
-import { levelLength, levelOf, modifier, rulesFor, taskScale, taskWindow, typicalWin } from '../engine/levels'
+import { crossingFee, levelLength, levelOf, modifier, rulesFor, taskScale, taskWindow, typicalWin } from '../engine/levels'
 import { amount, icon, lifeCount, pic, strawberries } from './layout'
 import { modal, openDialog } from './panels'
 
@@ -80,7 +80,7 @@ function overview(g: Game) {
 }
 
 function kiwiExample(g: Game, n: number) {
-  const price = rulesFor(g).cost[4] - levelOf(g)
+  const price = crossingFee(rulesFor(g).cost[4], levelOf(g))
   return `${board(1, n)}
     <div class="rule-caption">${paths[n - 1].map((id) => NAMES[id]).join(' · ')}</div>
     <div class="rule-count"><span>Kiwi surcharge <b>${n} × ${price} = ${n * price}</b></span>
@@ -125,11 +125,11 @@ function topicBody(g: Game, page: Topic) {
   const threshold = Math.round(OVERFLOW[0][0] * modifier(g, 'overflow'))
   switch (page) {
     case 'tasks': return taskRules(g)
-    case 'lines': return `<p class="rule-lead">Pick three paths. The base ticket costs ${baseTicket(g)} coins. Tap your coin balance for scoring details.</p>
+    case 'lines': return `<p class="rule-lead">Pick three paths. The base ticket costs ${baseTicket(g)} coins. We round up to whole coins after adding all fees and discounts.</p>
       <div class="rule-split"><div class="rule-example">${spinExample(g,0)}</div>
       <div class="rule-list"><h4>Trace your lines</h4><p>Tap or hover to trace a line. Choosing a fourth line replaces the oldest. One random path turns green before you lock. Skip it for three coin lines, or pick it to harvest the visible fruit before spinning. Each gives one juice plus its tier, with one more per extra basket fruit.</p><h4>Juice Line</h4><p>After the spin, green matches pay their full value in matching juice. They give no coins, score, Match progress or challenge offers. Challenges and upgrade spins have no green line.</p>
       <h4>Level score</h4><p>Each direct match coin on a paid spin earns one point. Free spins, challenges, Echo, tasks and refunds add no points.</p></div></div>
-      <h4>Extra coins per crossing · Level ${levelOf(g)}</h4>${fruitValues(r.cost.map(x=>x-levelOf(g)),'+')}
+      <h4>Extra coins per crossing · Level ${levelOf(g)}</h4>${fruitValues(r.cost.map(x => crossingFee(x, levelOf(g))),'+')}
       ${question('How do I spin or skip?', '<p>Press Spin or the space bar. Press Skip or Space during the animation to see the result immediately. Skipping has no effect on payouts.</p>')}
       <div class="rule-links">${link('tasks', 'Try counting Kiwis')}${link('levels')}${open('reels', 'Reel map')}</div>`
     case 'wins': return `<p class="rule-lead">Follow one selected line after the wheels stop. A streak can start anywhere, including in the middle of a zigzag.</p>
@@ -174,7 +174,7 @@ function topicBody(g: Game, page: Topic) {
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>
       <h4>Upgrade spin</h4><p>Tap Level to see the target fruit. Adjust lines and Locks to collect it when the reels land. The spin is free. Reach 2×, 4×, 8× and 16× the score target to lower the rarity requirements by one at each milestone. Odds include baskets. This spin consumes no boosts and pays no matches.</p>
-      <p>Pick from three upgrades. Two match your earned rarity and one can be a lower rarity. Fill all seven reels before replacing an upgrade. Tap a badge to inspect it.</p><h4>Choose one of three cards</h4><p>Read both effects. The perk and the penalty last for the rest of the run. A fruit surcharge adds to the level price. Inspect the machine first to compare your next ticket before you choose.</p>
+      <p>Pick from three upgrades. Two match your earned rarity and one can be a lower rarity. Fill all seven reels before replacing an upgrade. Tap a badge to inspect it.</p><h4>Choose one of three cards</h4><p>Read both effects. The perk and the penalty last for the rest of the run. Each fruit card adds 0.5 coin per live crossing and 1 to that fruit’s challenge price. Inspect the machine first to compare your next ticket before you choose.</p>
       ${question('When does my next level start?', '<p>Challenge spins pause the counter. If a challenge appears on the final spin, play it or decline an optional offer before choosing a card. You can reopen your choices from the Level button.</p>')}
       <div class="rule-links">${open('level', 'Level & cards')}${link('lines')}${link('challenges')}</div>`
     case 'challenges': return `<p class="rule-lead">A winning coin match can offer an optional Legendary Challenge. The original win is already yours. Decline for free or stake juice, coins and one tier of the matched fruit if available.</p>

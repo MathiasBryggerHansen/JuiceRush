@@ -308,7 +308,7 @@ describe('Fruit powers', () => {
     g.tasks[1].progress = 3
     const ticket = cost(g)
     const result = spin(g)!
-    expect(result.coinCost).toBe(21)
+    expect(result.coinCost).toBe(11)
     expect(g.tasks[0].progress).toBe(ticket[3] + 3)
     expect(g.tasks[1].progress).toBe(ticket[0] + 3)
     const h = board([5, 3, 5])

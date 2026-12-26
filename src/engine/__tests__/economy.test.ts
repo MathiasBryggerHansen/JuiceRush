@@ -30,15 +30,28 @@ function installFixture(g: Game, id: Module, index = 3) {
 }
 
 describe('coin economy', () => {
+  it('rounds once after crossing fees and Free Ride, and charges the quoted total', () => {
+    const g = createGame(1)
+    g.cards = [['tasksUp', 'Lemon']]
+    g.wheels.forEach(w => w.strip.fill(0))
+    expect(coinCost(g)).toBe(24) // (26 + 21) / 2
+    g.wheels[0].module = 'ride'
+    expect(coinCost(g)).toBe(20) // (26 - 4 + 18) / 2
+    g.coins = 19
+    expect(spin(g)).toBeNull()
+    g.coins = 20
+    expect(spin(g)?.coinCost).toBe(20)
+  })
+
   it('uses a fixed price and scores direct matches', () => {
     const g = createGame(1)
     g.juice.fill(0)
     g.wheels.forEach((w, i) => w.strip.fill([1, 1, 1, 3, 4, 0, 2][i]))
     const before = g.coins
     const result = spin(g)!
-    expect(result.coinCost).toBe(21)
+    expect(result.coinCost).toBe(11)
     expect(result.coinWin).toBe(2 * Math.round(1.5 * 21))
-    expect(g.coins).toBe(before - 21 + result.coinWin!)
+    expect(g.coins).toBe(before - 11 + result.coinWin!)
     expect(g.levelScore).toBe(64)
     expect(sum(g.juice)).toBe(7 + 32)
     expect(g.juice[1]).toBe(3 + 32)
@@ -162,7 +175,7 @@ describe('level spin', () => {
     g.wheels[1].module = 'amplify'
     expect(win()).toBe(6 * base)
     g.wheels[2].module = 'ride'
-    expect(coinCost(g)).toBe(18)
+    expect(coinCost(g)).toBe(9)
     expect(Object.keys(modules)).toHaveLength(36)
   })
 })

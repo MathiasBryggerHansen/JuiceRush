@@ -90,7 +90,7 @@ try {
   await page.keyboard.press('Space')
   await reveal(page, example)
   assert.deepEqual(await dialog.locator('.rule-count b').allTextContents(),
-    ['2 × ' + (rulesFor(g).cost[4]-2) + ' = ' + 2 * (rulesFor(g).cost[4]-2), '+2 → 7/8'])
+    ['2 × ' + ((rulesFor(g).cost[4]-2) / 2) + ' = ' + (rulesFor(g).cost[4]-2), '+2 → 7/8'])
   const lines = dialog.locator('.rule-links a[href="#rules/lines"]')
   await reveal(page, lines)
   await lines.click()

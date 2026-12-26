@@ -21,7 +21,7 @@ function thirdLevel() {
 describe('level score', () => {
   it('uses separate ten-level curves for Normal and Hard', () => {
     const levels = Array.from({ length: 10 }, (_, i) => i + 1)
-    expect(levels.map(ticketFor)).toEqual([21,26,33,41,51,64,80,100,125,156])
+    expect(levels.map(ticketFor)).toEqual([11,13,17,21,26,32,40,50,63,78])
     expect(levels.map(l => payoutTarget(l))).toEqual([150,200,325,500,800,1250,1900,2800,4200,6500])
     expect(payoutTarget(10, true)).toBe(97500)
     expect(payoutTarget(2, true)).toBe(929)

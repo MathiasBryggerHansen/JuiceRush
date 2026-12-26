@@ -7,14 +7,16 @@ import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 
-const revision = 'dbd0f55df0faaaec9960cf0945881a7433f8709e'
+// Use STUDY_ENGINE=worktree or a commit hash with Normal and Hard to play
+// the unmodified engine, including its own starting wallet and clear rewards.
+const revision = process.env.STUDY_ENGINE ?? 'dbd0f55df0faaaec9960cf0945881a7433f8709e'
 const fees = [5, 20, 80, 320, 1280]
 const opening = { start: 357, fees, scores: [150], tasks: [3] }
 const goals = { ...opening, scores: [150,200,325,500,800,1250,1900,2800,4200,6500], tasks: Array(10).fill(3) }
 const cash = { ...goals, reward: 400 }
 const easier = { ...cash, collect: 0.8, include: 1 }
 const normal = { ...easier, scale: 1, maxPct: 50 }
-const scenarios = {
+const scenarios = process.env.STUDY_ENGINE ? { Normal: { hard:false }, Hard: { hard:true } } : {
   live: { start: 260 },
   opening, goals, cash, easier, normal,
   noBonus: { ...normal, reward: 0 },
@@ -36,11 +38,13 @@ const styles = {
 // Keep the deployed reels, tasks, prizes and level progression. Patch only the
 // study inputs in memory. Apply goals before play so milestones affect upgrade odds.
 function snapshot() {
+  if (revision === 'worktree') return {}
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
   const paths = git('ls-tree','-r','--name-only',revision,'src/engine').split('\n')
     .filter(p => /^src\/engine\/\w+\.ts$/.test(p))
   paths.push('tests/player.ts', 'tests/run-balance.ts', 'tests/payout-study.ts')
   const sources = Object.fromEntries(paths.map(p => [p,git('show',revision+':'+p)]))
+  if (process.env.STUDY_ENGINE) return sources
   function patch(file, from, to) {
     const path = 'src/engine/' + file + '.ts'
     assert.equal(sources[path].split(from).length, 2, from)
@@ -164,9 +168,9 @@ async function simulate({ sources, names, players, index, workers, count, first 
     const player = styles[style.replace(/First$/,'')]
     const runs = out[name+'-'+style] = []
     for (let seed=first+index; seed<first+count; seed+=workers) {
-      const g = createRun(seed)
+      const g = createRun(seed, scenarios[name].hard)
       g.study = scenarios[name]
-      g.coins = g.study.start
+      g.coins = g.study.start ?? g.coins
       const rows = []
       for (let l=0; l<10; l++) {
         const row = play(g,player)
@@ -178,6 +182,7 @@ async function simulate({ sources, names, players, index, workers, count, first 
           assert(spinLevel(g) && install(g,reel,g.levelRoll.options[0],5) && chooseCard(g,0))
         } else upgrade(g,0,true)
         assert.equal(g.cards.length,l+1)
+        if (process.env.STUDY_ENGINE) continue
         const reward = l + 1 <= (g.study.rewardThrough ?? 9) ? g.study.reward ?? 0 : 0
         g.coins += reward
         assert.equal(g.coins, row.end + reward)
@@ -211,7 +216,7 @@ function summarize(runs) {
 if (!isMainThread) parentPort.postMessage(await simulate(workerData))
 else {
   const count = Number(process.argv[2] ?? 128), first = Number(process.argv[3] ?? 1)
-  const names = process.argv.length > 4 ? process.argv.slice(4) : ['opening','normal']
+  const names = process.argv.length > 4 ? process.argv.slice(4) : process.env.STUDY_ENGINE ? ['Normal','Hard'] : ['opening','normal']
   const players = process.env.STYLES?.split(',') ?? Object.keys(styles)
   assert([count,first].every(n=>Number.isSafeInteger(n)&&n>0))
   assert(players.every(s=>Object.hasOwn(styles,s.replace(/First$/,''))))
@@ -229,6 +234,7 @@ else {
     const levels = summarize(runs)
     console.log(key)
     console.table(levels)
-    writeFileSync('.artifacts/normal-'+key+'-'+first+'-'+count+'.json',JSON.stringify({revision,scenario:scenarios[key.split('-')[0]],levels,runs}))
+    const prefix = process.env.STUDY_ENGINE ? 'tickets-'+revision.slice(0,8) : 'normal'
+    writeFileSync('.artifacts/'+prefix+'-'+key+'-'+first+'-'+count+'.json',JSON.stringify({revision,scenario:scenarios[key.split('-')[0]],levels,runs}))
   }
 }

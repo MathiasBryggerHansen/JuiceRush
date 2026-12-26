@@ -103,7 +103,7 @@ describe('balance players', () => {
     const g = createGame(1)
     g.juice.fill(10)
     g.juice[5] = 0
-    g.coins=17
+    g.coins = 10
     expect(prepareTicket(g)).toBe(true)
     expect(g.withdrawn).toBeUndefined()
     expect(g.stats.presses).toBe(1)

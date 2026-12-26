@@ -1,4 +1,4 @@
-import { rulesFor, levelOf } from '../engine/levels'
+import { crossingFee, rulesFor, levelOf } from '../engine/levels'
 import { boosts } from '../engine/effects'
 import { durationText, perkLabel } from './perks'
 import { triggerRates, type Gamble } from '../engine/legendary'
@@ -99,7 +99,7 @@ function payouts(hits: Hit[], r: typeof RULES, level: number) {
       (
         name,
         f,
-      ) => `<tr><th aria-label="${name}" style="color:${colors[f]}"><button data-guide="${f}" aria-label="Explore ${name} powers">${pic(f)}<span>${name}</span></button></th><td>+${r.cost[f]-level}</td>
+      ) => `<tr><th aria-label="${name}" style="color:${colors[f]}"><button data-guide="${f}" aria-label="Explore ${name} powers">${pic(f)}<span>${name}</span></button></th><td>+${crossingFee(r.cost[f], level)}</td>
       ${r.streak
         .slice(3)
         .map(

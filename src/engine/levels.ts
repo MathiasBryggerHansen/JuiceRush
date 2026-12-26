@@ -32,9 +32,12 @@ export const clearBonus = 400
 export const previousScores = [300, 619, 1170, 2275, 4225, 7150, 11700, 20800, 36400, 65000]
 const hardTasks = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
 export const lastLevel = scores.length
-export function ticketFor(level: number) {
+// Ticket units are half-coins. Keep challenge prices in their original units.
+export function ticketUnits(level: number) {
   return Math.round(21 * 1.25 ** (Math.min(level, lastLevel) - 1))
 }
+export const ticketFor = (level: number) => Math.ceil(ticketUnits(level) / 2)
+export const crossingFee = (price: number, level: number) => (price - level) / 2
 export function payoutTarget(level: number, hard = false) {
   const i = Math.min(level, lastLevel) - 1
   return hard ? Math.round(previousScores[i] * 1.5) : scores[i]
@@ -63,11 +66,11 @@ type Effect = {
 
 export const effects: Record<string, Effect> = {
   standard: { label: 'No modifier' },
-  double: { label: 'All crossings +1', apply: (r) => (r.cost = r.cost.map((x) => x + 1)) },
-  triple: { label: 'All crossings +2', apply: (r) => (r.cost = r.cost.map((x) => x + 2)) },
-  quad: { label: 'All crossings +3', apply: (r) => (r.cost = r.cost.map((x) => x + 3)) },
-  five: { label: 'All crossings +4', apply: (r) => (r.cost = r.cost.map((x) => x + 4)) },
-  six: { label: 'All crossings +5', apply: (r) => (r.cost = r.cost.map((x) => x + 5)) },
+  double: { label: 'All crossings +0.5', apply: (r) => (r.cost = r.cost.map((x) => x + 1)) },
+  triple: { label: 'All crossings +1', apply: (r) => (r.cost = r.cost.map((x) => x + 2)) },
+  quad: { label: 'All crossings +1.5', apply: (r) => (r.cost = r.cost.map((x) => x + 3)) },
+  five: { label: 'All crossings +2', apply: (r) => (r.cost = r.cost.map((x) => x + 4)) },
+  six: { label: 'All crossings +2.5', apply: (r) => (r.cost = r.cost.map((x) => x + 5)) },
   tasksDown: { label: 'New task prizes −35%', reward: 0.65 },
   tasksUp: { label: 'New task prizes +35%', reward: 1.35 },
   timeDown: { label: 'Tasks −1 spin', time: -1 },
@@ -107,7 +110,7 @@ export const effects: Record<string, Effect> = {
   fourDown: { label: 'Four-fruit wins ×½', apply: (r) => (r.streak[4] /= 2) },
 }
 for (const [f, name] of FRUITS.entries())
-  effects[name] = { label: name + ' crossings +1 coin', apply: (r) => r.cost[f]++ }
+  effects[name] = { label: name + ' crossings +0.5 coin', apply: (r) => r.cost[f]++ }
 
 // Each entry identifies a family that can't appear with its opposite.
 // Draft randomness has its own stream, independent of ordinary spins.

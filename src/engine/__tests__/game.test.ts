@@ -66,7 +66,7 @@ describe('visible prices and actions', () => {
     toggleLine(g, 1)
     expect(spin(g)).toBeNull()
     toggleLine(g, 1)
-    g.coins = 20
+    g.coins = coinCost(g) - 1
     const save = serialize(g)
     expect(spin(g)).toBeNull()
     expect(serialize(g)).toBe(save)

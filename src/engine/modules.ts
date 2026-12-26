@@ -1,12 +1,12 @@
 import type { Game, Wheel } from './game'
 import { collectionFruits } from './collection'
 import { LINES } from './lines'
-import { levelOf, pending, RULES, ticketFor, upgradeSteps } from './levels'
+import { levelOf, pending, RULES, ticketUnits, upgradeSteps } from './levels'
 
 export const rarities = ['Uncommon', 'Rare', 'Epic', 'Legendary']
 export function stakesFor(g: Game) {
-  // Preserve the opening ratio, rounding only the first paid stake.
-  const first = Math.round(ticketFor(levelOf(g)) * 30 / 21)
+  // Keep the original stake schedule for legacy paid upgrade rolls.
+  const first = Math.round(ticketUnits(levelOf(g)) * 30 / 21)
   return [0, first, 3 * first, 9 * first, 27 * first]
 }
 export const startingCoins = (hard = false) => hard ? 260 : 400
