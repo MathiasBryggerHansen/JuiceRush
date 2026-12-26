@@ -50,7 +50,7 @@ export function tankAmounts(xs: number[]) {
     xs
       .map((n, f) =>
         n
-          ? `<span class="currency" title="${FRUITS[f]} ${n}" style="--juice:${colors[f]}">${drop(f)} ${amount(n)}</span>`
+          ? `<span class="currency" aria-description="${FRUITS[f]} ${n}" style="--juice:${colors[f]}">${drop(f)} ${amount(n)}</span>`
           : '',
       )
       .filter(Boolean)

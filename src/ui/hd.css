@@ -783,7 +783,8 @@
 #game .goal-star {
   z-index: 1;
 }
-#game:not(.game-over) main:has(#spin.busy) header {
+/* Ignore pointer input on controls covered by the spin animation. */
+#game:not(.game-over) main:has(#spin.busy) :is(header, #console) {
   pointer-events: none;
 }
 #game .screen-cue {

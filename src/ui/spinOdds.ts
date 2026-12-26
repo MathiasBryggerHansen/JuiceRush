@@ -18,13 +18,13 @@ export function renderSpinOdds(game: Game | null, mode: JuiceMode, wheel?: numbe
   if (!game || key === pending) return
   if (game.lines.length !== 3) {
     button.disabled = true
-    button.title = 'Choose three paylines to see the odds'
+    button.ariaDescription = 'Choose three paylines to see the odds'
     el('#spin-odds strong').textContent = '—'
     return
   }
   const preview = mode && wheel !== undefined
   button.disabled = !!preview
-  button.title = preview ? 'Projected Legendary chance after this transfer' : 'Legendary chance on your next spin'
+  button.ariaDescription = preview ? 'Projected Legendary chance after this transfer' : 'Legendary chance on your next spin'
   const value = el('#spin-odds strong')
   const show = (label: string) => {
     value.textContent = label

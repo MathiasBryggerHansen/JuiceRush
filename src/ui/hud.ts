@@ -51,7 +51,7 @@ function showBoostNotice(completed: Result['completed']) {
   notice.id = 'boost-notice'
   notice.dataset.open = 'boosts'
   notice.setAttribute('aria-haspopup', 'dialog')
-  notice.title = 'View Legendary powers'
+  notice.ariaDescription = 'View Legendary powers'
   const title = earned.length === 1
     ? FRUITS[earned[0].fruit] + ' task complete!'
     : earned.length + ' Legendary tasks complete!'
@@ -115,7 +115,7 @@ export function showResult(r: Result, g: Game, previousScore: number) {
 export function renderSound(playing: boolean) {
   const soundButton = el('#sound')
   soundButton.innerHTML = icon(playing ? 'sound' : 'muted')
-  soundButton.title = playing ? 'Mute sound' : 'Enable sound'
+  soundButton.ariaDescription = playing ? 'Mute sound' : 'Enable sound'
   soundButton.setAttribute('aria-pressed', String(playing))
 }
 
@@ -136,13 +136,13 @@ export function taskCard(t: Task, bonus: number[], ticket?: { count: number; ext
         ? `Each crossing counts once, including fruit in Grape baskets. No carryover or multipliers.${extra ? ' Includes +' + extra + ' from baskets.' : ''}`
         : `All selected lines count before the reels move. Each crossing adds one plus the fruit’s own tier. Progress carries over.${extra ? ' Includes +' + extra + ' from tiers, baskets or boosts.' : ''}`
   return `
-    <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" title="${hint}" style="--juice:${colors[t.fruit]}">
-    <h4>${pic(t.fruit)}${t.special ? `<button class="task-boost" data-reward="${t.fruit}" title="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
+    <div class="task${t.special ? ' legendary-task' : ''}" data-fruit="${t.fruit}" role="group" aria-description="${hint}" style="--juice:${colors[t.fruit]}">
+    <h4>${pic(t.fruit)}${t.special ? `<button class="task-boost" data-reward="${t.fruit}" aria-label="Legendary · ${boosts[t.fruit]} · ${durationText(t.fruit)}">${icon('bolt')}<span>Legendary</span></button>` : ''}${taskName(t)}</h4>
     <div class="counter"><span>${label} ${t.progress}/${t.goal}</span>${preview}</div>
     <div><div class="track"><div class="planned" style="width:${Math.min(100, (100 * planned) / t.goal)}%"></div><i style="width:${(100 * banked) / t.goal}%"></i></div></div>
     <div class="task-rewards${t.reward >= 1000 ? ' large-prize' : ''}">
       <small aria-label="${t.left} spins left">${icon('clock')}${t.left}<span>spin${t.left === 1 ? '' : 's'}</span></small>
-      <small title="Prize · +${t.reward.toLocaleString('en-US')} ${FRUITS[t.fruit]}">+${amount(t.reward)} ${drop(t.fruit)} ${bonusDrops(bonus)}</small>
+      <small aria-description="Prize · +${t.reward.toLocaleString('en-US')} ${FRUITS[t.fruit]}">+${amount(t.reward)} ${drop(t.fruit)} ${bonusDrops(bonus)}</small>
     </div>
     </div>`
 }
@@ -165,8 +165,8 @@ export function render(
   const won = amount(showJuice ? g.last!.total : (g.last?.coinWin ?? 0))
   el('#last span').textContent = showJuice ? 'Juice won' : 'Last win'
   el('#coins').textContent = spins
-  el('#wallet').title = g.coins.toLocaleString('en-US') + ' coins · ' + g.stats.spins + ' spins'
-  el('#last').title =
+  el('#wallet').ariaDescription = g.coins.toLocaleString('en-US') + ' coins · ' + g.stats.spins + ' spins'
+  el('#last').ariaDescription =
     'Last win · ' + amount(g.last?.coinWin ?? 0) + ' coins · ' + amount(g.last?.total ?? 0) + ' juice'
   el('#won').textContent = won
   el('#score').classList.toggle('compact', spins.length + won.length > 9)
@@ -189,7 +189,7 @@ export function render(
   spinButton.classList.toggle('busy', busy)
   spinButton.disabled = !ready || pick || busy
   const spinText = g.freeSpins ? 'Free spin' : 'Spin'
-  spinButton.title = swap
+  spinButton.ariaDescription = swap
     ? 'Select an affordable set of paylines'
     : need
       ? lives
@@ -239,7 +239,6 @@ export function render(
   renderBoosts(g)
   heading.innerHTML = icon('tasks') + (g.freeSpins ? ' Free spins ' : ' Active tasks ') + icon('info')
   heading.dataset.open = 'tasks'
-  heading.title = 'How Collect and Match tasks work'
   heading.classList.toggle('boosted', !!g.boosts?.length)
   el('#tasks .stack').innerHTML = g.freeSpins
     ? house(g.freeSpins)
@@ -260,33 +259,33 @@ export function render(
   many('.line').forEach((b, i) => {
     b.classList.toggle('juice-line', i === juice)
     b.setAttribute('aria-label', NAMES[i] + (i === juice ? ' Juice Line' : ' payline'))
-    b.title = NAMES[i] + (i === juice ? ' · Collect visible fruit before spinning. Matches pay juice instead of coins and score.' : '')
+    b.ariaDescription = i === juice ? 'Collect visible fruit before spinning. Matches pay juice instead of coins and score.' : null
     b.disabled = busy
     b.setAttribute('aria-pressed', String(g.lines.includes(i)))
   })
   el('#cost h3').innerHTML =
     `${juice < 0 ? 'Ticket' : skipped ? 'If selected' : 'Juice Line'}${el('#game').dataset.powers?.includes('2') ? ' ×3' : ''} <strong id="ticket-price">${coin} ${amount(ticket)}</strong>`
   el('#cost').classList.toggle('preview-juice', skipped)
-  el('#cost').title = juice < 0 ? '' : `${NAMES[juice]} Juice Line · ${skipped ? 'Select to collect' : 'Collect'} this juice before spinning. Matches add more juice.`
+  el('#cost').ariaDescription = juice < 0 ? null : `${NAMES[juice]} Juice Line · ${skipped ? 'Select to collect' : 'Collect'} this juice before spinning. Matches add more juice.`
   el('#cost>div').innerHTML = harvest
     .map(
       (n, f) =>
-        `<span style="--juice:${colors[f]}" title="${skipped ? 'If selected, collect' : 'Collect'} ${n} ${FRUITS[f]} juice">${drop(f)}+${n}</span>`,
+        `<span style="--juice:${colors[f]}" aria-description="${skipped ? 'If selected, collect' : 'Collect'} ${n} ${FRUITS[f]} juice">${drop(f)}+${n}</span>`,
     )
     .join('')
   spinButton.classList.toggle('free-spin', !!g.freeSpins && !choosing)
   if (choosing) spinButton.disabled = true
   if (wonRun(g) && !busy) {
     spinButton.disabled = !ready
-    spinButton.title = 'Victory! Review your run'
+    spinButton.ariaDescription = 'Victory! Review your run'
     spinButton.innerHTML = '<span>Victory!</span><small>10 levels cleared</small>'
   } else if (targetMissed(g) && !busy) {
     spinButton.disabled = !ready
-    spinButton.title = 'Level target missed. Start a new run.'
+    spinButton.ariaDescription = 'Level target missed. Start a new run.'
     spinButton.innerHTML = '<span>New run</span><small>Target missed</small>'
   } else if (g.levelSpins === levelLength && !percent && !g.last?.offer?.overflow && !busy) {
     spinButton.disabled = !ready || !!choosing
-    spinButton.title = pending(g) ? 'Continue to next level' : 'Decline challenge and play for a reel upgrade'
+    spinButton.ariaDescription = pending(g) ? 'Continue to next level' : 'Decline challenge and play for a reel upgrade'
     spinButton.innerHTML =
       '<span>Level up</span><small>' +
       (pending(g) ? (g.levelRoll ? 'Choose' : 'Upgrade spin') : 'Skip challenge') +
@@ -295,7 +294,7 @@ export function render(
   if (!ready) {
     spinButton.classList.add('alt')
     spinButton.innerHTML = '<span>Get ready…</span>'
-    spinButton.title = 'Spin unlocks after the opening animation'
+    spinButton.ariaDescription = 'Spin unlocks after the opening animation'
     el<HTMLButtonElement>('#juice').disabled = true
   }
   renderCoach(g, ready, busy, choosing)

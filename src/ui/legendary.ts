@@ -150,7 +150,7 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   const bet = betQuote(g, forced ? 0 : juicePercent(o))!
   const fruit = FRUITS[o.fruit]
   el('#factor').textContent = o.multiplier + '×'
-  el('#factor').title = forced
+  el('#factor').ariaDescription = forced
     ? 'Return includes your stake'
     : `${o.tier} matched upgrade tiers · Return includes stake`
   const match = g.last?.hits.find(h=>h.fruit===o.fruit && h.paid && h.tier===o.tier)
@@ -175,7 +175,7 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   if (!active) {
     if (stranded(g) && !livesLeft(g) && !busy) {
       spin.innerHTML = '<span>Skip challenge</span><small>Review options</small>'
-      spin.title = 'Decline this challenge and review your options'
+      spin.ariaDescription = 'Decline this challenge and review your options'
       return
     }
     if (stranded(g) && livesLeft(g)) spin.querySelector('small')!.textContent = '1 life · Skip challenge'
@@ -185,7 +185,7 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   }
   if (!forced) {
     el('#wager h3').innerHTML = `${drop(o.fruit)} ${amount(bet.stake)} juice · ${coinPercent(g,o)}% coins`
-    el('#wager h3').title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}`
+    el('#wager h3').ariaDescription = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}`
     el('#fixed-stake').innerHTML =
       `<b>Miss −${amount(bet.coinStake)} coins${loss}</b><strong>Win ${amount(bet.coinReturn)} coins · ${amount(bet.payout)} juice</strong>`
   }
@@ -195,5 +195,5 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   spin.innerHTML = forced
     ? `<span>${icon('bolt')} Recover</span><small>+${amount(bet.coinReturn - bet.coinStake)} coins</small>`
     : `${coin}<span>Gamble</span><small>${score}</small>`
-  spin.title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}. Returns ${bet.payout} juice and ${bet.coinReturn} coins${gain}.`
+  spin.ariaDescription = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}. Returns ${bet.payout} juice and ${bet.coinReturn} coins${gain}.`
 }

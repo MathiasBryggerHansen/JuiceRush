@@ -38,7 +38,7 @@ export function bonusDrops(bonus: number[]) {
   const drops = fruits.map((f, i) =>
     (i && bonus[f] === bonus[fruits[i - 1]] ? '' : `+${bonus[f]} `) + drop(f)
   ).join('')
-  return `<span class="bonus-drops" role="img" aria-label="Bonus ${label}" title="Bonus · ${label}">${drops}</span>`
+  return `<span class="bonus-drops" role="img" aria-label="Bonus ${label}">${drops}</span>`
 }
 export const amount = (n: number) =>
   n < 10000
@@ -74,8 +74,8 @@ export function layout() {
       <button id="active-powers" data-open="boosts" aria-haspopup="dialog" hidden></button>
       <aside id="coach" hidden aria-live="polite"></aside>
       <section id="score">
-        <button id="wallet" data-open="bank" title="Coin balance and score">${coin}<span>Coins</span><strong id="coins">0</strong></button>
-        <button id="last" title="View spin breakdown" aria-haspopup="dialog">${icon('trophy')}<span>Last win</span><strong id="won">0</strong></button>
+        <button id="wallet" data-open="bank">${coin}<span>Coins</span><strong id="coins">0</strong></button>
+        <button id="last" aria-haspopup="dialog">${icon('trophy')}<span>Last win</span><strong id="won">0</strong></button>
       </section>
       <div class="title-art">
         <img class="logo" src="${marquee}" alt="Juice Rush" draggable="false" fetchpriority="high">
@@ -83,9 +83,9 @@ export function layout() {
         <span class="shine juice"></span><span class="shine rush"></span>
       </div>
       <nav>
-        <button id="paytable" title="Paytable" aria-label="Paytable">${coin}<span>Paytable</span></button>
+        <button id="paytable" aria-label="Paytable">${coin}<span>Paytable</span></button>
         <button id="sound" aria-label="Sound"></button>
-        <button id="restart" title="Restart run" aria-label="Restart run">${icon('restart')}</button>
+        <button id="restart" aria-label="Restart run">${icon('restart')}</button>
       </nav>
     </header>
     <div id="console">
@@ -111,7 +111,7 @@ export function layout() {
       ).join('')}</div>
       </section>
       <section id="machine" aria-label="Slot machine">
-        <button id="cancel-pump" hidden title="Cancel Pump preview" aria-label="Cancel Pump preview">${icon('x')}</button>
+        <button id="cancel-pump" hidden aria-label="Cancel Pump preview">${icon('x')}</button>
         <div id="game-over" role="status"><img src="${gameOverArt}" alt="GAME OVER!" draggable="false"></div>
         <div id="board">${columns.map((i) => `<div class="reel">${[0, 1, 2].map((r) => `<button data-i="${i}" data-r="${r}" class="cell"></button>`).join('')}</div>`).join('')}</div>
         <div id="perks">${columns.map(i => `<button data-perk="${i}" aria-haspopup="dialog"></button>`).join('')}</div>
@@ -121,11 +121,11 @@ export function layout() {
         <div class="bezel" aria-hidden="true"></div>
       </section>
       <section class="panel" id="tasks">
-        <button id="lives" data-open="lives" title="Juice Press rules" aria-haspopup="dialog">
+        <button id="lives" data-open="lives" aria-description="Juice Press rules" aria-haspopup="dialog">
           <span>Juice Press<strong aria-live="polite"></strong></span>
           ${strawberries(RULES.pressLives)}
         </button>
-        <h2><button id="task-help" data-open="tasks" aria-haspopup="dialog" title="How Collect and Match tasks work">${icon('tasks')} Active tasks ${icon('info')}</button></h2>
+        <h2><button id="task-help" data-open="tasks" aria-haspopup="dialog" aria-description="How Collect and Match tasks work">${icon('tasks')} Active tasks ${icon('info')}</button></h2>
         <div class="stack"></div>
       </section>
       <div id="controls">
@@ -143,7 +143,7 @@ export function layout() {
         </div>
         <section class="panel" id="deck">
           <div id="lines"><h3>Paylines <small id="selection"></small></h3>
-            <div>${LINES.map((_, i) => `<button class="line" aria-label="${NAMES[i]} payline" title="${NAMES[i]}" data-line="${i}">${lineMap(i)}</button>`).join('')}</div>
+            <div>${LINES.map((_, i) => `<button class="line" aria-label="${NAMES[i]} payline" data-line="${i}">${lineMap(i)}</button>`).join('')}</div>
           </div>
           <div id="cost"><h3>Spin cost</h3><div></div></div>
         </section>

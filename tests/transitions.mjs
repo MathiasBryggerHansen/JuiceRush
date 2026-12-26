@@ -103,6 +103,7 @@ async function run(mobile) {
   })
   const name = mobile ? 'phone' : 'pc'
   const ready = () => page.waitForSelector('#spin:enabled')
+  const tooltips = page.locator('body [title], svg title')
   await page.goto(process.argv[2] || server.resolvedUrls.local[0])
   await ready()
   await page.evaluate(() =>
@@ -115,6 +116,7 @@ async function run(mobile) {
     await page.evaluate((g) => localStorage.setItem('juice-rush.v1', JSON.stringify(g)), g)
     await page.reload()
     await ready()
+    assert.equal(await tooltips.count(), 0, 'No native tooltips between spins')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     assert(spin(g))
     if (mobile) await page.tap('#spin')
@@ -123,6 +125,7 @@ async function run(mobile) {
     assert.equal(await main.getAttribute('data-transition'), kind)
     await page.waitForTimeout(1060)
     assert.equal(await page.locator('.screen-cue:visible').count(), 5)
+    assert.equal(await tooltips.count(), 0, 'No native tooltips during spins')
     await page.screenshot({ path: '.artifacts/mix-' + name + '-' + level + '-' + turn + '.png' })
     if (await page.isVisible('#skip')) await page.click('#skip')
     await ready()

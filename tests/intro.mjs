@@ -85,9 +85,8 @@ try {
       const targets = page.locator('.coached')
       // Either coached path can also be the randomly assigned Juice Line.
       const juice = juiceLine(after)
-      const suffix = ' · Collect visible fruit before spinning. Matches pay juice instead of coins and score.'
-      assert.deepEqual(await targets.evaluateAll((buttons) => buttons.map((b) => b.title)),
-        ['Zigzag', 'Inverted Zigzag'].map((name, i) => name + (juice === i + 3 ? suffix : '')))
+      assert.deepEqual(await targets.evaluateAll((buttons) => buttons.map((b) => b.ariaLabel)),
+        ['Zigzag', 'Inverted Zigzag'].map((name, i) => name + (juice === i + 3 ? ' Juice Line' : ' payline')))
       const animations = () => targets.evaluateAll((buttons) => buttons.map((b) => getComputedStyle(b).animationName))
       assert.deepEqual(await animations(), ['none', 'none'])
       await page.emulateMedia({ reducedMotion: 'no-preference' })

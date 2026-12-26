@@ -19,13 +19,14 @@ export function renderBalance(tank: HTMLElement, balance: number, g: Game, after
   const scale = modifier(g, 'overflow')
   const level = reservoirLevel(balance / scale)
   label.textContent = amount(balance)
-  label.title = exact(balance)
   tank.style.setProperty('--level', level * 100 + '%')
   if (after !== undefined) {
     label.dataset.after = amount(after)
-    tank.title += ' · ' + exact(after) + ' juice after Pump'
-    tank.setAttribute('aria-label', tank.title)
-  } else delete label.dataset.after
+    tank.ariaDescription = exact(after) + ' juice after Pump'
+  } else {
+    delete label.dataset.after
+    tank.ariaDescription = null
+  }
   const digits = label.textContent.length + (label.dataset.after ? label.dataset.after.length + 1 : 0)
   label.style.setProperty('--digits', String(digits))
   if (after !== undefined && balance >= Math.round(OVERFLOW[0][0] * scale))
@@ -59,23 +60,20 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
     star.hidden = !regular
     star.textContent = chance === 1 ? '★ —' : '★ ' + rate + '%'
     const match = chance === 1 ? 'Legendary blocked' : `${rate}% Legendary on a paid match of 3 if no tank overflows`
-    tank.title = `${FRUITS[f]} · ${exact(g.juice[f])} juice · ` +
+    tank.ariaLabel = `${FRUITS[f]} · ${exact(g.juice[f])} juice · ` +
       (regular ? `${odds(risk ? risk.chance : 0)} Overflow · ${match} · ` : '') + 'See odds by juice level'
-    tank.setAttribute('aria-label', tank.title)
     tank.disabled = busy
   })
   if (panel.hidden) return
   if (forced) {
     const f = g.last!.offer!.fruit
     panel.innerHTML = `${pic(f)}<b>Overflow</b><em>Required</em>`
-    panel.title = `${FRUITS[f]} overflow · ${amount(forced)} staked · ${amount(g.juice[f])} safe. View details`
-    panel.setAttribute('aria-label', 'Required spin. ' + panel.title)
+    panel.ariaLabel = `Required spin. ${FRUITS[f]} overflow · ${amount(forced)} staked · ${amount(g.juice[f])} safe. View details`
     return
   }
   const value = warningPercent(chance)
   panel.innerHTML = `<strong class="${value.length > 2 ? 'wide' : ''}">${value}<small>%</small></strong>
     <b>Overflow</b><em>Risk</em>`
-  panel.title = 'See overflow risk and stakes for all tanks'
   panel.setAttribute('aria-label', `${value}% overflow risk across all tanks. View details`)
 }
 
@@ -99,8 +97,7 @@ export function previewRisk(g: Game, after: Game, pouring = false) {
     const label = panel.querySelector('em')!
     label.classList.toggle('reduced', next < chance)
     label.textContent = `→ ${warningPercent(next)}%`
-    panel.title = `Overflow risk after pumping: ${odds(next)}`
-    panel.setAttribute('aria-label', `${odds(chance)} overflow risk. ${panel.title}. View details`)
+    panel.ariaLabel = `${odds(chance)} overflow risk. Overflow risk after pumping: ${odds(next)}. View details`
   }
   if (pouring) {
     panel.disabled = true

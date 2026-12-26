@@ -53,6 +53,5 @@ export function renderBoosts(g: Game) {
       return '<span>' + pic(f) + '<b>' + shortNames[f] + '</b><small class="' + (n === 1 ? 'last-turn' : '') + '">' +
         (n === 1 ? 'Last spin' : n + ' spins') + '</small><i aria-hidden="true">' + n + '</i></span>'
     }).join('')
-  banner.title = 'Legendary · ' + state + ' · ' + ids.map(f => boosts[f] + ' × ' + turnsLeft(g, f)).join(' · ')
-  banner.setAttribute('aria-label', banner.title)
+  banner.ariaLabel = 'Legendary · ' + state + ' · ' + ids.map(f => boosts[f] + ' × ' + turnsLeft(g, f)).join(' · ')
 }

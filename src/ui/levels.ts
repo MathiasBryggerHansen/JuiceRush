@@ -75,9 +75,9 @@ export function renderLevel(g: Game, disabled: boolean) {
     : g.levelSpins === levelLength
       ? 'After bet'
       : target ? `${left} spin${left === 1 ? '' : 's'} left` : g.levelSpins + ' / ' + levelLength
-  button.title = (g.hard ? 'Hard · ' : '') + 'Level ' + level + ' · ' + scene(level).name + ' · Upgrade target ' + FRUITS[levelFruit(g)] +
+  const details = (g.hard ? 'Hard · ' : '') + 'Level ' + level + ' · ' + scene(level).name + ' · Upgrade target ' + FRUITS[levelFruit(g)] +
     (target ? ` · Level score ${points} of ${goal} · Tasks ${g.levelTasks} of ${tasks}` : '')
-  button.setAttribute('aria-label', button.title + ' · ' + label)
+  button.setAttribute('aria-label', details + ' · ' + label)
   button.classList.toggle('earned', pending(g))
   button.classList.toggle('scoring', !!target)
   button.classList.toggle('long-score', score.length + goal.length > 11)
@@ -107,7 +107,7 @@ export function renderLevel(g: Game, disabled: boolean) {
 }
 function history(g: Game) {
   const r = rulesFor(g)
-  return `<div class="level-prices">${FRUITS.map((f, i) => `<span title="${f}">${pic(i)}+${crossingFee(r.cost[i], levelOf(g))}</span>`).join('')}</div>
+  return `<div class="level-prices">${FRUITS.map((f, i) => `<span aria-description="${f}">${pic(i)}+${crossingFee(r.cost[i], levelOf(g))}</span>`).join('')}</div>
     <p>Extra coins per crossing. Base ticket ${baseTicket(g)} coins. ${levelOf(g) < lastLevel ? 'Next level ' + ticketFor(levelOf(g) + 1) + ' coins.' : 'Final level.'}</p>
     ${levelOf(g) < lastLevel ? '<p>After 20 spins, collect <b>' + FRUITS[levelFruit(g)] + '</b> on a free upgrade spin. Each milestone at 2×, 4×, 8× and 16× the score target lowers the rarity requirements by one. Then choose a permanent card.</p>' : ''}
     <p>New task minimums and bonus drops are ×${taskScale(g)} before card effects. Recent wins can raise new prizes. Active tasks keep their main prize.</p>

@@ -38,8 +38,7 @@ function modeButton(g: Game, active: boolean, busy: boolean) {
   button.classList.toggle('free-spin', !!g.freeSpins)
   button.classList.toggle('used', !!g.pours.length)
   button.setAttribute('aria-pressed', String(active))
-  button.title = `${name} · ${hint}`
-  button.setAttribute('aria-label', button.title)
+  button.ariaLabel = `${name} · ${hint}`
 }
 
 export function renderLocks(
@@ -68,8 +67,7 @@ export function renderLocks(
     button.disabled = busy
     button.classList.toggle('latched', g.locks.includes(i))
     button.innerHTML = w.module ? upgradeArt(w.module) : ''
-    button.title = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w)
-    button.setAttribute('aria-label', button.title)
+    button.ariaLabel = 'Wheel ' + (i + 1) + ' · ' + perkLabel(w)
   })
   const plan = plans[focus]
   const spin = el('#spin')
@@ -92,7 +90,7 @@ export function renderLocks(
       hint = amount(plan.coinFee) + ' coins · ' + amount(total) + ' juice'
     }
     spin.innerHTML = `<span>${heading}</span><small>${hint}</small>`
-    spin.title = spin.querySelector('small')!.textContent!
+    spin.ariaDescription = null
   }
   const gauges: string[] = []
   many('.cell').forEach((cell) => {
@@ -144,7 +142,6 @@ export function renderLocks(
     }
     cell.disabled = busy
     cell.setAttribute('aria-label', `Inspect ${text}, ${details}`)
-    cell.title = tier || t || short ? `${FRUITS[f]} · ${details}` : ''
     cell.style.setProperty('--juice', colors[f])
     if ((!tier && !t && !short) || (busy && !g.locks.includes(i))) return
     let state = ''
@@ -184,8 +181,7 @@ export function renderLocks(
     const flavor = !target && !wait ? sum(kiwiFlavor(playing, [i]).income) : 0
     b.classList.toggle('has-flavor', !!flavor)
     if (flavor) hint.push('Kiwi Flavor +' + flavor + ' juice when locked')
-    b.title = [label, ...hint].join(' · ')
-    b.setAttribute('aria-label', b.title)
+    b.ariaLabel = [label, ...hint].join(' · ')
     b.disabled = busy || wait || (target && (!plan.transfers.length || (selected && !plan.canPay)))
     if (selected) b.innerHTML = plan?.canPay ? icon('check') + ' Confirm' : 'Too costly'
     else if (plan?.transfers.length) b.innerHTML = coin + amount(plan.coinFee)
