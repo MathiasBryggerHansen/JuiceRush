@@ -22,11 +22,46 @@ try {
     localStorage.setItem('juice-rush.guide', JSON.stringify({ enabled: false, learned: [] }))
     // Sample the frame before browser compositing discards its framebuffer.
     window.waterFrames = []
+    // A broken instance can stretch a bubble into a streak across the deck.
+    // Compare the pool just before and after the first bubble pass.
+    const instances = WebGL2RenderingContext.prototype.drawArraysInstanced
+    WebGL2RenderingContext.prototype.drawArraysInstanced = function (...args) {
+      if (window.bubbles || !this.canvas.classList?.contains('deck-water') || this.drawingBufferWidth < 3700)
+        return instances.apply(this, args)
+      const program = this.getParameter(this.CURRENT_PROGRAM)
+      const uniform = name => this.getUniform(program, this.getUniformLocation(program, name))
+      if (uniform('pass') !== 1) return instances.apply(this, args)
+      const w = this.drawingBufferWidth, h = Math.ceil(this.drawingBufferHeight / 2)
+      const allowed = new Uint8Array(w)
+      for (let i = 0; i < args[3]; i++) {
+        const [x, , r] = uniform('orbs[' + i + ']')
+        allowed.fill(1, Math.max(0, Math.floor((x - r) * w / 1824)), Math.ceil((x + r) * w / 1824))
+      }
+      const read = () => {
+        const pixels = new Uint8Array(w * h * 4)
+        this.readPixels(0, 0, w, h, this.RGBA, this.UNSIGNED_BYTE, pixels)
+        return pixels
+      }
+      const before = read()
+      instances.apply(this, args)
+      const after = read()
+      let changed = 0, stray = 0
+      for (let i = 0; i < after.length; i += 4) {
+        if (before[i] === after[i]) continue
+        changed++
+        if (!allowed[(i / 4) % w]) stray++
+      }
+      window.bubbles = { changed, stray }
+    }
     // Sample the surface once, before the bubble and spray passes.
     const draw = WebGL2RenderingContext.prototype.drawArrays
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       draw.apply(this, args)
       if (!this.canvas.classList?.contains('deck-water')) return
+      if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) {
+        window.simulated = true
+        return
+      }
       const w = this.drawingBufferWidth,
         h = this.drawingBufferHeight
       const data = new Uint8Array(w * 4)
@@ -61,7 +96,7 @@ try {
           if (data[4 * i + 1] > 125) height[i % 2] = Math.floor(i / 2)
         window.probe.push({
           divider, jump: Math.abs(height[0] - height[1]), pressure: uniform('pump')[2],
-          angle: uniform('cursor')[3], drive: uniform('clock')[2],
+          angle: uniform('cursor')[3], drive: uniform('clock')[2], splash: uniform('splashPower'),
         })
       }
       window.waterFrames.push({ w, h, left, right, gold, filled, error: this.getError() })
@@ -71,6 +106,8 @@ try {
   await page.waitForSelector('#spin:enabled')
   await page.waitForFunction(() => waterFrames.some((f) => f.w > 3700))
   const idle = await page.evaluate(() => waterFrames.at(-1))
+  const bubbles = await page.evaluate(() => window.bubbles)
+  assert(bubbles.changed > 0 && bubbles.stray === 0, JSON.stringify(bubbles))
   assert(idle.left < 0 && idle.right > 0 && idle.gold > 4 && !idle.filled, JSON.stringify(idle))
   const deck = page.locator('#controls .deck-water')
   assert(await deck.isVisible())
@@ -88,6 +125,7 @@ try {
   await page.mouse.down()
   await page.waitForFunction(() => probe.filter(f => f.drive > .6).length >= 4)
   const held = await page.evaluate(() => probe.filter(f => f.drive > .6))
+  assert(held.every(f => f.splash === 0) && !await page.evaluate(() => window.simulated), 'Light skips the hover simulation')
   assert(held.every(f => f.divider < 100 && f.jump < 6), JSON.stringify(held))
   assert(new Set(held.map(f => f.angle)).size >= 4, 'Blades must turn while SPIN is held')
   await page.evaluate(() => { window.probe = null })

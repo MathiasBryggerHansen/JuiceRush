@@ -17,12 +17,27 @@ async function load(g) {
   await banner.waitFor()
 }
 try {
-  // Sample the shader before the spray particles and HTML label are drawn.
+  // Sample the water before the bubble pass and HTML label are drawn.
   await page.addInitScript(() => {
     const draw = WebGL2RenderingContext.prototype.drawArrays
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       draw.apply(this, args)
       if (!this.canvas.classList?.contains('powered')) return
+      if (this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) {
+        const n = window.waveWidth = this.getParameter(this.VIEWPORT)[2]
+        // The wall rises first. The same crest must travel 60 units
+        // inward across both halves, with no gaps in the water column.
+        if (window.probeCrests && !window.propagated) {
+          const row = new Float32Array(2 * n * 4)
+          this.readPixels(0, 0, n, 2, this.RGBA, this.FLOAT, row)
+          if ([0, n].every(i => row[4*i] > 45 && row[4*i+n] < 5)) window.rising = true
+          if (window.rising && [0, n].every(i => {
+            for (let x = 0; x <= n/4; x++) if (!(row[4*(i+x)] > 45)) return false
+            return true
+          })) window.propagated = true
+        }
+        return
+      }
       const w = this.drawingBufferWidth, h = this.drawingBufferHeight
       if (this.canvas.classList.contains('whirling') && !window.goldVortex) {
         const row = new Uint8Array(w * 4)
@@ -37,6 +52,34 @@ try {
           return gold > .015 * w
         })
       }
+      // Check for liquid above the resting pool, inward from both edges.
+      if (window.probeCrests) {
+        const program = this.getParameter(this.CURRENT_PROGRAM)
+        window.strength = this.getUniform(program, this.getUniformLocation(program, 'splashPower'))
+        const span = w * .264 / 480
+        const width = Math.floor(28 * span), height = Math.floor(h * .24)
+        const pixels = new Uint8Array(width * height * 4)
+        window.crests = [w * .736 + 21 * span, w - 49 * span].map(x => {
+          this.readPixels(Math.floor(x), Math.floor(h * .51), width, height, this.RGBA, this.UNSIGNED_BYTE, pixels)
+          return pixels.some((red, i) => i % 4 === 0 && red > 230 && pixels[i + 1] > 170)
+        })
+        // Scan upward at the inside of each curl. A rising mound has
+        // just one rim. A breaker has a second rim above a pocket of air.
+        if (window.strength === 1 && !window.curls) {
+          const column = new Uint8Array(4 * h)
+          window.curls = [w * .736 + 52 * span, w - 58 * span].every(x => {
+            this.readPixels(Math.floor(x), 0, 1, h, this.RGBA, this.UNSIGNED_BYTE, column)
+            let pool = false, gap = 0
+            for (let y = 0; y < .93 * h; y++) {
+              const bright = column[y * 4] > 220 && column[y * 4 + 1] > 145
+              if (bright && gap > .09 * h) return true
+              if (bright) pool = true
+              if (pool && column[y * 4] < 130) gap++
+            }
+            return false
+          })
+        }
+      }
       if (window.splashes) return
       const width = Math.floor(w * .264 * .075)
       const pixels = new Uint8Array(width * 4)
@@ -46,7 +89,7 @@ try {
       })
     }
   })
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + '?liquid=ultra')
   await page.waitForSelector('#spin:enabled')
   assert.equal(await poweredVisible(), false)
   const g = createGame(12)
@@ -60,12 +103,21 @@ try {
   g.wheels[0].cooldown = true
   await load(g)
   await page.waitForSelector('.deck-water.powered')
-  assert.deepEqual(await page.evaluate(() => window.splashes), [true, true], 'Gold spray on both sides')
+  assert.deepEqual(await page.evaluate(() => window.splashes), [false, false], 'Calm pool with reduced motion')
   assert.equal(await page.locator('#spin').evaluate(button => getComputedStyle(button, '::before').display), 'none')
   const glow = () => page.locator('#spin > span').evaluate(label => getComputedStyle(label).animationName)
   assert.equal(await glow(), 'none')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   assert.equal(await glow(), 'spin-polish')
+  await page.evaluate(() => { window.probeCrests = true })
+  await page.waitForFunction(() => window.strength === 0)
+  assert.equal(await page.evaluate(() => window.waveWidth), undefined)
+  await page.hover('#spin')
+  await page.waitForFunction(() => window.propagated && window.curls && window.crests.every(Boolean))
+  assert.equal(await page.evaluate(() => window.waveWidth), 96)
+  await page.mouse.move(0, 0)
+  await page.waitForFunction(() => window.strength === 0)
+  await page.evaluate(() => { window.probeCrests = false })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   assert.equal(await page.locator('.hold').first().isEnabled(), true)
   assert.match(await banner.innerText(), /last spin/i)
@@ -149,6 +201,13 @@ try {
   await page.waitForSelector('#spin:enabled')
   await page.waitForSelector('.deck-water.rotor:not(.powered)')
   assert(Math.abs(await label() - x) < 1)
+  await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), g)
+  await page.goto(server.resolvedUrls.local[0] + '?liquid=high')
+  await page.waitForSelector('.deck-water.powered')
+  await page.evaluate(() => { window.probeCrests = true })
+  await page.hover('#spin')
+  await page.waitForFunction(() => window.propagated && window.curls && window.crests.every(Boolean))
+  assert.equal(await page.evaluate(() => window.waveWidth), 48)
   assert.deepEqual(errors, [])
   console.log('Timed powers, pause, countdown and stacked layouts passed.')
 } finally {

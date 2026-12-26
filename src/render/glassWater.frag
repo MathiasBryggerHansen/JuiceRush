@@ -1,7 +1,9 @@
 #version 300 es
 precision highp float;
 uniform highp sampler2D profileMap;
-uniform float boosted;
+uniform float boosted, splashPower;
+uniform highp sampler2D splashField;
+uniform vec2 crestPhase;
 uniform vec4 clock; // time, roll phase, rotor drive, water time
 
 in vec2 lens;
@@ -137,11 +139,7 @@ vec2 flow(vec2 p,float k,float a){
  q=center+rot(-curl)*z;
  q.y+=.87*sin(q.x*.32+q.y*.13-4.*t-a)*k;
  q=mix(p,q,smoothstep(1350.,1415.,p.x));
- float hover=cursor.z;
- float delta=p.x-cursor.x;
- q.y+=hover*(8.+(17.+16.*(1.-smoothstep(-70.,66.,cursor.y)))*G(delta/70.)+3.*sin(delta*.076-6.*t)*G(delta/120.))*smoothstep(flowStart,1430.,p.x);
-
- return q;
+ return mix(q,p,splashPower);
 }
 // The two crests have submerged roots. Measure along the curve and across
 // its normal separately so highlights can travel from the pool to the tips.
@@ -230,11 +228,13 @@ vec3 vortex(vec3 bg,vec2 p,float k,float a){
  float arg=theta-a+4.15*u;
  // Three tapering gold arms. The angle wraps in phase space, away from the contour.
  float da=(fract(3.*arg/TAU+.5)-.5)*TAU/3.;
- float width=(.87-.13*clock.z)*pow(max(0.,sin(3.14159*clamp((u-.13)/.87,0.,1.))),.66);
- float sd=max(max(.13-u,u-1.)*45.,(abs(da)-width)*r*inversesqrt(1.+17.*u*u));
+ float width=(.87-.13*clock.z)*pow(max(0.,sin(3.14159*min(u,1.))),.66);
+ float blade=max((u-1.)*45.,(abs(da)-width)*r*inversesqrt(1.+17.*u*u));
+ float sd=-joinSurface(-blade,8.-r,4.);
  float bevel=clamp(.5+.5*da/(.02+width),0.,1.);
  float lit=.55-.34*p.y/r+.28*cos(bevel*4.9);
  vec3 gold=mix(vec3(1.,.22,.005),vec3(1.,.94,.12),clamp(lit,0.,1.));
+ gold=mix(vec3(1.,.78,.075),gold,smoothstep(5.,13.,r));
  gold+=vec3(.8,.54,.48)*G((sd+1.)/.68)+vec3(.62,.42,.29)*G((bevel-.18)/.12);
  // A single bright leading edge makes the three-fold rotation easy to follow.
  float glint=clock.z*smoothstep(.55,.95,cos(arg))*smoothstep(.38,.86,u);
@@ -242,20 +242,6 @@ vec3 vortex(vec3 bg,vec2 p,float k,float a){
  bg+=vec3(1.,.12,.01)*(.44*G(sd/4.)+.36*G(sd/1.6)+.28*G(r/46.));
  bg=mix(bg,gold,1.-smoothstep(-.4,.4,sd));
  return bg+vec3(1.,.77,.31)*(G(r/2.)+.54*G(r/6.));
-}
-// Measure both splashes inward from the edges of the SPIN control.
-// Each crest narrows as it rises, forks, and folds back toward the feathers.
-float splash(vec2 p,float t,float energy){
- float height=90.+17.*sin(t*3.)+13.*energy;
- float u=clamp((132.-p.y)/height,0.,1.);
- float wave=sin(12.*u-t*6.)+sin(22.*u-t*7.)*.32;
- float x=46.-32.*sin(u*2.9)+wave*2.8;
- float width=26.*(1.-u)*(1.-u)+2.+3.*G((u-.64)/.16);
- float crest=width-length(vec2(p.x-x,p.y-132.+height*u));
- float fork=clamp((119.-p.y)/(height*.65),0.,1.);
- float tip=38.+20.*fork*fork+wave*2.;
- float spray=13.-11.*fork-length(vec2(p.x-tip,p.y-119.+height*.65*fork));
- return joinSurface(crest,spray,9.);
 }
 // Use the original liquid lighting as a reflection map. The same gold
 // response follows the ripples, spray, refracted bubbles and spinning current.
@@ -268,6 +254,81 @@ vec3 gild(vec3 c,float amount){
  metal=mix(metal,vec3(1.,.98,.74),smoothstep(.86,1.48,v));
  metal+=vec3(.34,.27,.25)*smoothstep(1.3,2.1,v);
  return mix(c,metal,amount);
+}
+// Sample the approaching wave in button coordinates. Ease the left edge
+// into the next control and leave a trough under the price.
+float waveHeight(float x,bool right){
+ float u=x/240.+.5/float(textureSize(splashField,0).x);
+ return texture(splashField,vec2(u,right?.75:.25)).x*splashPower;
+}
+float swellAt(float across,bool right){
+ float weight=smoothstep(-78.,12.,across)*(1.-smoothstep(2.,65.,across));
+ // Round the shoulder where the wave enters the glass.
+ float u=sqrt(across*across+196.)-14.;
+ return waveHeight(u,right)*weight;
+}
+// Follow the travelling pulse. The underside of an overturning sheet and
+// the pool below it occupy the same column, so a height map alone won't do.
+float breaker(vec2 p,float cycle,float lift){
+ float drop=smoothstep(.43,.64,cycle);
+ float wash=smoothstep(.49,.81,cycle);
+ float end=smoothstep(.12,.48,cycle);
+ float h=lift*(1.-.90*wash);
+ vec2 root=vec2(8.+32.*wash,.30*h);
+ vec2 shoulder=vec2(13.+42.*wash,1.16*h);
+ vec2 crown=vec2(87.+19.*wash,1.17*h);
+ vec2 tip=vec2(67.+11.*drop+29.*wash,h*(.43-.98*drop));
+ // Cubic Bezier in power form. Sweep a thinning sheet along it and
+ // refine the nearest section to keep the silhouette smooth as it grows.
+ vec2 a=tip-root+3.*(shoulder-crown);
+ vec2 b=3.*(root-2.*shoulder+crown);
+ vec2 c=3.*(shoulder-root);
+ vec2 offset=p-root;
+ float best=-1e6,t=0.;
+ for(int i=0;i<=7;i++){
+   float u=end*float(i)/7.;
+   vec2 v=offset-u*(c+u*(b+u*a));
+   float r=23.-17.*smoothstep(0.,1.,u);
+   float score=r*r-dot(v,v);
+   if(score>best){best=score;t=u;}
+ }
+ for(int i=0;i<2;i++){
+   vec2 v=offset-t*(c+t*(b+t*a));
+   vec2 tangent=c+t*(2.*b+3.*t*a);
+   float r=23.-17.*smoothstep(0.,1.,t),dr=-102.*t*(1.-t);
+   float den=dot(tangent,tangent)-dot(v,2.*b+6.*t*a)-dr*dr+102.*r*(1.-2.*t);
+   t=clamp(t+clamp((dot(v,tangent)+r*dr)/max(1.,den),-.09,.09),0.,end);
+ }
+ vec2 v=offset-t*(c+t*(b+t*a));
+ float r=23.-17.*smoothstep(0.,1.,t);
+ return (r*r-dot(v,v))/(2.*r);
+}
+// Shade the displaced surface once, in its final palette. Feeding the
+// small highlights back through gild turns them into broad white bands.
+vec3 waveLight(vec3 sky,vec3 pink,float gold,vec2 n,float depth,float pixel){
+ float t=clock.w;
+ vec3 tint=mix(pink,vec3(1.,.39,.035),gold);
+ vec3 sun=mix(vec3(1.,.66,.94),vec3(1.,.93,.56),gold);
+ float facing=dot(n,normalize(vec2(-.42,-1.)));
+ float shine=pow(max(0.,facing),9.);
+ // Refract broad bands of light through the moving face. Fade the
+ // influence of the surface normal with distance below the waterline.
+ float face=G(depth/18.);
+ vec3 ray=refract(vec3(0.,0.,-1.),vec3(n*.8,sqrt(max(.0,1.-.64*dot(n,n)))),1./1.33);
+ vec2 uv=point+ray.xy*(15.*face);
+ float ripple=sin(.095*uv.x+.14*uv.y-5.*t)+.53*sin(.19*uv.x-.08*uv.y+7.*t);
+ float light=.5+.5*cos(.081*uv.x+.11*uv.y+1.6*ripple+3.*t);
+ float fold=.40*uv.y+.076*uv.x+2.6*ripple+5.*t;
+ float caustic=pow(.5+.5*cos(fold),5.)*light;
+ vec3 pool=sky*.26+tint*(.18+.15*light+.36*face);
+ pool+=sun*face*((.12+.27*shine)*light*light+.47*caustic);
+ pool+=tint*(.16+.2*face)*caustic;
+ float width=sqrt(.66+pixel*pixel*.24);
+ vec3 c=mix(sky,pool,smoothstep(-width,width,depth));
+ c+=tint*(.24*G(depth/6.)+.28*G(depth/2.5));
+ c+=sun*G((depth-4.-1.6*ripple)/1.15)*(.23+.35*shine+.16*light);
+ c+=mix(sun,vec3(1.),.66)*G(depth/width)*(.89+.46*shine+.15*ripple);
+ return c;
 }
 void main(){
  float age=clock.y;
@@ -284,20 +345,12 @@ void main(){
  bool phone=deck.z< -100.;
  float scale=phone?912./480.:1824.*.264/480.;
  vec2 key=vec2(480.+(point.x-1824.)/scale,point.y+92.);
+ float pixel=abs(dFdy(point.y));
  bool recovering=deck.w==2. && cursor.z>.001 && key.x> -60.;
- bool splashing=boosted>0. && key.x> -56. && key.y> -12.;
+ bool splashing=splashPower>0. && key.x> -92. && key.y> -12.;
  float gold=boosted*smoothstep(-150.,18.,key.x);
- if(pass==6){
-   float r=length(lens);
-   if(r>1.) discard;
-   vec3 tint=mix(vec3(1.,.34,.018),vec3(1.,.96,.6),smoothstep(.35,.91,r));
-   tint+=vec3(1.)*G(length(lens+vec2(.27,.38))/.32);
-   float opacity=boosted*bubbleData.w*(1.-smoothstep(.74,1.,r));
-   color=vec4(tint*opacity,opacity);
-   return;
- }
  // Sky above the resting pool is transparent so all real controls stay live.
- if(pass==0 && !meter && !recovering && !splashing && age>3.52 && point.y<(gamble?-16.:0.) && (!blades || local.x<flowStart)){
+ if(pass==0 && !meter && !splashing && !recovering && age>3.52 && point.y<(gamble?-16.:0.) && (!blades || local.x<flowStart)){
    color=vec4(0.);return;
  }
  float radius=max(1660.,deck.x+180.)*smoothstep(.49,1.52,age);
@@ -339,17 +392,9 @@ void main(){
    color=vec4(water,1.);return;
  }
  vec2 q=point;
- vec2 side=vec2(240.-abs(key.x-240.),key.y);
- // On stacked controls the price sits to the right of the lettering.
- if(phone)side.x*=key.x>240.?1.95:1.26;
- float beat=clock.w+.3*smoothstep(100.,380.,key.x);
  if(blades && local.x>flowStart){
    vec2 curved=flow(local,k,a);
    q+=vec2((curved.x-local.x)/deck.y,curved.y-local.y);
- }
- if(splashing){
-   float shoulder=(22.+5.*sin(4.*beat)+cursor.z*5.)*G((side.x-32.)/40.);
-   q.y+=boosted*shoulder;
  }
  if(pump.y>.001)q+=pumpRipple(point.x-pump.x,pump.y,clock.w);
  vec4 s=profile(q.x);
@@ -375,18 +420,48 @@ void main(){
    float limit=point.y+s.x-24.+4.*wave;
    q.y=mix(q.y,-joinSurface(-q.y,-limit,8.),power*clear);
  }
- if(splashing && age>3.52){
-   // Let the water rise around the price while leaving the digits readable.
-   float price=phone?abs(key.x-384.):abs(key.x-270.);
-   float clear=phone?1.-smoothstep(38.,80.,price):1.-smoothstep(64.,118.,price);
-   float limit=point.y+s.x-39.+3.*sin(key.x*.037+clock.w*4.);
-   q.y=mix(q.y,-joinSurface(-q.y,-limit,9.),boosted*clear);
+ vec2 grad=vec2(-s.y,1.);
+ float blend=0.;
+ float sheet=-200.;
+ float foam=0.;
+ if(splashing){
+   bool right=key.x>240.;
+   float stretch=phone?(right?1.95:1.26):(right?1.:1.15);
+   float x=(240.-abs(key.x-240.))*stretch;
+   float cycle=fract((right?crestPhase.y:crestPhase.x)/TAU);
+   float crest=waveHeight(max(0.,(cycle-.21)*195.),right);
+   float energy=smoothstep(12.,60.,crest);
+   if(x> -50. && x<160. && cycle>.10 && cycle<.9 && energy>0.){
+     float lift=min(100.,crest);
+     float sink=(1.-smoothstep(.10,.24,cycle)+smoothstep(.68,.90,cycle)+1.-energy)*55.;
+     sheet=breaker(vec2(x,s.x-q.y+sink),cycle,lift);
+   }
+   float slope=(swellAt(x+3.,right)-swellAt(x-3.,right))/6.;
+   // The plunging lip drives a smaller crest and entrains air below it.
+   float impact=energy*smoothstep(.49,.58,cycle)*(1.-smoothstep(.61,.96,cycle));
+   float front=x-77.-(cycle-.52)*185.;
+   float runout=24.*G(front/17.)+8.*G((front+27.)/11.);
+   s.x-=swellAt(x,right)+impact*runout;
+   if(impact>0. && abs(front)<63. && q.y> -30.){
+     vec2 uv=rot(.54)*vec2(front+18.,q.y-48.*cycle)*.29;
+     float seed=hash(floor(uv));
+     vec2 center=.28+.44*fract(seed*vec2(13.4,31.7));
+     float fleck=G(length(fract(uv)-center)/(.13+.12*seed));
+     foam=impact*G((front+18.)/22.)*G((q.y-26.)/21.)*(.13+.85*fleck);
+   }
+   s.y+=(right?1.:-1.)*slope*stretch/scale;
+   blend=splashPower*smoothstep(-85.,-24.,key.x);
  }
  float d=q.y-s.x;
  float flood=d+surge*(90.-deck.z+wave*11.);
  float surface=1.-smoothstep(-3.,2.,flood);
  // Derivatives across the transparent early-out boundary are undefined.
  float depth=age>3.52 ? d*inversesqrt(1.+s.y*s.y) : d/max(1.,length(vec2(dFdx(d),dFdy(d)))*3.);
+ if(splashing){
+   depth=joinSurface(depth,sheet,12.);
+   vec2 normal=vec2(dFdx(depth),-dFdy(depth));
+   grad=normal/max(pixel,length(normal));
+ }
  vec3 jet=vec3(-100.,0.,0.);
  if(blades && local.x>1340. && clock.y>.04 && clock.y<2.52){
    vec3 left=stream(local,false,a,clock.y);
@@ -416,7 +491,7 @@ void main(){
    float mask=pass==2?1.-smoothstep(-1.,6.,depth):smoothstep(.2,2.,depth);
    float alpha=(1.-cover*smoothstep(.15,.55,drain))*bubbleData.w*mask*(1.-smoothstep(1.-min(.68,.53/R),1.,r));
    vec2 b=q-lens*R*z*.69;
-   vec3 local=liquid(b,profile(b.x));
+   vec3 local=liquid(b,splashing?s:profile(b.x));
    vec3 n=vec3(lens,z);
    float spec=pow(max(0.,dot(n,normalize(vec3(-.44,-.72,.69)))),14.);
    float rim=G((r-.78)/.17)*(.43+.28*lens.y-.18*lens.x);
@@ -439,7 +514,7 @@ void main(){
  vec2 e=(local-vec2(1584.,-24.))*vec2(.32,1.);
  float path=length(e)+4.*sin(atan(e.y,e.x+.0001)*4.-a+t);
  if(blades)bg+=pink*G((path-58.)/9.)*(.09+.12*k)*(.65+.55*sin(.88*path+1.5*t));
- if(blades)for(int i=0;i<3;i++)bg+=pink*G((local.x-1731.)/43.)*G((point.y+47.-float(i)*13.)/1.1);
+ if(blades)for(int i=0;i<3;i++)bg+=pink*G((local.x-1731.)/43.)*G((point.y+47.-float(i)*13.)/1.1)*(1.-.91*splashPower);
  vec3 water=liquid(q,s);
  if(jet.x>-5.){
    float wet=smoothstep(-5.,3.,jet.x)*smoothstep(0.,64.,jet.y)*(1.-smoothstep(5.,40.,point.y));
@@ -468,18 +543,6 @@ void main(){
  // Composite over the HTML only where liquid or the blade graphic exists.
  float alpha=max(smoothstep(-13.,-1.,depth),smoothstep(0.,18.,point.y));
  if(gamble)alpha=smoothstep(-6.,-.5,depth);
- if(splashing){
-   float jetDepth=splash(side,beat,cursor.z);
-   float pool=joinSurface(depth,jetDepth,10.);
-   float fold=.096*key.x+.053*key.y+2.2*sin(.048*key.x+key.y*.094+t*5.);
-   float veins=.5+.5*cos(fold+2.*sin(.23*pool+t*4.));
-   float gleam=G(sin(.41*pool+.9*sin(fold)+t*2.)/.23);
-   float raised=smoothstep(-8.,1.,jetDepth)*boosted;
-   vec3 crown=vec3(.32,.02,.09)+vec3(1.,.25,.04)*(.34*veins+.42*gleam);
-   crown+=vec3(1.,.64,.15)*(.53*G(pool/5.)+1.15*G(pool/1.6));
-   rgb=mix(rgb,crown,raised*(1.-smoothstep(-2.,7.,depth)));
-   alpha=max(alpha,raised);
- }
  if(meter){
    float glow=1.-smoothstep(52.,76.,length(dial));
    rgb=mix(rgb,gauge(dial)*pump.w,glow);
@@ -498,6 +561,11 @@ void main(){
    rgb+=mix(pink,vec3(1.),.64)*(froth*cover+G(front/10.)*.53*rise*(1.-surface));
  }
  rgb=gild(rgb,gold);
+ if(blend>0.){
+   vec3 surf=waveLight(gild(bg,gold),pink,gold,-grad,depth,pixel);
+   surf+=mix(vec3(1.,.72,.92),vec3(1.,.88,.54),gold)*foam*G((depth-6.)/9.);
+   rgb=mix(rgb,surf,blend);
+ }
  if(blades && throat<80.)rgb=vortex(rgb,p/(1.+cursor.z*.074),k,bladeAngle);
  color=vec4(rgb*alpha,alpha);
 }

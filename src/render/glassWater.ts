@@ -1,4 +1,6 @@
 import vertex from './glassWater.vert?raw'
+import { spinSplash } from './spinSplash'
+import { LiquidQuality, requestedLiquid, type LiquidMode } from './liquidQuality'
 import { art } from './panelArt'
 import fragment from './glassWater.frag?raw'
 const dx = 2,
@@ -127,7 +129,6 @@ export function waterline() {
 }
 
 type Hover = { x: number; y: number; power: number; button: HTMLButtonElement }
-
 const rotor = { off: 0, spin: 1, recover: 2, gamble: 3 } as const
 type Rotor = keyof typeof rotor
 
@@ -156,25 +157,32 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   const clock = gl.getUniformLocation(program, 'clock'),
     boosted = gl.getUniformLocation(program, 'boosted'),
+    splash = gl.getUniformLocation(program, 'splashPower'),
+    crest = gl.getUniformLocation(program, 'crestPhase'),
+    density = gl.getUniformLocation(program, 'splashField'),
     pressureSource = gl.getUniformLocation(program, 'pump'),
     cursor = gl.getUniformLocation(program, 'cursor'),
     deck = gl.getUniformLocation(program, 'deck'),
     pass = gl.getUniformLocation(program, 'pass')
-  const mesh = gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER, mesh)
-  gl.enableVertexAttribArray(0)
-  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0)
-  gl.vertexAttribDivisor(0, 1)
+  // All four corners must read the same bubble, even on drivers that
+  // emulate a missing per-vertex stream for instanced draws.
+  const orbs = gl.getUniformLocation(program, 'orbs[0]')
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   const sim = waterline()
   let gold = 0
+  let fluid: ReturnType<typeof spinSplash> | undefined
+  const requested = requestedLiquid()
+  const budget = new LiquidQuality(!!gl.getExtension('EXT_color_buffer_float'), requested)
+  let hovering = false
+  let tail = 0
+  let splashBlend = 0
   let x = pump.x, strength = 0, pressure = 0, last = 0
   let sx = spin.x, sy = spin.y, hover = 0, angle = 0, drive = 0
   const particles = (kind: number, count: number) => {
     gl.uniform1i(pass, kind)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
   }
-  return (age: number, origin: number, portrait: boolean, roll: number, instrument: Rotor, powered: boolean, reduced: boolean) => {
+  return (age: number, origin: number, portrait: boolean, roll: number, instrument: Rotor, powered: boolean, reduced: boolean, mode: LiquidMode) => {
     const blades = instrument !== 'off'
     const recover = instrument === 'recover'
     const now = performance.now() / 1000
@@ -196,6 +204,42 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     pressure += ((pumping ? 1 : .53 * vibration) - pressure) * ease
     if (locked) strength = pressure = 0
     hover += ((roll < 0 && blades && !spin.button.disabled ? spin.power : 0) - hover) * ease
+    // The idle deck targets 30 Hz, half the active liquid budget.
+    const enabled = instrument === 'spin' && !reduced && roll < 0
+    const over = enabled && spin.power === 1 && spin.button.matches(':enabled:hover')
+    if (over && !hovering) budget.begin()
+    if (over && hovering && !document.hidden) budget.sample(dt * 500)
+    hovering = over
+    // Only auto inherits the full-screen effect's performance cap. An
+    // explicit tier still respects this WebGL context's own fallback.
+    if (requested || budget.mode === 'light' || mode === 'ultra') mode = budget.mode
+    if (fluid && fluid.mode !== mode) {
+      fluid.dispose()
+      fluid = undefined
+      tail = 0
+    }
+    // Let the last wave travel inward on exit. Stop when a roll starts.
+    if (mode !== 'light' && enabled && (over || tail > 0)) {
+      try {
+        fluid ??= spinSplash(gl, mode)
+        const bias = Math.max(-1, Math.min(1, (sx - (portrait ? 1368 : 1583)) / (portrait ? 456 : 241)))
+        const angles = fluid.advance(dt, !tail, over, now, bias)
+        gl.useProgram(program)
+        gl.uniform2fv(crest, angles)
+        tail = over ? .64 : Math.max(0, tail - dt)
+      } catch (e) {
+        console.warn('Disabling hover splash', e)
+        budget.fallback()
+        tail = 0
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.useProgram(program)
+      }
+    } else tail = 0
+    gl.uniform1i(density, tail ? 1 : 0)
+    // Crossfade the idle curl even on a tap or a quick return to the button.
+    splashBlend = Math.min(splashBlend + dt / .13, tail / .38, 1)
+    gl.uniform1f(splash, splashBlend * splashBlend * (3 - 2 * splashBlend))
     // Start on press, carry the same angle into the roll and coast to a stop,
     // even when the roll is skipped before the water drains.
     const pressed = blades && spin.button.matches(':enabled:active')
@@ -219,7 +263,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     }
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 1, gl.RGBA, gl.FLOAT, data)
-    gl.bufferData(gl.ARRAY_BUFFER, drops, gl.DYNAMIC_DRAW)
+    gl.uniform4fv(orbs, drops)
     // The animation follows reel progress, including variable-length rolls.
     const phase = roll < 0 ? 10 : roll * 3.52
     gl.uniform4f(clock, now, phase, drive, now)
@@ -229,10 +273,9 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     particles(1, n)
     if (phase < 1.3) particles(2, 710)
     if (phase > .48 && phase < 3.46) particles(3, 620)
-    if (gold > 0) particles(6, 72)
-    if (instrument === 'gamble') particles(7, 36)
-    else if (hover > .01) particles(4, recover ? 72 : 34)
+    if (recover && hover > .01) particles(4, 72)
     if (strength > .01) particles(5, 64)
+    if (instrument === 'gamble') particles(7, 36)
     gl.disable(gl.BLEND)
   }
 }
@@ -290,7 +333,7 @@ export class GlassWater {
     })
     this.canvas.addEventListener('webglcontextrestored', invalidate)
   }
-  paint(width: number, height: number, age: number, origin: number, portrait: boolean, roll: number) {
+  paint(width: number, height: number, age: number, origin: number, portrait: boolean, roll: number, mode: LiquidMode) {
     if (this.failed || !art('spin-concept').naturalWidth) return false
     if (!this.gl) {
       this.gl =
@@ -322,7 +365,7 @@ export class GlassWater {
     this.canvas.classList.toggle('powered', powered)
     this.canvas.classList.toggle('rotor', instrument !== 'off')
     this.canvas.classList.toggle('whirling', roll >= 0)
-    this.draw(age, origin, portrait, roll, instrument, powered, this.reduce.matches)
+    this.draw(age, origin, portrait, roll, instrument, powered, this.reduce.matches, mode)
     return true
   }
 }

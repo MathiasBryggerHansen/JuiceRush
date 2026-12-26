@@ -972,7 +972,7 @@ export class Displays {
     const base = this.resting.deck
     base.clearRect(0, 0, base.canvas.width, base.canvas.height)
     const swell = payout === undefined ? fade : fade * clamp(1 - payout * 3)
-    this.resting.flow(phone, pulse, !intro && payout === undefined ? roll : -1, swell * 0.48, atlas.mode === 'light')
+    this.resting.flow(phone, pulse, !intro && payout === undefined ? roll : -1, swell * 0.48, atlas.mode)
     deck.draw(fade, (g, w, h) => {
       if (intro) {
         const height = phone ? h * 0.47 : h

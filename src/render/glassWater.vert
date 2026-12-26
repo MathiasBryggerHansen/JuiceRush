@@ -1,5 +1,5 @@
 #version 300 es
-layout(location=0) in vec4 orb;
+uniform vec4 orbs[48];
 uniform int pass;
 uniform vec4 clock;
 uniform vec4 cursor;
@@ -15,6 +15,7 @@ void main(){
  bubbleData=vec4(0.);
  point=vec2(0.,deck.z)+uv*vec2(1824.,76.-deck.z);
  if(pass==1){
+   vec4 orb=orbs[gl_InstanceID];
    bubbleData=orb;
    point=orb.xy+lens*orb.z;
    if(deck.w==3.)point.x=orb.x+lens.x*orb.z/deck.y;
@@ -106,22 +107,6 @@ void main(){
    float r=(.9+3.9*pow(rand(i+12.),3.))*(.67+.33*life);
    float alpha=(vibrate?pump.y:cursor.z)*smoothstep(.04,.19,life)*(1.-smoothstep(.83,1.,life));
    point=center+lens*r;
-   bubbleData=vec4(center,r,alpha);
- }
- if(pass==6){
-   // Stagger the spray on either side of the powered Spin label.
-   float i=float(gl_InstanceID);
-   float life=fract(rand(i+13.)+clock.w*(.84+.55*rand(i+61.)));
-   float inward=mod(i,2.)<1.?1.:-1.;
-   bool phone=deck.z< -100.;
-   float width=phone?912.:1824.*.264;
-   float spread=30.+life*(120.*rand(i+76.)-43.);
-   if(phone)spread/=inward<0.?1.95:1.26;
-   float height=(54.+75.*rand(i+5.)+cursor.z*13.)*4.*life*(1.-life);
-   vec2 center=vec2(1824.-width*.5+inward*(spread-240.)*width/480.,35.-height);
-   float r=1.3+2.6*pow(rand(i+9.),3.);
-   float alpha=smoothstep(.03,.24,life)*(1.-smoothstep(.68,.98,life));
-   point=center+lens*r*vec2(1./deck.y,1.+abs(1.-2.*life));
    bubbleData=vec4(center,r,alpha);
  }
  gl_Position=vec4((point-vec2(0.,deck.z))/vec2(912.,(deck.z-76.)*.5)+vec2(-1.,1.),0.,1.);

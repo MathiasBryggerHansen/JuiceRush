@@ -1,5 +1,6 @@
 import { CabinetLights, deckLights } from './cabinetLights'
 import { GlassWater } from './glassWater'
+import { requestedLiquid, type LiquidMode } from './liquidQuality'
 import { art, clamp, random, TAU, type Brush } from './panelArt'
 import { lens } from './lightGlass'
 
@@ -132,6 +133,7 @@ export class RestingGlass {
     this.last = -1
   })
   private last = -1
+  private mode: LiquidMode = requestedLiquid() ?? 'ultra'
   private touch = 0
   private press = performance.now() / 1000 - 2
   private origin = 0.95
@@ -149,13 +151,15 @@ export class RestingGlass {
     this.touch = 0
     this.press = performance.now() / 1000
   }
-  flow(phone: boolean, pulse = 0, roll = -1, amount = 0, light = false) {
+  flow(phone: boolean, pulse = 0, roll = -1, amount = 0, mode?: LiquidMode) {
+    // Keep the last adaptive setting when the roll hands back to idle.
+    if (mode) this.mode = mode
     const t = performance.now() / 1000
     const age = t - this.press
     const g = this.deck
     const { width, height } = g.canvas
     const h = Math.round((height * (phone ? 0.47 : 1) * 76) / 168)
-    const scale = light ? min(1, 1920 / width) : 1
+    const scale = mode === 'light' ? min(1, 1920 / width) : 1
     if (
       !this.water.paint(
         Math.round(width * scale),
@@ -164,6 +168,7 @@ export class RestingGlass {
         this.origin,
         phone,
         roll,
+        this.mode,
       )
     ) {
       const img = art('spin-concept')
