@@ -18,7 +18,7 @@ import {
 
 import { challengeReturn, bonusAmounts, MAX_COLLECTION } from './legendary'
 import { activeModules, modules, type Module, moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
-import { draft, effects, levelLength, milestones, previousScores, modifier, rulesFor, targetMissed, taskWindow } from './levels'
+import { challengeScore, draft, effects, levelLength, milestones, previousScores, modifier, rulesFor, targetMissed, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
 const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
 const flag = (x: boolean) => typeof x === 'boolean'
@@ -75,7 +75,8 @@ const task = (t: Task & { line?: number }) =>
   t.goal > 0
 function validStake(g: Game, r: Result) {
   const { offer, gamble } = r
-  const scale = modifier(!g.levelSpins && gamble ? { ...g, cards: g.cards.slice(0, -1) } : g, 'payout')
+  const cards = !g.levelSpins && gamble ? g.cards.slice(0, -1) : g.cards
+  const scale = modifier({ ...g, cards }, 'payout')
   if (offer === undefined && gamble === undefined) return true
   const o = offer ?? gamble
   if (
@@ -101,8 +102,10 @@ function validStake(g: Game, r: Result) {
   if (o.coinStake !== undefined && (!uint(o.coinStake) || (offer && o.coinStake > g.coins))) return false
   if (gamble && gamble.coinStake !== undefined) {
     const returned = gamble.won ? Math.min(Number.MAX_SAFE_INTEGER, Math.round(gamble.coinStake * (1 + o.multiplier) / 2)) : 0
+    const profit = gamble.won && !o.overflow ? returned - gamble.coinStake : 0
+    // Older Normal receipts recorded the full profit before the score cap.
     if (r.coinCost !== gamble.coinStake || gamble.coinReturn !== returned ||
-        gamble.scoreBonus !== (gamble.won && !o.overflow ? returned - gamble.coinStake : 0) ||
+        (gamble.scoreBonus !== profit && gamble.scoreBonus !== challengeScore(cards.length + 1, g.hard, profit)) ||
         !Number.isInteger(gamble.tierChange) || gamble.tierChange! < (gamble.won ? 0 : -1) ||
         gamble.tierChange! > (!gamble.won || o.overflow ? 0 : o.royal ? 3 : 1)) return false
   }

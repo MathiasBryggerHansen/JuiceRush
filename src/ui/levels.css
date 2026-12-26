@@ -219,6 +219,43 @@
 .world-banner span {
   font-weight: bold;
 }
+.coin-preview {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: .4em 1em;
+  margin: .65em 0;
+  padding: .65em .9em;
+  border: 1px solid #8162ba;
+  border-radius: .8em;
+  background: linear-gradient(110deg, #332161, #151034);
+  color: #eee8ff;
+  font-size: .94em;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.coin-preview strong {
+  display: block;
+  color: var(--gold);
+  font-size: 1.1em;
+}
+.coin-preview .treasure {
+  width: 1.2em;
+  vertical-align: middle;
+}
+.coin-preview span, .coin-preview b {
+  color: var(--cyan);
+  font-weight: bold;
+}
+#modal.details .coin-preview, #modal[data-compact] .coin-preview {
+  grid-template-columns: 1fr;
+  gap: .25em;
+  padding: .45em .7em;
+}
+@media (max-width: 760px) {
+  .coin-preview { grid-template-columns: 1fr; }
+}
 .level-prices {
   display: flex;
   justify-content: space-around;

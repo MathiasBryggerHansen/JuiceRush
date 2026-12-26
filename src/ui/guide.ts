@@ -128,7 +128,7 @@ function topicBody(g: Game, page: Topic) {
     case 'lines': return `<p class="rule-lead">Pick three paths. The base ticket costs ${baseTicket(g)} coins. We round up to whole coins after adding all fees and discounts.</p>
       <div class="rule-split"><div class="rule-example">${spinExample(g,0)}</div>
       <div class="rule-list"><h4>Trace your lines</h4><p>Tap or hover to trace a line. Choosing a fourth line replaces the oldest. One random path turns green before you lock. Skip it for three coin lines, or pick it to harvest the visible fruit before spinning. Each gives one juice plus its tier, with one more per extra basket fruit.</p><h4>Juice Line</h4><p>After the spin, green matches pay their full value in matching juice. They give no coins, score, Match progress or challenge offers. Challenges and upgrade spins have no green line.</p>
-      <h4>Level score</h4><p>Each direct match coin on a paid spin earns one point. Free spins, challenges, Echo, tasks and refunds add no points.</p></div></div>
+      <h4>Level score</h4><p>Each direct match coin on a paid spin earns one point. Optional challenge profits also score, up to 25% of the target per win on Normal. Free spins, Overflow, Echo, tasks and refunds add no points.</p></div></div>
       <h4>Extra coins per crossing · Level ${levelOf(g)}</h4>${fruitValues(r.cost.map(x => crossingFee(x, levelOf(g))),'+')}
       ${question('How do I spin or skip?', '<p>Press Spin or the space bar. Press Skip or Space during the animation to see the result immediately. Skipping has no effect on payouts.</p>')}
       <div class="rule-links">${link('tasks', 'Try counting Kiwis')}${link('levels')}${open('reels', 'Reel map')}</div>`
@@ -169,7 +169,8 @@ function topicBody(g: Game, page: Topic) {
       <p>Swap lines to avoid surcharges.</p>
       <p>When no ticket is affordable, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives, the run ends.</p>
       <div class="rule-links">${link('wheels', 'How to Pump')}<button data-guide="4">Try Kiwi Flavor →</button>${open('lives', 'Juice Press details')}</div>`
-    case 'levels': return `<p class="rule-lead">Clear 10 levels. Meet both the score and task targets in 20 spins per level. Each paid match coin and each coin of profit from a voluntary gamble adds a point. Losses keep your score intact. Score and task count reset each level. Normal awards 400 coins when you choose a card after each level. Hard has higher goals and no clear bonus.</p>
+    case 'levels': return `<p class="rule-lead">Meet both goals in 20 spins on each of 10 levels. Score and tasks reset each level. Paid match coins and optional challenge profits earn one point per coin. On Normal, each challenge win adds at most 25% of the score target, rounded down. You keep the full payout.</p>
+      <h4>Coins between levels</h4><p>Normal starts at 400 coins. Each level raises your starting allowance by 100. When you choose a card, you carry over 10% of your coins, rounded up to a whole coin and capped at six base spins for the next level. The rest funds your reel upgrade. Hard keeps your entire balance with no new allowance or challenge score cap.</p>
       <div class="rule-example"><h4>Level ${levelOf(g)} · ${g.levelSpins}/${levelLength} regular spins</h4>
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>

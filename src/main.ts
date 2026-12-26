@@ -1,6 +1,6 @@
 import './ui/treasures.css'
 import { install, levelFruit, type Module } from './engine/modules'
-import { levelPanel, upgradePanel } from './ui/levels'
+import { coinPreview, levelPanel, scoreRule, upgradePanel } from './ui/levels'
 import { chooseCard, pending, levelLength, levelOf, levelTarget, taskTarget, targetMissed, wonRun } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
@@ -137,8 +137,9 @@ function panel(name: string) {
       `
     <div class="notice">${coin} <b>${game.coins.toLocaleString('en-US')} coins</b> · ${game.stats.spins} spins</div>
     <p>Select the green Juice Line to harvest fruit and win juice. Other lines pay coins. Pump also costs coins for each upgraded fruit.</p>
+    ${coinPreview(game)}
     <h3>Level score · ${game.levelScore.toLocaleString('en-US')}</h3>
-    <p>Each coin from a direct match on a paid spin adds one point. Winning a voluntary challenge adds your net coin profit. Spending coins keeps your score intact. Score resets each level.</p>
+    <p>${scoreRule(game)} Spending coins keeps your score intact. Score resets each level.</p>
     <p>Meet both targets by spin 20. Surplus score improves your free reel upgrade odds.</p>`,
       'details',
     )

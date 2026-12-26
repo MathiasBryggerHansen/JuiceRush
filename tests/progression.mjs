@@ -122,8 +122,11 @@ async function checkScore() {
     assert(await hud.evaluate(button => {
       const score = button.querySelector('span').getBoundingClientRect()
       const title = button.querySelector('em').getBoundingClientRect()
+      // The decorative meter star extends beyond the HUD in landscape.
+      const bounds = button.getBoundingClientRect()
       return !button.classList.contains('met') && title.bottom > score.top &&
-        button.clientWidth >= button.scrollWidth && button.clientHeight + 1 >= button.scrollHeight
+        title.right <= score.left && button.clientWidth >= button.scrollWidth &&
+        [title, score].every(box => box.top >= bounds.top && box.bottom <= bounds.bottom)
     }), String(width))
   }
   await page.click('#run-level')
@@ -135,7 +138,7 @@ async function checkScore() {
   await load(late)
   assert.equal(await hud.locator('.check').isVisible(), true)
   assert.equal(await hud.locator('span').innerText(), '97,501 / 97,500')
-  assert.equal(await hud.locator('small').innerText(), 'Tasks 3/6')
+  assert.match(await hud.locator('small').innerText(), /^Tasks 3\/6$/i)
 }
 async function upgrade(animated = false) {
   assert.equal(await page.locator('[data-stake]').count(), 0)
@@ -221,12 +224,31 @@ try {
   await checkUpgradeMap()
   await checkWalletAndRecovery()
   await checkScore()
+  const jackpot = setup(1, 5, 20)
+  jackpot.coins = 12700
+  await load(jackpot)
+  await page.waitForSelector('[data-roll]')
+  const preview = page.locator('.coin-preview')
+  assert.match(await preview.innerText(), /Level 6 starts with 1,092 coins/)
+  assert.match(await preview.innerText(), /900 allowance \+ 192 carried over/)
+  assert.match(await preview.innerText(), /12,508 of your 12,700 coins/)
+  await shot('wallet')
+  await page.setViewportSize({ width: 375, height: 667 })
+  await checkDialog(page)
+  await shot('wallet-phone')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const hard = setup(1, 1, 20)
+  hard.hard = true
+  await load(hard)
+  await page.waitForSelector('[data-roll]')
+  assert.equal(await preview.count(), 0)
   const g = setup(1, 1, 19)
   await load(g)
   await page.click('#spin')
   await page.waitForSelector('[data-roll]')
   for (const [width, height] of [[1000,556], [320,568], [568,320], [390,844], [844,390], [1280,800]]) {
     await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.match(await page.innerText('[data-roll]'), /Free/i)
     await checkDialog(page)
     assert.equal(await page.locator('.upgrade-panel .decide button:visible').count(), 2)
@@ -242,11 +264,12 @@ try {
   assert.equal(await page.locator('.perks').innerText(), labels)
   await page.click('#review-board')
   await page.click('#spin')
-  const beforeBonus = (await save()).coins
+  const carry = Math.min(78, Math.ceil((await save()).coins / 10))
+  assert.match(await preview.innerText(), new RegExp('Level 2 starts with ' + (500 + carry) + ' coins'))
   assert.match(await page.innerText('.level-goal'), /200 points and complete 3 tasks/)
   await page.click('[data-card="1"]')
   const next = await save()
-  assert.equal(next.coins, beforeBonus + 400)
+  assert.equal(next.coins, 500 + carry)
   assert.equal(next.cards.length, 1)
   assert.equal(next.levelSpins, 0)
   assert.deepEqual(next.tasks.map(t => t.reward), [28, 24, 70])

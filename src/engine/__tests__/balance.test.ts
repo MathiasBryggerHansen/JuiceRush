@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest'
 import { betQuote, coinPercent, createGame, createRun, gameOver, hold, juiceWheel, lockPreview, spin, spinLevel } from '../game'
-import { nextMilestone, offeredCards, pending, upgradeSteps, wonRun } from '../levels'
+import { challengeScore, chooseCard, nextMilestone, offeredCards, pending, upgradeSteps, wonRun } from '../levels'
+import { install } from '../modules'
 import { restore, serialize } from '../save'
 
-it.each([false, true])('credits only optional coin profit to score, Royal=%s', royal => {
-  const g = createGame(royal ? 70 : 407)
+it.each([[false, false], [true, false], [false, true], [true, true]])('pays full profits with mode-specific score, Royal=%s Hard=%s', (royal, hard) => {
+  const g = createGame(royal ? 70 : 407, hard)
   if (royal) for (let i = 0; i < 3; i++) {
     g.wheels[i].strip[1] = 5
     hold(g, i)
@@ -22,9 +23,35 @@ it.each([false, true])('credits only optional coin profit to score, Royal=%s', r
   const roll = spin(g, percent)!
   const returned = Math.round(quote.coinStake * (1 + o.multiplier) / 2)
   const profit = returned - quote.coinStake
-  expect(roll.gamble).toMatchObject({ won: true, coinReturn: returned, scoreBonus: profit, tierChange: royal ? 3 : 1 })
+  const scoreBonus = hard ? profit : 37
+  expect(quote.scoreBonus).toBe(scoreBonus)
+  expect(roll.gamble).toMatchObject({ won: true, coinReturn: returned, scoreBonus, tierChange: royal ? 3 : 1 })
   expect(g.coins).toBe(coins + profit + roll.hits.reduce((n, h) => n + h.paid, 0))
-  expect(g).toMatchObject({ levelSpins, levelTasks, levelScore: levelScore + profit })
+  expect(g).toMatchObject({ levelSpins, levelTasks, levelScore: levelScore + scoreBonus })
+  expect(restore(serialize(g))).toEqual(g)
+})
+
+it('keeps small profits and rounds the Normal score ceiling down per win', () => {
+  expect(challengeScore(5, false, 35)).toBe(35)
+  expect(challengeScore(5, false, 8900)).toBe(200)
+  expect(challengeScore(6, false, 313)).toBe(312)
+})
+
+it('validates the last challenge against the previous target after a level change', () => {
+  const g = createGame(407)
+  spin(g)
+  g.levelSpins = g.stats.spins = 20
+  g.levelTasks = g.stats.completed = 3
+  g.levelScore = 300
+  const b = spin(g, 80)!.gamble!
+  expect(b.scoreBonus).toBe(37)
+  expect(spinLevel(g)).toBe(true)
+  expect(install(g, 0, g.levelRoll!.options[0], 5)).toBe(true)
+  expect(chooseCard(g, 0)).toBe(true)
+  expect(restore(serialize(g))).toEqual(g)
+  b.scoreBonus = 50
+  expect(restore(serialize(g))).toBeNull()
+  b.scoreBonus = b.coinReturn! - b.coinStake!
   expect(restore(serialize(g))).toEqual(g)
 })
 

@@ -1,7 +1,7 @@
 import type { Game, Wheel } from './game'
 import { collectionFruits } from './collection'
 import { LINES } from './lines'
-import { levelOf, pending, RULES, ticketUnits, upgradeSteps } from './levels'
+import { levelOf, normalAllowance, pending, RULES, ticketUnits, upgradeSteps } from './levels'
 
 export const rarities = ['Uncommon', 'Rare', 'Epic', 'Legendary']
 export function stakesFor(g: Game) {
@@ -9,7 +9,7 @@ export function stakesFor(g: Game) {
   const first = Math.round(ticketUnits(levelOf(g)) * 30 / 21)
   return [0, first, 3 * first, 9 * first, 27 * first]
 }
-export const startingCoins = (hard = false) => hard ? 260 : 400
+export const startingCoins = (hard = false) => hard ? 260 : normalAllowance(1)
 export const modules = {
   golden: [0, 'Golden Reel', 'Double coin wins through this reel.'],
   ride: [0, 'Free Ride', 'Save one seventh of the base ticket and all surcharges here.'],

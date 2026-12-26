@@ -27,7 +27,7 @@ export const RULES = {
 }
 export const levelLength = 20
 export const scores = [150, 200, 325, 500, 800, 1250, 1900, 2800, 4200, 6500]
-export const clearBonus = 400
+export const normalAllowance = (level: number) => 400 + 100 * (level - 1)
 // Hard keeps its original curve. Old Normal rolls also use these base scores.
 export const previousScores = [300, 619, 1170, 2275, 4225, 7150, 11700, 20800, 36400, 65000]
 const hardTasks = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
@@ -37,6 +37,12 @@ export function ticketUnits(level: number) {
   return Math.round(21 * 1.25 ** (Math.min(level, lastLevel) - 1))
 }
 export const ticketFor = (level: number) => Math.ceil(ticketUnits(level) / 2)
+export function normalWallet(level: number, balance: number) {
+  const allowance = normalAllowance(level)
+  const limit = 6 * ticketFor(level)
+  const carry = Math.min(limit, Math.ceil(balance / 10))
+  return { allowance, limit, carry, invested: balance - carry, total: allowance + carry }
+}
 export const crossingFee = (price: number, level: number) => (price - level) / 2
 export function payoutTarget(level: number, hard = false) {
   const i = Math.min(level, lastLevel) - 1
@@ -46,6 +52,9 @@ export function tasksFor(level: number, hard = false) {
   return hard ? hardTasks[Math.min(level, lastLevel) - 1] : 3
 }
 export const levelTarget = (g: Game) => g.legacyLevel ? 0 : payoutTarget(levelOf(g), g.hard)
+export function challengeScore(level: number, hard: boolean | undefined, profit: number) {
+  return hard ? profit : Math.min(profit, Math.floor(payoutTarget(level) / 4))
+}
 export const taskTarget = (g: Game) => g.legacyLevel ? 0 : tasksFor(levelOf(g), g.hard)
 export const goalsMet = (g: Game) => g.levelScore >= levelTarget(g) && g.levelTasks >= taskTarget(g)
 export const targetMissed = (g: Game) => g.levelSpins === levelLength && !goalsMet(g)
@@ -234,7 +243,7 @@ export function chooseCard(g: Game, index: number) {
   const pair = offeredCards(g)[index]
   if (!pair) return false
   g.cards = [...g.cards, pair]
-  if (!g.hard) g.coins = Math.min(Number.MAX_SAFE_INTEGER, g.coins + clearBonus)
+  if (!g.hard) g.coins = normalWallet(levelOf(g), g.coins).total
   for (const task of g.tasks) {
     for (const id of pair) task.left = Math.max(1, task.left + (effects[id].time ?? 0))
   }

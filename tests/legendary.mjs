@@ -121,10 +121,12 @@ try {
   assert.match(await page.locator('#legend-bonus').innerText(), /Win bonus\s*\+38/)
   assert.match(await page.locator('#accept').innerText(), /Stake 80%\s+110 Grape juice/i)
   assert.equal(await page.locator('#decline').innerText(), 'Decline')
+  assert.match(await page.locator('#bet-note').innerText(), /\+37 score/i)
   await shot('offer')
   await click('#accept')
   assert.equal(await page.locator('#wager button').count(), 0)
   const { coinStake, coinReturn } = betQuote(g, 80)
+  assert.match(await page.locator('#spin').innerText(), /\+37 score/i)
   assert.equal((await page.locator('#fixed-stake').innerText()).replace(/\s+/g, ' '),
     `Miss −${coinStake} coins Win ${coinReturn} coins · 330 juice`)
   await page.locator('.line').nth(3).hover()

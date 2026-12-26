@@ -11,7 +11,7 @@ import {
 } from './modules'
 import { newTask } from './tasks'
 import { advanceBoosts, boost, specialTask } from './effects'
-import { FRUITS, RULES, crossingFee, levelLength, levelOf, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor, ticketUnits } from './levels'
+import { FRUITS, RULES, challengeScore, crossingFee, levelLength, levelOf, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor, ticketUnits } from './levels'
 export { FRUITS, RULES } from './levels'
 import { bonusAmounts, challenge, makeOffer, collectionChance, type Offer, type Gamble } from './legendary'
 import { LINES, combinations } from './lines'
@@ -898,12 +898,13 @@ export function betQuote(g: Game, percent = 0) {
   const chance = collectionChance(g, offer)
   const coinStake = offer.coinStake ?? coinStakeFor(g, offer)
   const coinReturn = cap(coinStake * (1 + offer.multiplier) / 2)
+  const scoreBonus = offer.overflow ? 0 : challengeScore(levelOf(g), g.hard, coinReturn - coinStake)
   const prize = offer.overflow ? 0 : offer.royal ? 3 : 1
   const fruit = copies(g, offer.fruit)
   const atRisk = fruit.find(c => c.tier > 0)
   const awards = tierAwards(fruit, prize)
   const reward = sum(awards.map(a => a.gained))
-  return { stake, chance, payout: cap(stake * offer.multiplier), coinStake, coinReturn, awards, reward, atRisk }
+  return { stake, chance, payout: cap(stake * offer.multiplier), coinStake, coinReturn, scoreBonus, awards, reward, atRisk }
 }
 
 export function spin(g: Game, percent?: number): Result | null {
@@ -1021,7 +1022,7 @@ export function spin(g: Game, percent?: number): Result | null {
     const b = res.gamble
     b.coinStake = bet.coinStake
     b.coinReturn = b.won ? bet.coinReturn : 0
-    b.scoreBonus = b.won && !b.overflow ? Math.max(0, b.coinReturn - b.coinStake) : 0
+    b.scoreBonus = b.won ? bet.scoreBonus : 0
     b.tierChange = 0
     if (b.won) {
       // Midas may have filled the quoted copy during this roll.

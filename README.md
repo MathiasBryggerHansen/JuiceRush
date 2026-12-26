@@ -71,7 +71,9 @@ The opening Cherry task and around one in five replacements are **Legendary**. L
 
 ## Levels
 
-Each level lasts **20 regular spins**. Reach both goals by the last spin to advance. The first three free spins count toward the opening level. On Normal, choosing a level card after Levels 1–9 adds 400 coins to your balance. From Level 2, new Normal Collect tasks require 20% less juice (rounded) or one fewer fruit in a single spin (minimum one). Score and task counts reset between levels. An older save in the middle of a level can finish that level without the new goals.
+Each level lasts **20 regular spins**. Reach both goals by the last spin to advance. The first three free spins count toward the opening level. From Level 2, new Normal Collect tasks require 20% less juice (rounded) or one fewer fruit in a single spin (minimum one). Score and task counts reset between levels. An older save in the middle of a level can finish that level without the new goals.
+
+On **Normal**, the starting allowance rises from 400 coins on Level 1 to 1,300 on Level 10 in steps of 100. Choosing a level card carries over 10% of your balance, rounded up and capped at six base tickets for the incoming level. The rest goes into your reel upgrade. The upgrade spin itself is free and the investment amount does not affect rarity. For example, finishing Level 5 with 12,700 coins invests 12,508 and carries 192 into Level 6. With the new allowance of 900 you start with 1,092 coins. Hard keeps the entire balance and grants no allowance between levels.
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -80,7 +82,7 @@ Each level lasts **20 regular spins**. Reach both goals by the last spin to adva
 | Hard score | 450 | 929 | 1,755 | 3,413 | 6,338 | 10,725 | 17,550 | 31,200 | 54,600 | 97,500 |
 | Hard tasks | 4 | 5 | 5 | 5 | 5 | 6 | 6 | 6 | 6 | 6 |
 
-Each coin paid by a direct match on a paid regular spin earns one point. Winning an optional challenge also adds the profit on the coin stake. Spending coins leaves score intact. Free spins, Overflow, challenge matches, task coins and refunds give no score.
+Each coin paid by a direct match on a paid regular spin earns one point. Winning an optional challenge also adds the profit on the coin stake. Normal caps this score bonus at 25% of the level target per win, rounded down. Hard credits all profit. Both modes pay the full prize. Spending coins leaves score intact. Free spins, Overflow, challenge matches, task coins and refunds give no score.
 
 After clearing Levels 1–9, resolve any pending challenge and play a free upgrade spin. Scoring 2×, 4×, 8× and 16× the target lowers the collection thresholds by one per milestone, down to a minimum of one for Rare. Tap Level to see progress and the target fruit. The odds include the selected lines, locked fruit, baskets and Magnet. Choose one of three upgrades and install it on an empty reel, or replace any upgrade once all seven reels are full. Then choose a level card. Clearing Level 10 wins the run.
 

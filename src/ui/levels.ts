@@ -8,7 +8,7 @@ import {
   levelTarget,
   milestones,
   payoutTarget,
-  targetMissed, taskTarget, tasksFor, clearBonus, upgradeSteps, nextMilestone, wonRun, lastLevel,
+  targetMissed, taskTarget, tasksFor, normalWallet, upgradeSteps, nextMilestone, wonRun, lastLevel,
   ticketFor,
   offeredCards,
   pending,
@@ -27,7 +27,7 @@ import {
 import { coinCost, baseTicket, slot, type Game } from '../engine/game'
 import { displayTier } from '../render/fruit'
 import { scene, setWorld } from '../render/world'
-import { amount, el, icon, pic, treasure } from './layout'
+import { amount, coin, el, icon, pic, treasure } from './layout'
 import { modal, openDialog } from './panels'
 import { showReels } from './reels'
 
@@ -124,6 +124,23 @@ function history(g: Game) {
 }
 const exact = (n: number) => n.toLocaleString('en-US')
 
+export function coinPreview(g: Game) {
+  const level = levelOf(g) + 1
+  if (g.hard || level > lastLevel || targetMissed(g)) return ''
+  const { allowance, limit, carry, invested, total } = normalWallet(level, g.coins)
+  return `<div class="coin-preview">
+    <div><strong>${coin} Level ${level} starts with ${exact(total)} coins</strong>
+      <span>${exact(allowance)} allowance + ${exact(carry)} carried over</span></div>
+    <div>When you choose a card, <b>${exact(invested)}</b> of your ${exact(g.coins)} coins go into the reel upgrade.
+      You keep 10% rounded up, up to ${exact(limit)} coins (6 base spins).</div>
+  </div>`
+}
+
+export function scoreRule(g: Game) {
+  const limit = g.hard ? '' : `, up to 25% of the target per win (${exact(Math.floor(payoutTarget(levelOf(g)) / 4))} points)`
+  return `Each direct match coin on a paid spin earns 1 point. Optional challenges add your net coin profit${limit}. You keep the full payout.`
+}
+
 function goalRow(label: string, value: number, target: number) {
   const done = value >= target
   return `<div class="goal-row${done ? ' done' : ''}">
@@ -192,13 +209,13 @@ export function levelPanel(g: Game) {
     ${choosing ? `<div class="level-goal"><strong>Score ${exact(payoutTarget(level, g.hard))} points and complete ${tasksFor(level, g.hard)} tasks in ${levelLength} spins.</strong></div>` : levelGoals(g, paid)}
     ${
       choosing
-        ? `<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card${g.hard ? '' : ' to collect your ' + clearBonus + ' coin bonus'}.</p>
+        ? `${coinPreview(g)}<p class="instruction">New task minimums rise to ×${taskScale(g) + rulesFor(g).taskGrowth}. Choose one permanent card.</p>
       <div class="perks">${cards}</div>
       <details class="previous"><summary>Current prices &amp; active cards</summary>${history(g)}</details>
       <button id="review-board">Inspect the machine first</button>`
         : (wonRun(g) ? '<p>All ten levels cleared!</p>' : targetMissed(g) ? '<p>This run has ended. Select New run to play again.</p>' : g.levelSpins === levelLength
             ? `<p>${g.last?.offer?.overflow ? 'Finish the Overflow' : 'Play or decline the challenge'} to finish this level.</p>`
-            : levelTarget(g) ? '<p>Each match coin on a paid spin earns 1 point. Profits from optional challenges also count. Both goals reset each level.</p>' : '') + history(g)
+            : levelTarget(g) ? `<p>${scoreRule(g)} Both goals reset each level.</p>` : '') + history(g)
     }
     `,
     'world-panel' + (choosing ? ' draft' : ''),
@@ -234,16 +251,17 @@ export function upgradePanel(g: Game, stake = 0, selected?: Module, focus?: numb
       <span>${i ? goals[i] + '+' : 'Minimum'}</span><b>${ready ? (odds[i] > 0 && odds[i] < 0.001 ? '<0.1' : +(odds[i] * 100).toFixed(1)) + '%' : '—'}</b></div>`,
         )
         .join('')}</div>
-      <p class="instruction">${ready ? 'Odds include your lines, Locks and baskets.' : 'Pick three lines on the machine first.'} ${g.locks.length} locked · No coins spent.</p>
+      <p class="instruction">${ready ? 'Odds include your lines, Locks and baskets.' : 'Pick three lines on the machine first.'} ${g.locks.length} locked.</p>
+      ${coinPreview(g)}
       <div class="decide"><button id="review-board" class="secondary">Adjust lines &amp; Locks</button>
       <button class="primary" data-roll="${stake}" ${!ready ? 'disabled' : ''}>Spin · Free</button></div>`
   } else if (!selected) {
     html =
       banner(
         treasure(roll.rank + 2) + ' ' + rarities[roll.rank],
-        FRUITS[fruit] + ' ×' + roll.count + ' collected · ' + exact(roll.stake - roll.credit) + ' coins spent',
+        FRUITS[fruit] + ' ×' + roll.count + ' collected · ' + (roll.stake ? exact(roll.stake - roll.credit) + ' coins spent' : 'Free spin'),
       ) +
-      `<p class="instruction">Choose a permanent reel upgrade.</p><div class="perks">${roll.options
+      `${coinPreview(g)}<p class="instruction">Choose a permanent reel upgrade.</p><div class="perks">${roll.options
         .map((id, i) => {
           const [rank, name, description] = modules[id]
           return `<button class="perk module" data-module="${id}" data-rank="${rank}" style="--delay:${i * 80}ms"><span class="perk-art">${upgradeArt(id)}</span><strong>${name}</strong><small>${rarities[rank]}</small><span>${description}</span><b>Choose →</b></button>`

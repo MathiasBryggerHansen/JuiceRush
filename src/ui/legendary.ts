@@ -163,10 +163,10 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
     cancel = el<HTMLButtonElement>('#decline')
   const loss = bet.atRisk ? ' · −1 tier' : ''
   const gain = bet.reward ? ' · +' + bet.reward + (bet.reward === 1 ? ' tier' : ' tiers') : ''
-  const profit = bet.coinReturn - bet.coinStake
+  const score = '+' + amount(bet.scoreBonus) + ' score'
   el('#bet-note').innerHTML = active
-    ? amount(bet.coinStake) + ' coins at risk<br>' + (forced ? 'Overflow' : '+' + amount(profit) + ' score') + gain
-    : 'Win +' + amount(profit) + ' score' + gain
+    ? amount(bet.coinStake) + ' coins at risk<br>' + (forced ? 'Overflow' : score) + gain
+    : 'Win ' + score + gain
   accept.hidden = active
   accept.innerHTML = `Stake ${juicePercent(o)}% <small>${amount(bet.stake)} ${fruit} juice<br>+ ${amount(bet.coinStake)} coins</small>`
   cancel.textContent = active ? 'Cancel bet' : 'Decline'
@@ -190,6 +190,6 @@ export function renderLegendary(g: Game, ready: boolean, busy: boolean, percent:
   if (busy) return
   spin.disabled = !ready || !bet.chance || bet.chance >= 1
   spin.classList.add('alt')
-  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Recover' : 'Gamble'}</span><small>${forced ? '+' + amount(profit) + ' coins' : '+' + amount(profit) + ' score'}</small>`
+  spin.innerHTML = `<span>${icon('bolt')} ${forced ? 'Recover' : 'Gamble'}</span><small>${forced ? '+' + amount(bet.coinReturn - bet.coinStake) + ' coins' : score}</small>`
   spin.title = `Risk ${bet.stake} ${fruit} juice and ${bet.coinStake} coins${loss}. Returns ${bet.payout} juice and ${bet.coinReturn} coins${gain}.`
 }

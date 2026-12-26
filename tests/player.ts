@@ -270,7 +270,7 @@ export function chooseStake(g: Game, offer: Offer, chance: number) {
   const loss = q.atRisk ? value(q.atRisk.tier) - value(q.atRisk.tier - 1) : 0
   const gain = sum(q.awards.map(a => value(a.tier + a.gained) - value(a.tier)))
   const gap = Math.max(0, levelTarget(g) - g.levelScore)
-  const points = Math.min(gap, q.coinReturn - q.coinStake)
+  const points = Math.min(gap, q.scoreBonus)
   const urgency = points / Math.max(1, gap) * levelLength / Math.max(1, levelLength - g.levelSpins)
   const expected = coins + juiceGain(g, offer, chance) + chance * (gain + urgency) - (1 - chance) * loss
   return expected > 0 ? percent : 0
