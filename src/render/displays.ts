@@ -19,7 +19,7 @@ import { powers } from '../fx/powerScene'
 import { createSurge } from './surge'
 import { breakers, foam, RestingGlass } from './glassEdges'
 import type { Chain } from '../fx/chain'
-import { heartbeat } from '../fx/marquee'
+import { heartbeat, introDuration } from '../fx/marquee'
 import { victoryBeat } from '../audio/timing'
 import { paintPower, preparePowerArt } from './powerGlass'
 import type { PowerScene } from '../fx/powerScene'
@@ -41,7 +41,7 @@ import {
 } from './upgradeFlow'
 
 const { sin, cos } = Math
-type Show = 'spin' | 'legendary' | 'royal' | 'recovery' | 'drain' | 'jackpot' | 'pump' | 'upgrade'
+type Show = 'intro' | 'spin' | 'legendary' | 'royal' | 'recovery' | 'drain' | 'jackpot' | 'pump' | 'upgrade'
 const themes: Record<number, number> = { 1: 0, 4: 1, 7: 2, 9: 3 }
 const sides = ['paradise-spin', 'midnight-bloom-spin', 'static-storm-spin', 'eclipse-spin']
 // Supply the same clock to each pane, with a different phase along the route.
@@ -846,7 +846,7 @@ export class Displays {
     time: number,
     position: number,
     chain: Chain | undefined,
-    roll: number,
+    progress: number | 'intro',
     payout?: number,
     amount = 0,
     zestAge = -10,
@@ -856,7 +856,9 @@ export class Displays {
       delete this.root.dataset.effectCurrent
       delete this.root.dataset.effectQuality
     }
-    if (this.reduce.matches || this.protectedTargets) return false
+    const intro = progress === 'intro'
+    const roll = intro ? time / introDuration : progress
+    if (this.reduce.matches || (this.protectedTargets && !intro)) return false
     const phone = this.portrait.matches
     if (!this.triedWaves) this.prepareWaves()
     const pulse = heartbeat(position * victoryBeat)
@@ -871,7 +873,7 @@ export class Displays {
     const boost = age < 0 ? 0 : clamp(age / 0.29)
     if (simple) frame.win *= boost
     const atlas = this.waves?.(frame, simple)
-    if (!atlas || !this.start(payout === undefined ? 'spin' : 'jackpot')) return false
+    if (!atlas || !this.start(intro ? 'intro' : payout === undefined ? 'spin' : 'jackpot')) return false
     if (this.root.dataset.liquid !== atlas.mode) this.root.dataset.liquid = atlas.mode
     const [top, left, board, right, deck] = this.panels
     const ink = chain?.juice ? '#65ff97' : chain ? colors[chain.hit.fruit] : '#4edfff'
@@ -899,7 +901,7 @@ export class Displays {
       g.restore()
     }
     for (const [j, panel] of [left, right].entries()) {
-      panel.draw(fade, (g, w, h) => {
+      panel.draw(j && this.protectedTargets ? fade * 0.095 : fade, (g, w, h) => {
         // Keep circles round on cabinet layouts with different aspect ratios.
         const sw = Math.min(pane, (depth * w) / h) * (1 - 0.05 * power * pulse),
           sh = (sw * h) / w
@@ -909,6 +911,11 @@ export class Displays {
       })
     }
     board.draw(fade, (g, w, h) => {
+      if (intro) {
+        // Let the fruit bounce through the bubbles without showing a ticket collection.
+        foam(g, w, h, time, pulse, true, 0.42)
+        return
+      }
       g.save()
       g.beginPath()
       for (const wheel of this.rolling) g.rect((wheel * w) / 7, 0, w / 7, h)
@@ -965,8 +972,15 @@ export class Displays {
     const base = this.resting.deck
     base.clearRect(0, 0, base.canvas.width, base.canvas.height)
     const swell = payout === undefined ? fade : fade * clamp(1 - payout * 3)
-    this.resting.flow(phone, pulse, payout === undefined ? roll : -1, swell * 0.48, atlas.mode === 'light')
+    this.resting.flow(phone, pulse, !intro && payout === undefined ? roll : -1, swell * 0.48, atlas.mode === 'light')
     deck.draw(fade, (g, w, h) => {
+      if (intro) {
+        const height = phone ? h * 0.47 : h
+        g.save()
+        g.translate(0, h - height)
+        foam(g, w, height, time, pulse, false, 0.37)
+        g.restore()
+      }
       if (plain && chain) {
         const transition = payout === undefined ? 0 : clamp(payout * 5)
         const label = transition < 0.5 ? chain.count + ' IN A ROW' : '+' + chain.hit.paid + ' COINS'

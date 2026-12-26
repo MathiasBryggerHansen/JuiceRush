@@ -362,7 +362,8 @@ export interface Transfer {
 
 export type JuiceMode = 'invest' | null
 const visibleRows = [0, 1, 2]
-export const canPreviewJuice = (g: Game) => g.levelSpins < levelLength && !g.last?.offer?.overflow && !g.pours.length
+export const canPreviewJuice = (g: Game) =>
+  !g.freeSpins && g.levelSpins < levelLength && !g.last?.offer?.overflow && !g.pours.length
 
 export function concentratePercent(tier: number, r = RULES) {
   return Math.min(tier, MAX_TIER) * r.concentrate

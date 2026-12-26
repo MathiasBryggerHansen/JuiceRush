@@ -34,7 +34,7 @@ npm run dev
 
 Open the URL Vite prints. The browser stores one run per origin under `juice-rush.v1`. Returning to the same host and port restores the run. The circular arrow in the top right restarts after confirmation and preserves the sound preference.
 
-Every new run starts with **three spins on the house**. Keep the winnings and spend no coins on tickets. Pump still spends juice. These spins count toward the first level, but tasks, challenges and Overflow start with spin four. Reloading resumes the countdown. Existing runs continue where they left off.
+Every new run starts with **three spins on the house**. Keep the winnings and spend no coins on tickets. These spins count toward the first level. Pump, tasks, challenges and Overflow unlock on spin four. Reloading resumes the countdown. Existing runs continue where they left off.
 
 **Guide on/off** in the footer toggles contextual hints without changing the rules. Hints start enabled for first-time players. The browser remembers the setting and lessons separately from the run. Use **How to play → Restart in-game guide** to replay the hints without losing progress.
 
@@ -185,7 +185,7 @@ The excess over the affected tank’s starting balance goes into the stake. With
 
 The mechanical controls use eight short mono effects created with the [ElevenLabs Sound Effects API](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert). Web Audio plays the bundled clips through the same mute switch as the music, with slight variations in pitch and volume. The game needs no API key.
 
-The 5.2-second opening plays five pulses on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin and Pump unlock when the last pulse settles, even if the melody is still playing. Reduced motion skips the opening animation and the wait.
+The 5.2-second opening plays five pulses with bubbles across the cabinet on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin unlocks when the last pulse settles. Pump stays locked until the three free spins are complete. Reduced motion skips the opening animation and the wait.
 
 Music starts automatically with the game. Refreshing the browser skips the opening melody and spoken title. The waiting or Legendary loop picks up where it left off if the tab saved its position. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
 

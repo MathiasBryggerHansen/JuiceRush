@@ -255,7 +255,10 @@ export class Stage {
     })
     if (opening.elapsed >= introDuration) {
       this.opening = undefined
+      this.displays.clear()
       opening.complete()
+    } else {
+      this.displays.surge(opening.elapsed, opening.elapsed / victoryBeat, undefined, 'intro')
     }
   }
   private animateUpgrades(delta: number) {
@@ -452,6 +455,7 @@ export class Stage {
     if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
   }
   sync(g: Game, animate = false) {
+    if (this.opening) this.displays.clear()
     this.opening = undefined
     this.displays.prepare(g)
     if (animate && !this.reduceMotion.matches) this.lights.play('pour', 1.2)

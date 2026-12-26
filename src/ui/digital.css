@@ -72,9 +72,6 @@
 #game main #console #juice .pressure path:last-child {
   stroke: #ffe243;
 }
-#game main:not(.betting) #console #spin.busy:not(.alt, .free-spin, .pump-preview) > span::after {
-  content: 'SPIN';
-}
 #game main[data-liquid] #console #juice:disabled {
   filter: brightness(0.85);
 }

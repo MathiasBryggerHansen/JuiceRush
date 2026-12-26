@@ -189,10 +189,12 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     x += (pump.x - x) * track
     sx += (spin.x - sx) * track
     sy += (spin.y - sy) * track
+    const locked = pump.button.classList.contains('free-spin')
     const pumping = pump.button.matches(':enabled:active, [aria-pressed="true"]')
     const vibration = roll < 0 && !pump.button.disabled ? pump.power : 0
     strength += (vibration - strength) * ease
     pressure += ((pumping ? 1 : .53 * vibration) - pressure) * ease
+    if (locked) strength = pressure = 0
     hover += ((roll < 0 && blades && !spin.button.disabled ? spin.power : 0) - hover) * ease
     // Start on press, carry the same angle into the roll and coast to a stop,
     // even when the roll is skipped before the water drains.
@@ -207,7 +209,7 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     const eye = instrument === 'gamble' ? 1824 * (1 - .78 * (portrait ? .5 : .264)) : portrait ? 1072 : 1465
     const aspect = Math.max(portrait ? .4 : .65, gl.drawingBufferWidth / gl.drawingBufferHeight * height / 1824)
     gl.uniform4f(deck, eye, aspect, 76 - height, rotor[instrument])
-    gl.uniform4f(pressureSource, x, strength, pressure, roll >= 0 ? 0 : pump.button.disabled ? .52 : 1)
+    gl.uniform4f(pressureSource, x, strength, pressure, locked || roll >= 0 ? 0 : pump.button.disabled ? .52 : 1)
     gl.uniform4f(cursor, 1465 + (sx - eye) * aspect, 76 - (1 - sy) * height, hover, angle)
     const { data, drops, n } = sim(now, age, origin * 1824)
     if (instrument === 'gamble') {
@@ -268,6 +270,8 @@ export class GlassWater {
     }
     window.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'touch' || reduce.matches) return release()
+      // On phones the two controls touch. Keep Spin's proximity effect out of locked Pump.
+      if (this.pump.button.matches('.free-spin:hover')) return release()
       const deck = parent.getBoundingClientRect()
       if (!deck.width || !deck.height) return release()
       update(this.pump, event, deck)
@@ -311,7 +315,7 @@ export class GlassWater {
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
     const { button } = this.spin
-    const instrument = roll >= 0 || button.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)') ? 'spin'
+    const instrument = roll >= 0 || button.matches(':not(.alt, .pump-preview):has(.icon.spin)') ? 'spin'
       : button.matches('.overflow-mode #spin:has(.icon.bolt)') ? 'recover'
       : button.matches(':has(> .treasure)') ? 'gamble' : 'off'
     const powered = instrument === 'spin' && button.matches('#game[data-powers]:not([data-powers=""]) #spin')

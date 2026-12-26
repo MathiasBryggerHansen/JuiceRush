@@ -89,7 +89,7 @@ function kiwiExample(g: Game, n: number) {
 }
 function taskRules(g: Game) {
   const r = rulesFor(g)
-  return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump still costs coins and juice. Tasks and challenges start on spin four.</p>' : ''}
+  return `${g.freeSpins ? '<p><b>On the house</b> · Three free spins count toward Level 1. Tickets cost zero and you keep all winnings. Pump, tasks and challenges unlock on spin four.</p>' : ''}
     <p class="rule-lead"><b>Collect</b> tasks count fruit on your selected lines when you press Spin, before the wheels move. <b>Match</b> checks only coin lines when they stop.</p>
     <div class="rule-split">
       <div class="rule-example">

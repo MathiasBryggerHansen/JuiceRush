@@ -47,7 +47,14 @@ try {
     await page.waitForTimeout(165)
     assert.equal(await main.getAttribute('data-motion'), name)
     await shot('pc-' + name)
-    if (await page.isVisible('#skip')) await page.tap('#skip')
+    // A short spin can finish between checking visibility and sending the tap.
+    if (await page.isVisible('#skip')) {
+      try {
+        await page.tap('#skip', { timeout: 1500 })
+      } catch (error) {
+        if (error.name !== 'TimeoutError' || !(await page.isEnabled('#spin'))) throw error
+      }
+    }
     await ready()
     assert(spin(run))
     assert.deepEqual(await save(), run)

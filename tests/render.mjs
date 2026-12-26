@@ -27,13 +27,29 @@ try {
   assert(await page.locator('#juice').isDisabled())
   assert.equal(await page.locator('#withdraw').count(), 0)
   assert(await page.locator('.line').first().isEnabled())
-  for (let i = 0; i < introDuration * 10 - 1; i++) await page.clock.fastForward(100)
+  const panels = page.locator('.screen-cue:visible')
+  const frames = () => panels.evaluateAll(nodes => nodes.map(node => node.toDataURL()))
+  let first
+  for (let i = 0; i < introDuration * 10 - 1; i++) {
+    await page.clock.fastForward(100)
+    if (i === 9) {
+      assert.equal(await page.locator('main').getAttribute('data-show'), 'intro')
+      first = await frames()
+      assert.equal(first.length, 5)
+    }
+    if (i === 16) {
+      const next = await frames()
+      assert.equal(next.length, first.length)
+      assert(next.every((frame, j) => frame !== first[j]), 'All five intro screens should animate')
+    }
+  }
   assert(await spin.isDisabled())
   await page.keyboard.press('Space')
   await spin.dispatchEvent('click')
   assert(await page.locator('#skip').isHidden())
   await page.clock.runFor(250)
   assert(await spin.isEnabled())
+  assert.equal(await panels.count(), 0)
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1')).stats.spins), 0)
 
   // Count actual WebGL draws per simulated display refresh, independently of machine speed.

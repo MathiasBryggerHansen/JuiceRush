@@ -29,7 +29,32 @@ try {
   await ready()
   const g = await read()
   assert.equal(g.freeSpins, 3)
+  const pump = page.locator('#juice')
+  const lockedGauge = () => pump.evaluate(button => {
+    const dial = getComputedStyle(button, '::before')
+    return dial.display !== 'none' && dial.backgroundImage.includes('pump-locked')
+  })
+  assert(await lockedGauge())
+  await page.waitForSelector('.deck-water.rotor:visible')
   await shot('opening')
+  // Inspect the same shader inputs used by the live controls. Ambient water keeps moving.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const water = () => page.locator('.deck-water').evaluate(canvas => {
+    const gl = canvas.getContext('webgl2')
+    const program = gl.getParameter(gl.CURRENT_PROGRAM)
+    const read = name => Array.from(gl.getUniform(program, gl.getUniformLocation(program, name)))
+    return { pump: read('pump').slice(1), angle: read('cursor')[3], time: read('clock')[0] }
+  })
+  const before = await water()
+  await pump.hover()
+  await page.waitForTimeout(300)
+  const locked = await water()
+  assert(locked.time > before.time)
+  assert.deepEqual(locked.pump, [0, 0, 0], 'No ripple, needle pressure or live dial during free spins')
+  await page.hover('#spin')
+  await page.waitForTimeout(300)
+  assert.notEqual((await water()).angle, locked.angle, 'Free Spin rotor should turn on hover')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 844, height: 390 })
   const hint = await page.locator('#coach').boundingBox()
   const header = await page.locator('header').boundingBox()
@@ -43,6 +68,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
   for (let i = 0; i < 3; i++) {
+    assert(await pump.isDisabled())
+    assert(await lockedGauge())
+    assert.match(await page.innerText('#spin'), /^Free spin$/i)
+    assert.equal(await page.locator('#spin small').count(), 0)
     await page.click('#spin')
     await finish()
     const after = await read()
@@ -68,6 +97,9 @@ try {
     }
     if (i === 1) assert.equal(await page.locator('.line.coached').count(), 0)
   }
+  assert(await pump.isEnabled())
+  assert(!await lockedGauge())
+  assert.match(await page.innerText('#spin small'), /coins/i)
   assert.equal(await page.locator('.task').count(), 3)
   await shot('paid')
   await page.click('.task-boost')

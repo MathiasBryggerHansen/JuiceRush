@@ -19,25 +19,24 @@ import { previewRisk, renderBalance } from './overflow'
 import { colors, displayTier } from '../render/fruit'
 import { amount, coin, el, icon, many } from './layout'
 
-function modeButton(
-  button: HTMLButtonElement,
-  active: boolean,
-  enabled: boolean,
-  used: boolean,
-  overflow: boolean,
-) {
+function modeButton(g: Game, active: boolean, busy: boolean) {
+  const button = el<HTMLButtonElement>('#juice')
+  const enabled = !busy && canPreviewJuice(g)
   const name = button.querySelector('strong')!.textContent
-  const hint = active
-    ? 'Cancel preview [Esc]'
-    : used
-      ? 'Used this turn'
-      : overflow
-        ? 'After Overflow'
-        : enabled
-          ? 'Preview all wheels'
-          : 'No live fruit'
+  const hint = g.freeSpins
+    ? 'Unlocks after the free spins'
+    : active
+      ? 'Cancel preview [Esc]'
+      : g.pours.length
+        ? 'Used this turn'
+        : g.last?.offer?.overflow
+          ? 'After Overflow'
+          : enabled
+            ? 'Preview all wheels'
+            : 'No live fruit'
   button.disabled = !enabled
-  button.classList.toggle('used', used)
+  button.classList.toggle('free-spin', !!g.freeSpins)
+  button.classList.toggle('used', !!g.pours.length)
   button.setAttribute('aria-pressed', String(active))
   button.title = `${name} · ${hint}`
   button.setAttribute('aria-label', button.title)
@@ -55,7 +54,7 @@ export function renderLocks(
   const committing = phase === 'commit'
   const confirming = phase === 'confirm'
   const overflow = !!g.last?.offer?.overflow
-  modeButton(el('#juice'), pumping, !busy && canPreviewJuice(g), !!g.pours.length, overflow)
+  modeButton(g, pumping, busy)
 
   // Badges compare all wheels. Tank, ticket and task projections describe just one.
   type Plan = ReturnType<typeof lockPreview>

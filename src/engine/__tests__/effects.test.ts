@@ -41,14 +41,20 @@ describe('on the house', () => {
     expect(g.tasks).not.toEqual(tasks)
     expect(restore(serialize(createGame(11)))?.freeSpins).toBeUndefined()
   })
-  it('keeps the free spin until three paths are chosen, even when pumping', () => {
+  it('requires three paths and locks Pump until all three free spins finish', () => {
     const g = createRun(1)
     g.lines = []
     expect(spin(g)).toBeNull()
     g.lines = [0, 1, 2]
     g.juice.fill(25)
-    expect(juiceWheel(g, 0)).toHaveLength(3)
-    expect(spin(g)!.free).toBe(true)
+    for (let i = 0; i < 3; i++) {
+      const before = structuredClone(g)
+      expect(lockPreview(g, 0)).toMatchObject({ ready: false, transfers: [] })
+      expect(juiceWheel(g, 0)).toEqual([])
+      expect(g).toEqual(before)
+      expect(spin(g)!.free).toBe(true)
+    }
+    expect(juiceWheel(g, 0).length).toBeGreaterThan(0)
   })
 })
 

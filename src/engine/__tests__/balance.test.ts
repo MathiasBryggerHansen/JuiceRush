@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { betQuote, coinPercent, createGame, createRun, gameOver, hold, juiceWheel, lockPreview, spin, spinLevel } from '../game'
+import { betQuote, coinPercent, createGame, gameOver, hold, juiceWheel, lockPreview, spin, spinLevel } from '../game'
 import { challengeScore, chooseCard, nextMilestone, offeredCards, pending, upgradeSteps, wonRun } from '../levels'
 import { install } from '../modules'
 import { restore, serialize } from '../save'
@@ -84,8 +84,8 @@ it('returns coins on a forced win without adding score or tiers', () => {
   expect(g.levelScore).toBe(before)
 })
 
-it('prices a mixed Pump by destination even on a free spin and preserves juice costs', () => {
-  const g = createRun(4)
+it('prices a mixed Pump by destination and preserves juice costs', () => {
+  const g = createGame(4)
   g.coins = 2000
   // First reel has Cherry, Orange and Kiwi. A full tier jump pays only once.
   g.juice[3] = 225

@@ -188,6 +188,7 @@ export function render(
   spinButton.classList.toggle('alt', need || pick || swap)
   spinButton.classList.toggle('busy', busy)
   spinButton.disabled = !ready || pick || busy
+  const spinText = g.freeSpins ? 'Free spin' : 'Spin'
   spinButton.title = swap
     ? 'Select an affordable set of paylines'
     : need
@@ -196,9 +197,13 @@ export function render(
           : 'No Juice Press lives left. Review restart options.'
       : pick
         ? 'Pick three paylines'
-        : 'Spin [Space]'
+        : spinText + ' [Space]'
+  const spinLabel = `<span>${icon('spin')} ${spinText}</span>`
+  const price = g.freeSpins ? '' : `<small>${coinCost(g)} coins</small>`
   spinButton.innerHTML = busy
-    ? `<span>${icon('spin')}</span>${!g.freeSpins && !percent && !g.last?.offer && !g.levelRoll ? '<small>' + coinCost(g) + ' coins</small>' : ''}`
+    ? percent || g.last?.offer?.overflow
+      ? `<span>${icon('spin')}</span>`
+      : spinLabel + (!g.last?.offer && !g.levelRoll ? price : '')
     : need
       ? lives
         ? `<span>${icon('drop')} Juice Press</span><small>+${pressValue(g)} coins · 1 life</small>`
@@ -207,7 +212,7 @@ export function render(
         ? `<span>Pick 3 lines</span>`
         : swap
           ? '<span>Swap lines</span><small>Find affordable set</small>'
-          : `<span>${icon('spin')} Spin</span><small>${coinCost(g)} coins</small>`
+          : spinLabel + price
   renderLegendary(g, ready, busy, percent)
   const projected = renderLocks(g, busy, percent, choosing, wheel, confirming ? 'confirm' : 'preview')
   renderSpinOdds(ready && !busy && !need && !swap && !g.freeSpins &&
@@ -269,7 +274,6 @@ export function render(
         `<span style="--juice:${colors[f]}" title="${skipped ? 'If selected, collect' : 'Collect'} ${n} ${FRUITS[f]} juice">${drop(f)}+${n}</span>`,
     )
     .join('')
-  if (g.freeSpins && !busy && !choosing && !pick) spinButton.innerHTML = '<span>Free spin</span>'
   spinButton.classList.toggle('free-spin', !!g.freeSpins && !choosing)
   if (choosing) spinButton.disabled = true
   if (wonRun(g) && !busy) {
