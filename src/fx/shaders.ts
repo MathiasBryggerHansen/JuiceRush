@@ -43,6 +43,7 @@ export function shader<T extends Record<string, UniformData> = {}>(
 
 export function tankShader(color: string) {
   return shader('pressure-tank', tank, color, 0, 'inherit', {
+    uIntake: { value: 0, type: 'f32' },
     uLevel: { value: 0, type: 'f32' },
     uRisk: { value: 0, type: 'f32' },
     uAccent: { value: 0, type: 'f32' },

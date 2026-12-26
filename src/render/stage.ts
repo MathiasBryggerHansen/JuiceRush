@@ -43,12 +43,14 @@ import { Upgrade } from './upgradeFlow'
 import { infusion, motionBlur, plasma, shader, tankShader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
+import { Collection } from './collection'
+import { harvestFlows, type Flow } from '../fx/collection'
 import { taskCard } from '../ui/hud'
 import { heldMessage } from '../ui/panels'
 import juiceEmblem from '../assets/cabinet/juice-emblem.webp'
 
 type Box = { x: number; y: number; width: number; height: number }
-type BasketFlight = Cell & { f: number; to: Point }
+type BasketFlight = Cell & { f: number; to?: Point }
 const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i)
 const idleSpeed = [3.1, 2.5, 2, 1.8, 2.2, 1.6]
@@ -75,6 +77,9 @@ export class Stage {
   private pulseLight = 0
   private spinOrigin = 0
   private streams = new Graphics()
+  private collection!: Collection
+  private ports: Point[] = []
+  private portrait = matchMedia('(orientation: portrait)')
   private infusions = colors.map((color) => shader('fruit-infusion', infusion, color))
   private beam = new Graphics()
   private juiceDrops = indices(7).map(() => new Sprite())
@@ -172,6 +177,7 @@ export class Stage {
     this.tanks.forEach((t) => this.app.stage.addChild(t.sprite))
     this.camera.addChild(this.window, this.mask, this.halo, this.beam, ...this.juiceDrops)
     this.window.addChild(this.gleam, this.traces)
+    this.collection = new Collection(this.window, textures.tiers[0][0].source)
     this.window.mask = this.mask
     this.glow.blendMode = 'add'
     this.halo.filters = [this.glow]
@@ -332,7 +338,7 @@ export class Stage {
     this.x = box.x
     this.y = box.y
     // Let portrait fruit fill more of each narrow reel without crossing the rails.
-    const widthLimit = window.matchMedia('(orientation: portrait)').matches ? .96 : .88
+    const widthLimit = this.portrait.matches ? .96 : .88
     this.size = Math.min(this.width * widthLimit, this.height * .96)
     this.glow.strength = this.size * 0.04
     this.glow.padding = Math.ceil(this.glow.strength * 5)
@@ -341,9 +347,10 @@ export class Stage {
     this.drawBoard()
   }
   private resizeTanks() {
-    this.tanks.forEach((tank) => {
+    this.tanks.forEach((tank, f) => {
       const b = (tank.box = this.bounds(tank.glass))
       const bulb = this.bounds(tank.chamber)
+      this.ports[f] = center(bulb)
       const r = bulb.width / 2
       const pad = .16 * r
       const cx = bulb.x + r - b.x + pad
@@ -439,10 +446,11 @@ export class Stage {
   private levels(n: number) {
     return { uFill: loadLevel(n), uLevel: reservoirLevel(n / modifier(this.game, 'overflow')) }
   }
-  private fill(f: number, n: number, force: number) {
+  private fill(f: number, n: number, force: number, intake = false) {
     this.onBalance(f, n)
     const u = this.tanks[f].fluid.uniforms
     gsap.killTweensOf(u)
+    u.uIntake = 0
     if (this.reduceMotion.matches) {
       Object.assign(u, this.levels(n), { uForce: 0 })
       return
@@ -452,7 +460,10 @@ export class Stage {
     gsap.to(u, { uLevel, delay: force > 0 ? .24 : 0, duration: .39, ease: 'sine.inOut' })
     u.uForce = Math.sign(force)
     gsap.to(u, { uForce: 0, duration: .78, ease: 'none' })
-    if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
+    if (intake) {
+      u.uIntake = 1
+      gsap.to(u, { uIntake: 0, duration: .54, ease: 'none' })
+    } else if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
   }
   sync(g: Game, animate = false) {
     if (this.opening) this.displays.clear()
@@ -468,7 +479,7 @@ export class Stage {
       if (animate && change) this.fill(f, g.juice[f], change)
       else {
         gsap.killTweensOf(fluid.uniforms)
-        Object.assign(fluid.uniforms, levels, { uForce: 0 })
+        Object.assign(fluid.uniforms, levels, { uForce: 0, uIntake: 0 })
       }
     })
   }
@@ -1139,12 +1150,17 @@ export class Stage {
     }
     tl.call(() => {
       this.activateGroup(g, kiwis.length ? kiwis : sources, 4, sum(income))
-      for (const source of sources) {
-        for (const { fruit, wheel, row } of source.cells)
-          this.fx.pour(this.pos(wheel,row), center(this.tanks[fruit].box), fruit, this.size, 2)
-      }
     }, [], release)
-    return Math.max(release + 0.59, delay + duration)
+    // Adjacent Kiwis can share a neighbor. Render one vortex per physical
+    // source, while the engine still credits every contribution.
+    const cells = sources.flatMap(s => s.cells).filter(c => c.gain > 0)
+    const unique = new Map(cells.map(c => [c.wheel * 3 + c.row, c]))
+    const flows = Array.from(unique.values(), c => ({
+      ...c, primary: true, vortex: true, start: c.wheel * .015, arrival: .94,
+    }))
+    const end = Math.max(release + .59, delay + duration)
+    if (flows.length) this.transfer(tl, flows, release, end - release - .12, false)
+    return end
   }
 
   private floatRoyal(tl: gsap.core.Timeline, cell: Cell, start: number, duration: number) {
@@ -1253,6 +1269,7 @@ export class Stage {
     }
     for (const group of groups.values()) {
       group.forEach(({ wheel, row, f, to }, i) => {
+        if (!to) return // Tank-bound juice uses the masked collection mesh.
         const spread = group.length === 1 ? 0 : 2 * i / (group.length - 1) - 1
         this.fx.fruit(this.pos(wheel, row), f, this.size * 0.5, to, spread)
       })
@@ -1280,7 +1297,39 @@ export class Stage {
     return { last, show: () => this.showBaskets(g, flights) }
   }
 
-  private collectTicket(g: Game, tl: gsap.core.Timeline, offset: number, replaceTask: (i: number) => void) {
+  private transfer(tl: gsap.core.Timeline, flows: Flow[], at: number, duration: number, harvest: boolean) {
+    const clock = { t: 0 }
+    const origins = flows.filter(f => f.primary)
+    tl.to(clock, {
+      t: 1, duration, ease: 'none',
+      onUpdate: () => {
+        const t = clock.t
+        if (harvest) {
+          // A payout already owns its own highlights. Only compress the
+          // pre-spin fruit, leaving locks and the underlying reel data intact.
+          const focus = Math.min(1, t * 7, (1 - t) * 7)
+          for (const reel of this.reels) {
+            for (const sprite of reel.sprites) sprite.alpha = 1 - .57 * focus
+          }
+          for (const flow of origins) {
+            const s = this.reels[flow.wheel].sprites[flow.row + 1]
+            const p = Math.max(0, (t - flow.start) / (flow.arrival - flow.start))
+            const push = Math.sin(Math.PI * Math.min(1, p / (flow.vortex ? .39 : .19)))
+            const squeeze = Math.min(1, Math.max(0, (p - (flow.vortex ? .25 : .1)) * 4)) * focus
+            const base = this.size / Math.max(s.texture.width, s.texture.height)
+            s.alpha = 1 - squeeze * .77
+            s.scale.set(base * (1 + push * .12 - squeeze * (flow.vortex ? .66 : .23)))
+          }
+        }
+        this.collection.draw(flows, t, {
+          x: this.x, y: this.y, width: this.width * 7, height: this.height * 3,
+        }, this.size, this.portrait.matches, this.ports)
+      },
+      onComplete: () => this.collection.clear(),
+    }, at)
+  }
+
+  private collectTicket(g: Game, tl: gsap.core.Timeline, offset: number, replaceTask: (i: number) => void, harvesting: boolean) {
     const { sources, collected } = regularTicket(g)
     const cards = document.querySelectorAll<HTMLElement>('#tasks .task')
     const reduced = this.reduceMotion.matches
@@ -1334,7 +1383,7 @@ export class Stage {
       if (f === 2 || g.tasks.some(t => t.kind !== 'match' && t.fruit === f)) return
       for (const { wheel, row } of cells) {
         if (symbol(g.wheels[wheel], row) === 2)
-          baskets.push({ wheel, row, f, to: center(this.tanks[f].box) })
+          baskets.push({ wheel, row, f })
       }
     })
     if (!flights.length && !baskets.length) return offset
@@ -1351,6 +1400,9 @@ export class Stage {
       offset += duration * .56
       tl.call(() => this.showBaskets(g, baskets), [], offset)
     }
+    // Share the ordinary task clock without sending loose task particles
+    // across the streams. Let the basket open before its vortex starts.
+    if (harvesting) return baskets.length ? Math.max(basketEnd - .12, offset + .56) : offset
     const clock = { time: 0 }
     tl.to(
       clock,
@@ -1394,6 +1446,7 @@ export class Stage {
       const tl = (this.active = gsap.timeline())
       let celebration: ReturnType<Stage['celebrate']> | undefined
       const done = () => {
+        this.collection.clear()
         this.clearChain()
         this.marks = []
         this.traces.clear()
@@ -1476,20 +1529,30 @@ export class Stage {
         tl.call(
           () => {
             result.flavor?.forEach((gain, f) => {
-              if (gain) this.fill(f, before.juice[f] + gain, 1)
+              if (gain) this.fill(f, before.juice[f] + gain, 1, true)
             })
           },
           [],
           flavorEnd - 0.12,
         )
-      const pay = () =>
-        pending.forEach((n, f) => {
-          if (n !== before.juice[f] + (flavorEnd ? (result.flavor?.[f] ?? 0) : 0)) this.fill(f, n, n>before.juice[f]?1:-1)
-        })
       const ticketAt = flavorEnd ? flavorEnd + 0.14 : 0
-      if (ticketAt) tl.call(pay, [], ticketAt)
-      else pay()
-      let spinAt = bet || result.free ? ticketAt : this.collectTicket(before, tl, ticketAt, replaceTask)
+      const flows = bet || after.levelRoll || this.reduceMotion.matches ? [] : harvestFlows(before, result.juiceLine)
+      let spinAt = bet || result.free ? ticketAt : this.collectTicket(before, tl, ticketAt, replaceTask, !!flows.length)
+      const span = flows.some(f => f.vortex) ? 1.22 : 1.04
+      const start = spinAt
+      if (flows.length) {
+        this.transfer(tl, flows, start, span, true)
+        spinAt = start + span
+      }
+      pending.forEach((n, f) => {
+        const arrival = Math.max(0, ...flows.filter(flow => flow.fruit === f).map(flow => flow.arrival))
+        const previous = before.juice[f] + (flavorEnd ? (result.flavor?.[f] ?? 0) : 0)
+        if (!arrival && n === previous) return
+        const pay = () => this.fill(f, n, arrival > 0 || n > previous ? 1 : -1, !!arrival)
+        const at = arrival ? start + span * arrival : ticketAt
+        if (at) tl.call(pay, [], at)
+        else pay()
+      })
       for (const t of result.completed) {
         if (t.kind === 'match') continue
         rewardTask(t, spinAt)
@@ -1810,13 +1873,20 @@ export class Stage {
           [],
           impact,
         )
-        tl.call(() => {
-          const target = juice ? this.tanks[f].box : this.bounds(document.querySelector<HTMLElement>('#coins')!)
+        if (juice && !this.reduceMotion.matches) {
+          const flows = indices(length).map(j => ({
+            wheel: start + j, row: LINES[line][start + j], fruit: f,
+            primary: true, vortex: length >= 4 || !!hit.zest || !!hit.royal,
+            start: j * .018, arrival: .95,
+          }))
+          this.transfer(tl, flows, impact, anchor + award.transfer - impact, false)
+        } else if (!juice) tl.call(() => {
+          const target = this.bounds(document.querySelector<HTMLElement>('#coins')!)
           this.fx.pour(mid, center(target), f, this.size, featured ? 7 : 3)
         }, [], impact)
         if (juice) tl.call(() => {
           pending[f] += hit.paid
-          this.fill(f, pending[f], 1)
+          this.fill(f, pending[f], 1, true)
         }, [], anchor + award.transfer)
         if (!featured) {
           tl.call(() => this.clearChain(), [], cursor)
