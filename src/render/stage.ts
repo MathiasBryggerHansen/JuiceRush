@@ -282,9 +282,10 @@ export class Stage {
   private alignLegendaryRings() {
     const secured = this.board.getElementsByClassName('secured')
     if (secured.length && !this.reduceMotion.matches) {
-      // The loop and drum roll have different tempos. Victory shares the fruit's clock.
-      const position = this.audio.music.beatPosition ?? (this.elapsed - this.spinOrigin) / this.audio.music.beat
-      const time = this.lights.victoryTime ?? position * victoryBeat
+      // Sample audio at render time. The victory tween may still be on the previous frame.
+      const position = this.audio.music.beatPosition
+      const time = position !== undefined ? position * victoryBeat
+        : this.lights.victoryTime ?? (this.elapsed - this.spinOrigin) * victoryBeat / this.audio.music.beat
       this.board.style.setProperty('--splash-beat', String(heartbeat(time)))
     } else {
       this.board.style.removeProperty('--splash-beat')

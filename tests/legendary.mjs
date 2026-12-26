@@ -267,6 +267,10 @@ try {
   const winGlow = await sampleGlow()
   assert(winGlow.some(s => s.opacity > .84) && winGlow.some(s => s.opacity <= .52),
     'Victory should pulse brighter than the locked fruit')
+  assert(winGlow.filter(s => s.opacity > .84).every(s => {
+    const beat = (s.time - reveal) * 16 / victory.duration
+    return Math.abs(beat - Math.round(beat)) < .3
+  }), 'The victory glow should follow the current audio beat')
   await shot('result')
   const beats = await lampChanges()
   assert(beats.every((difference) => difference > 5), 'Expected both light strips to pulse, got ' + beats)
