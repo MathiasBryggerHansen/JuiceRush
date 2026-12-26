@@ -12,17 +12,15 @@ export function spinLanding(rank: number, moving: number, beat: number) {
 export interface Chain {
   hit: Hit
   count: number
+  juice: boolean
 }
 
-// Coin and juice payouts have different units. Rank actual net awards within
-// each group, keeping receipt order on ties and leaving the saved game alone.
+// Both lines use the same payout table. Sort a copy so ties keep receipt order.
 export function planWins({ hits, juiceHits = [] }: Pick<Result, 'hits' | 'juiceHits'>) {
   const paid = (h: Hit) => !h.blocked && h.paid > 0
-  const byValue = (a: Hit, b: Hit) => b.paid - a.paid
-  const coins = hits.filter(paid).sort(byValue)
-  const juice = juiceHits.filter(paid).sort(byValue)
-  const unpaid = [...hits, ...juiceHits].filter(h => !paid(h))
-  return { lead: coins[0] ?? juice[0], matches: [...coins, ...juice, ...unpaid] }
+  const all = [...hits, ...juiceHits]
+  const wins = all.filter(paid).sort((a, b) => b.paid - a.paid)
+  return { lead: wins[0], matches: [...wins, ...all.filter(h => !paid(h))] }
 }
 
 // Read the actual scoring sources from the landed board, before any upgrades.
@@ -71,4 +69,20 @@ export function visibleChain(hit: Hit | undefined, landed: ReadonlySet<number>, 
   if (count < 3 || wheel < hit.start || wheel >= hit.start + count) return
   if (hit.wilds?.filter(i => i < hit.start + count).length === count) return
   return { hit, count }
+}
+
+// A supporting Blueberry or Orange can land just beyond the end of the run.
+// Preview that power without adding a fruit or striking the same match again.
+export function landingCue(game: Game, hit: Hit, juiceLine: number | undefined, settled: Set<number>, wheel: number) {
+  const last = hit.start + hit.length - 1
+  const growing = wheel <= last
+  if (!growing && hit.held) return
+  const chain = visibleChain(hit, settled, Math.min(wheel, last))
+  if (!chain) return
+  const juice = hit.line === juiceLine
+  // A locked source beyond a spinning gap can't support the visible prefix yet.
+  const visible = chain.count === hit.length ? settled : new Set([...settled].filter(i => i < hit.start + chain.count))
+  const powers = replyPowers(game, hit, juice, visible)
+  if (!growing && powers.berry?.wheel !== wheel && !powers.jets.some(j => j.from.wheel === wheel)) return
+  return { ...chain, juice, powers, growing }
 }

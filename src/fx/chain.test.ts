@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { arrangements } from '../audio/timing'
-import { createRun, spin, toggleLine, juiceWheel, LINES } from '../engine/game'
-import { planWins, visibleChain, spinLanding, replyLabel, replyPowers } from './chain'
+import { createGame, createRun, isBigWin, spin, toggleLine, juiceWheel, LINES } from '../engine/game'
+import { landingCue, planWins, visibleChain, spinLanding, replyLabel, replyPowers } from './chain'
 
 it('shows only settled power sources and routes Concentrate to its actual targets', () => {
   const g = createRun(1293)
@@ -94,7 +94,7 @@ it('uses the highest net payout from the first visible match through settlement'
   expect(result).toEqual(receipt)
 })
 
-it('breaks ties in receipt order, skips blocked lines and ranks juice separately', () => {
+it('ranks both rewards by net amount, keeps receipt order on ties and skips blocked lines', () => {
   const game = createRun(1025)
   for (let i = 0; i < 3; i++) spin(game)
   const hit = spin(game)!.hits[0]
@@ -105,11 +105,54 @@ it('breaks ties in receipt order, skips blocked lines and ranks juice separately
   const juice = { ...hit, line: 4, paid: 100 }
   const hits = [blocked, long, short, tied]
   const { lead, matches } = planWins({ hits, juiceHits: [juice] })
-  expect(lead).toBe(short)
-  expect(matches).toEqual([short, tied, long, juice, blocked])
+  expect(lead).toBe(juice)
+  expect(matches).toEqual([juice, short, tied, long, blocked])
+  expect(planWins({ hits, juiceHits: [{ ...juice, paid: 40 }] }).lead).toBe(short)
   expect(planWins({ hits: [blocked], juiceHits: [juice] }).lead).toBe(juice)
   expect(planWins({ hits: [blocked, { ...hit, paid: 0 }] }).lead).toBeUndefined()
   expect(planWins({ hits: [] }).matches).toEqual([])
+})
+
+it('starts the 108 juice win on reel three, grows it on four and pays it before 12 coins', () => {
+  const game = createGame(168)
+  const result = spin(game)!
+  const { lead, matches } = planWins(result)
+  expect(matches.map(h => h.paid)).toEqual([108, 12])
+  expect(lead).toBe(result.juiceHits![0])
+  expect(isBigWin(result)).toBe(true)
+  const settled = new Set<number>()
+  const cues = game.wheels.map((_, i) => landingCue(game, lead!, result.juiceLine, settled.add(i), i))
+  expect(cues.map(c => c?.count)).toEqual([undefined, undefined, 3, 4, undefined, undefined, undefined])
+  expect(cues[2]?.powers.juice).toBe(true)
+})
+
+it('shows Royal and Concentrate as their reels land after a completed streak', () => {
+  const game = createGame(83)
+  for (const w of game.wheels) w.tiers = w.strip.map(f => [1, 5].includes(f) ? 1 : 0)
+  const result = spin(game)!
+  const hit = planWins(result).matches.find(h => h.line === 2)!
+  const settled = new Set<number>()
+  const cues = game.wheels.map((_, i) => landingCue(game, hit, result.juiceLine, settled.add(i), i))
+  expect(cues[3]?.count).toBe(3)
+  expect(cues[3]?.powers.berry).toBeUndefined()
+  expect(cues[4]?.powers.berry?.wheel).toBe(4)
+  expect(cues[4]?.powers.jets).toHaveLength(0)
+  expect(cues[5]?.powers.jets[0].from.wheel).toBe(5)
+  expect(cues[6]).toBeUndefined()
+})
+
+it('waits for the gap to close before linking a locked Blueberry to a growing streak', () => {
+  const game = createGame(46)
+  for (const w of game.wheels) w.tiers = w.strip.map(f => [1, 5].includes(f) ? 1 : 0)
+  const result = spin(game)!
+  const hit = planWins(result).matches.find(h => h.line === 1)!
+  const settled = new Set([0, 1, 2, 4, 5])
+  const early = landingCue(game, hit, result.juiceLine, settled, 2)!
+  expect(early.count).toBe(3)
+  expect(early.powers.berry).toBeUndefined()
+  const complete = landingCue(game, hit, result.juiceLine, settled.add(3), 3)!
+  expect(complete.count).toBe(5)
+  expect(complete.powers.berry?.wheel).toBe(5)
 })
 
 it('puts normal match landings on the track beat with or without holds', () => {

@@ -831,7 +831,8 @@ export class Displays {
     const power = chain ? 0.4 + 0.15 * (chain.count - 3) : 0.15 * roll
     const pattern = { orbit: 1, drive: 3, storm: 2, comets: 3, tide: 0, warp: 1 }[this.plan.motion]
     const frame = currentFrame(time, pattern, pulse, chain, zestAge, phone)
-    const simple = !phone && (!chain || (!chain.hit.tier && !chain.hit.royal && !chain.hit.zest))
+    // Juice gets the full surf and the wide counter, even on a plain triple.
+    const simple = !phone && (!chain || (!chain.juice && !chain.hit.tier && !chain.hit.royal && !chain.hit.zest))
     if (!chain) this.firstHit = -1
     else if (this.firstHit < 0) this.firstHit = time
     const age = this.firstHit < 0 ? -1 : time - this.firstHit
@@ -841,9 +842,8 @@ export class Displays {
     if (!atlas || !this.start(payout === undefined ? 'spin' : 'jackpot')) return false
     if (this.root.dataset.liquid !== atlas.mode) this.root.dataset.liquid = atlas.mode
     const [top, left, board, right, deck] = this.panels
-    const ink = chain ? colors[chain.hit.fruit] : '#4edfff'
-    const plain =
-      !phone && chain && chain.hit.line < 3 && !chain.hit.tier && !chain.hit.royal && !chain.hit.zest
+    const ink = chain?.juice ? '#65ff97' : chain ? colors[chain.hit.fruit] : '#4edfff'
+    const plain = simple && chain && chain.hit.line < 3
     this.boardCoins = !!plain
     const fade =
       clamp(time * 2.85) *
@@ -987,10 +987,11 @@ export class Displays {
             ? count + ' IN A ROW'
             : hit.zest && amount < 1
               ? 'ZEST RUSH \u00d7' + hit.zest
-              : '+' + Math.round(hit.paid * (1 - (1 - amount) ** 3)).toLocaleString('en-US') + ' COINS'
+              : '+' + Math.round(hit.paid * (1 - (1 - amount) ** 3)).toLocaleString('en-US') +
+                (chain.juice ? ' JUICE' : ' COINS')
         const scale = 1 + 0.074 * pulse
         // Both phone buttons are on the second row. Give the win the whole
-        // glass until the end of the phrase, including the final coin count.
+        // glass until the end of the phrase, including the final amount.
         if (phone) {
           g.fillStyle = '#090728'
           g.fillRect(0, 0, w, h)

@@ -703,7 +703,8 @@ export function lineHits(g: Game, line: number) {
 }
 
 export function isBigWin(result: Result) {
-  return result.combo > 1 || result.hits.some((hit) => !hit.blocked && hit.length >= 4)
+  const longWin = (hit: Hit) => !hit.blocked && hit.paid > 0 && hit.length >= 4
+  return result.combo > 1 || result.hits.some(longWin) || !!result.juiceHits?.some(longWin)
 }
 
 // Evaluate the visible board without advancing the run or consuming randomness.

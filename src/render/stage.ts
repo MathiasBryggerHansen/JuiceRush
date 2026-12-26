@@ -24,14 +24,14 @@ import {
   type Wheel,
 } from '../engine/game'
 import { type Synth } from '../audio/synth'
-import { drawReply, glint, juiceArc, lightning } from '../fx/powerPaths'
+import { drawJuiceBubbles, drawReply, glint, juiceArc, lightning } from '../fx/powerPaths'
 import { Effects, type Point } from '../fx/effects'
 import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/marquee'
 import { Lights } from './lights'
 import { AdaptiveResolution, stageResolution } from './resolution'
 import {rulesFor,modifier} from '../engine/levels'
 import { loadLevel, pourSequence } from '../fx/pour'
-import { planWins, visibleChain, spinLanding, replyLabel, replyPowers, type Chain, type ReplyPowers } from '../fx/chain'
+import { planWins, landingCue, spinLanding, replyLabel, replyPowers, type Chain, type ReplyPowers } from '../fx/chain'
 import { victoryBeat } from '../audio/timing'
 import { winScenes, type PowerScene } from '../fx/powerScene'
 import { winTiming, type WinTiming } from '../fx/winTiming'
@@ -710,8 +710,7 @@ export class Stage {
 
   private cellPoint = (c: Cell) => this.pos(c.wheel, c.row)
 
-  // Brief fruit-colored threads for secondary matches. The main beam stays
-  // on top until each smaller payout gets its own accent.
+  // Preview powers on every match. Only secondary matches need a separate line.
   private drawMarks() {
     const g = this.traces.clear()
     const duration = this.audio.music.beat
@@ -719,11 +718,15 @@ export class Stage {
     for (const { hit, count, time, powers } of this.marks) {
       const t = (this.elapsed - time) / duration
       const alpha = (this.chain ? 0.5 : 1) * Math.min(1, (1 - t) * 2)
-      const ink = parseInt(colors[hit.fruit].slice(1), 16)
+      const ink = powers.juice ? 0x49ff83 : parseInt(colors[hit.fruit].slice(1), 16)
       const points = indices(count).map(j => {
         const i = hit.start + j
         return this.pos(i, LINES[hit.line][i])
       })
+      if (hit === this.chain?.hit) {
+        drawReply(g, powers, points, hit.start, this.size, t, this.cellPoint)
+        continue
+      }
       for (const [color, width, opacity] of [[ink, 0.095, 0.24], [ink, 0.041, 1], [0xffffff, 0.015, 0.98]]) {
         g.moveTo(points[0].x, points[0].y)
         for (const p of points.slice(1)) g.lineTo(p.x, p.y)
@@ -773,6 +776,9 @@ export class Stage {
           color: tint, width: this.size * 0.02, alpha: 0.64 * (1 - t) ** 2,
         })
       }
+    }
+    if (this.chain?.juice && this.paying && !this.reply) {
+      drawJuiceBubbles(g, nodes, this.size * 1.4, (this.elapsed - this.strikeTime) / 0.6)
     }
     // A pressure ring leaves the newest fruit as the low hit decays.
     if (this.chain && !this.paying) {
@@ -1295,7 +1301,6 @@ export class Stage {
     this.preview(-1)
     const result = after.last!
     const { lead, matches } = planWins(result)
-    const featuredCoin = lead?.line === result.juiceLine ? undefined : lead
     const big = isBigWin(result)
     this.sync(before)
     const bet = result.gamble
@@ -1418,7 +1423,6 @@ export class Stage {
       // Use the physical tiers at landing, before any upgrades triggered by the payout.
       const landed = { ...before, wheels: before.wheels.map((w, i) => ({ ...w, stop: after.wheels[i].stop })) }
       const settled = new Set(before.locks)
-      const marked = new Set<Hit>()
       let order = 0
       const lands = before.wheels.map(() => 0)
       let stop = 0.12
@@ -1484,20 +1488,16 @@ export class Stage {
               if (normal && !this.reduceMotion.matches) {
                 settled.add(i)
                 for (const hit of matches) {
-                  if (hit === lead || marked.has(hit)) continue
-                  const mark = visibleChain(hit, settled, i)
-                  if (!mark) continue
-                  const powers = replyPowers(landed, hit, hit.line === result.juiceLine, settled)
-                  this.marks.push({ ...mark, time: this.elapsed, powers })
-                  marked.add(hit)
-                }
-                const next = visibleChain(featuredCoin, settled, i)
-                if (next) {
-                  const { hit, count } = next
-                  this.chain = next
-                  this.preview(hit.line, hit.start, hit.start + count)
-                  this.beamTint = 0x39eaff
+                  const cue = landingCue(landed, hit, result.juiceLine, settled, i)
+                  if (!cue) continue
+                  const { count, juice, powers } = cue
+                  this.marks.push({ hit, count, juice, powers, time: this.elapsed })
+                  if (hit !== lead || !cue.growing) continue
+                  this.chain = { hit, count, juice }
+                  this.preview(hit.line, hit.start, hit.start + count, juice)
+                  if (!juice) this.beamTint = 0x39eaff
                   this.strike(count)
+                  if (juice) this.audio.bubble(0.35 + (count - 3) * 0.15)
                   const last = hit.start + count - 1
                   this.fx.burst(this.pos(last, LINES[hit.line][last]), hit.fruit, this.size * .74, 6 + count)
                 }
@@ -1637,11 +1637,11 @@ export class Stage {
               if (!juice) this.beamTint = parseInt(colors[f].slice(1), 16)
               if (!celebration) this.lights.play('idle')
               this.power = 0
-            } else if (normal && !juice) {
+            } else if (normal) {
               this.zestStart = undefined
               this.paying = true
-              this.chain = { hit, count: length }
-              this.beamTint = 0x39eaff
+              this.chain = { hit, count: length, juice }
+              if (!juice) this.beamTint = 0x39eaff
             }
             if (blocked) this.fx.popup(mid, heldMessage, '#ffd341')
             else if (featured) {
@@ -1673,10 +1673,13 @@ export class Stage {
         tl.call(
           () => {
             if (featured) {
-              if (normal && !juice && !this.reduceMotion.matches) this.strike(length, true)
+              if (normal && !this.reduceMotion.matches) this.strike(length, true)
               this.fx.impact(strength)
-              if (juice) this.audio.glug()
-              else this.audio.payout(strength, big)
+              if (juice) {
+                this.beamTint = 0x49ff83
+                this.audio.chord(strength)
+                this.audio.glug()
+              } else this.audio.payout(strength, big)
               this.fx.burst(mid, f, this.size * 1.3, 12 + strength * 6)
             } else if (reply) {
               // Peak on the attack. Only the lead gets a build-up and power effects.
@@ -1685,14 +1688,14 @@ export class Stage {
                 const duration = Math.min(payoutBeat * 1.2, award.end - award.impact, 0.62)
                 this.reply = { start: this.elapsed, duration, powers: reply }
                 this.paying = true
-                this.chain = { hit, count: length }
+                this.chain = { hit, count: length, juice }
                 this.lightChain()
               }
             }
             const gross = Math.round(rulesFor(after).base[f] * rulesFor(after).streak[length] * result.combo)
             const base = gross - (hit.held ? Math.ceil(gross * RULES.fee) : 0)
             const change = featured && (hit.zest || hit.royal) ? base.toLocaleString('en-US') + ' → ' : ''
-            const label = featured ? undefined : replyLabel(hit, reply)
+            const label = featured && !juice ? undefined : replyLabel(hit, reply)
             if (!featured || !this.displays.boardCoins) this.fx.popup(
               label ? this.pos(label.wheel, label.row) : mid,
               `${change}+${hit.paid.toLocaleString('en-US')} ${juice ? FRUITS[f].toUpperCase() + ' JUICE' : 'COINS'}!`,
@@ -1715,7 +1718,7 @@ export class Stage {
           tl.call(() => this.clearChain(), [], cursor)
           continue
         }
-        if (normal && !juice) {
+        if (normal) {
           const duration = cursor - begin
           const progress = { t: 0 }
           tl.to(progress, {
@@ -1728,7 +1731,7 @@ export class Stage {
                 progress.t, Math.min(1, progress.t * duration / impactAt),
                 this.zestStart === undefined ? undefined : this.elapsed - this.zestStart,
               )
-              if (!show && big) this.displays.payout(hit, progress.t, false)
+              if (!show && big) this.displays.payout(hit, progress.t, juice)
             },
             onComplete: () => {
               this.displays.clear()

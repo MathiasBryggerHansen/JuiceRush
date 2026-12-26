@@ -45,6 +45,34 @@ try {
     await page.reload()
     await page.waitForSelector('#spin:enabled')
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), g)
+    // Four Grapes on the Juice Line outrank three Lemons paying coins.
+    const mixed = createGame(168)
+    mixed.sound = false
+    await page.evaluate(game => localStorage.setItem('juice-rush.v1', JSON.stringify(game)), mixed)
+    await page.reload()
+    await page.waitForSelector('#spin:enabled')
+    await page.evaluate(() => {
+      const main = document.querySelector('main')
+      const draw = CanvasRenderingContext2D.prototype.fillText
+      window.captions = new Set()
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (/IN A ROW|JUICE|COINS/.test(text)) window.captions.add(main.dataset.show + ' ' + text)
+        return draw.call(this, text, ...args)
+      }
+    })
+    await toggle(page.locator('#spin'))
+    spin(mixed)
+    await page.waitForSelector('#popups span:not(.quick-award):has-text("+108 GRAPE JUICE!")')
+    await page.screenshot({path: '.artifacts/juice-lead-' + width + '.png'})
+    await page.waitForSelector('#popups span.quick-award:has-text("+12 COINS!")')
+    const captions = await page.evaluate(() => [...window.captions])
+    assert(captions.includes('spin 3 IN A ROW'), captions)
+    assert(captions.includes('spin 4 IN A ROW'), captions)
+    assert(captions.includes('jackpot +108 JUICE'), captions)
+    assert(!captions.some(c => c.endsWith('108 COINS')), captions)
+    await page.waitForSelector('#spin:enabled')
+    assert.equal(await page.textContent('#level-score'), '12')
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), mixed)
     assert.deepEqual(errors, [])
     console.log('Juice Line selection, animation, score, tank, receipt and reload passed at', width)
     await page.close()

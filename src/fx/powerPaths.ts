@@ -154,7 +154,12 @@ export function drawReply(
       juiceBall(g, c.x + Math.cos(a)*radius, c.y + Math.sin(a)*radius, size * 0.085 * wave, colors[3])
     }
   }
-  if (p.juice) nodes.forEach((c, i) => {
+  if (p.juice) drawJuiceBubbles(g, nodes, size, t)
+}
+
+export function drawJuiceBubbles(g: Graphics, nodes: Point[], size: number, t: number) {
+  if (t < 0 || t >= 1) return
+  nodes.forEach((c, i) => {
     for (let j = 0; j < 3; j++) {
       const u = (t - j * 0.1) / 0.8
       if (u <= 0 || u >= 1) continue
