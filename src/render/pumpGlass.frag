@@ -6,6 +6,7 @@ uniform vec3 hitAge; uniform float reelX;
 uniform float drainAt;
 uniform sampler2D field;
 uniform float scale,beat;
+uniform float boardScaleY;
 uniform float legendary;
 uniform vec3 centers;
 out vec4 frag;
@@ -87,12 +88,12 @@ void main(){
  // The swell reaches the growing tip in three quarters of a beat. Its
  // wake pushes the background and bubbles, then climbs the side panes.
  vec2 pumpPulse=jet.zw;
- float crest=565.*jet.y*pumpPulse.x/.74;
+ float crest=jetRun()*jet.y*pumpPulse.x/.74;
  float wake=0.;
  if(legendary<.5 && pumpPulse.y>0.){
   if(bottom){
-   float dx=abs(q.x)-205.-crest;
-   wake=pumpPulse.y*g(dx/86.)*S(165.,235.,abs(q.x));
+   float dx=abs(q.x)-jetRoot()-crest;
+   wake=pumpPulse.y*g(dx/86.)*S(jetRoot()-40.,jetRoot()+30.,abs(q.x));
   }else if(side && !middle){
    float rise=(pumpPulse.x-.64)*1400.;
    float dy=q.y-235.+rise-.0015*q.x*q.x;
@@ -105,6 +106,7 @@ void main(){
   float dt=hitAge[i];
   if(dt>0.&&dt<1.){
    vec2 dv=p-vec2(centers[i],382.);
+   if(middle)dv.y/=boardScaleY;
    float radius=dt*1530.+72.;
    float val=g((length(dv)-radius)/41.)*(1.-S(.08,.85,dt));
    shock+=juice[i]*val;
@@ -139,7 +141,7 @@ void main(){
   liquid=pressureJet(liquid,q,uv,res);
  }
  if(top)liquid*=1.-.84*g((p.x-931.)/306.);
- if(middle)liquid*=1.-.24*g((p.y-535.)/32.);
+ if(middle)liquid*=1.-.24*g((p.y-(boardScaleY<1.?515.:535.))/32.);
  vec3 col=liquid;
  col+=tone*(.71*front+.29*g(level*12.))+vec3(.94,.89,1.)*.96*g(level*33.);
  float line=g((edge+4.)/2.1);

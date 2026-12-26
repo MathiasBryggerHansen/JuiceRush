@@ -9,6 +9,7 @@ type GL = WebGL2RenderingContext
 interface JetTimeline {
   cue: number
   finish: number
+  deckWidth: number
   pressureAt: (t: number) => { t: number; progress: number; phase: number; pulse: number }
 }
 
@@ -18,6 +19,7 @@ export function setJet(gl: GL, pass: ReturnType<typeof compilePass>, timeline: J
   gl.uniform4f(pass.u('jet'), now.t, now.progress, now.phase, now.pulse)
   gl.uniform4f(pass.u('previousJet'), prev.t, prev.progress, prev.phase, prev.pulse)
   gl.uniform1f(pass.u('finishAt'), timeline.finish)
+  gl.uniform1f(pass.u('deckWidth'), timeline.deckWidth)
 }
 export const triangle = `#version 300 es
 void main(){

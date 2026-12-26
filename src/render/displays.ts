@@ -279,7 +279,7 @@ export class Displays {
   private pumpRenderer?: ReturnType<typeof pumpGlass>
   private triedPump = false
   preparePump() {
-    if (this.triedPump || this.reduce.matches || this.portrait.matches) return
+    if (this.triedPump || this.reduce.matches) return
     this.triedPump = true
     try {
       this.pumpRenderer = pumpGlass()
@@ -288,15 +288,19 @@ export class Displays {
     }
   }
   beginPump(plan: PumpPlan, tiers: Texture[][]) {
-    if (this.portrait.matches || this.protectedTargets || this.reduce.matches) return
+    if (this.protectedTargets || this.reduce.matches) return
     this.preparePump()
     const draw = this.pumpRenderer?.(plan, tiers)
     if (!draw || !this.start('pump')) return
     this.root.dataset.pumpQuality = 'starting'
     this.resize()
     return (t: number) => {
-      if (this.portrait.matches || this.reduce.matches) return false
-      const mode = draw(t, (j, paint) => this.panels[j].draw(1, paint))
+      if (this.reduce.matches) return false
+      const mode = draw(
+        t,
+        (j, paint) => this.panels[j].draw(1, paint),
+        this.portrait.matches ? this.panels : undefined,
+      )
       if (!mode) return false
       this.root.dataset.pumpQuality = mode
       return true
@@ -350,7 +354,7 @@ export class Displays {
       if (!this.reduce.matches) prepareRecovery()
     } else if (game.last?.offer) {
       if (!game.last.offer.royal) {
-        this.preparePump()
+        if (!this.portrait.matches) this.preparePump()
         art('challenges')
       }
       art(game.last.offer.royal ? 'royal-victory' : 'legendary-victory')

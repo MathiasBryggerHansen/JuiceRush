@@ -18,10 +18,10 @@ void deckBead(int i,vec4 s){
  float seed=fract(id*.618034);
  float r=2.+5.8*seed*seed;
  vec2 p=s.xy,v=s.zw;
- float x=abs(p.x-931.)-205.;
- if(s.x==0. || x>680. || x< -20. || abs(p.y-715.)>90.){
-   x=s.x==0.?fract(floor(id*.25)*.38197+seed*.25)*610.:0.;
-   p=vec2(931.+side*(205.+x),715.+bank*(19.+22.*seed));
+ float x=abs(p.x-931.)-jetRoot();
+ if(s.x==0. || x>jetRun()+115. || x< -20. || abs(p.y-715.)>90.){
+   x=s.x==0.?fract(floor(id*.25)*.38197+seed*.25)*(jetRun()+45.):0.;
+   p=vec2(931.+side*(jetRoot()+x),715.+bank*(19.+22.*seed));
    v=vec2(side*130.,0.);
  }
  vec2 flow=flowing?texture(fluid,p/extent).xy:vec2(0.);

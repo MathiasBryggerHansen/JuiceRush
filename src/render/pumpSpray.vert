@@ -3,6 +3,7 @@ precision highp float;
 uniform highp sampler2D velocity;
 uniform float flowing,t,power,cue,finishAt,drainAt,reelX;
 uniform float legendary;
+uniform float boardScaleY;
 #include <pumpJet>
 uniform int spray;
 layout(location=0) in vec4 data;
@@ -62,5 +63,9 @@ void main(){
  }
  uv=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*1.14;
  vec2 p=info.xy+uv*info.z*vec2(squash,1./squash);
+ // The reel window includes the lock row. Keep the fruit and their
+ // bubbles circular even when that window is taller on a phone.
+ if(abs(info.x-931.)<456. && abs(info.y-397.)<198.)
+   p.y=info.y+(p.y-info.y)*boardScaleY;
  gl_Position=vec4(2.*p/vec2(1862.,846.)-1.,0.,1.);
 }

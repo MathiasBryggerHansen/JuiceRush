@@ -133,7 +133,7 @@ export function pumpGlass() {
     const legendary = 'targets' in seq
     const motion = legendary ? legendaryMotion(seq, tiers[0], !!sim) : pumpMotion(seq, !!sim)
     const jets = 'pressureAt' in motion
-      ? { cue: seq.cue, finish: seq.finish, pressureAt: motion.pressureAt }
+      ? { cue: seq.cue, finish: seq.finish, pressureAt: motion.pressureAt, deckWidth: panes[4][2] }
       : undefined
     sim?.reset(motion.initial)
     if (motion.spray) {
@@ -156,7 +156,7 @@ export function pumpGlass() {
       }
       upload(3, fruits)
     }
-    function drawGL(state: ReturnType<typeof motion.show>) {
+    function drawGL(state: ReturnType<typeof motion.show>, boardScaleY: number) {
       const { t, power, stage, upcoming, hitAge } = state
       const beat = t < seq.finish ? seq.beat : legendary ? seq.victory : seq.bonus.beat
 
@@ -187,6 +187,7 @@ export function pumpGlass() {
           t,
           power,
           scale: resolution,
+          boardScaleY,
           legendary: Number(legendary),
           flowing: Number(!!sim && quality.mode !== 'light'),
           beat,
@@ -262,16 +263,29 @@ export function pumpGlass() {
     }
 
     let last = 0
-    return (elapsed: number, draw: Draw) => {
+    return (elapsed: number, draw: Draw, portrait?: { w: number; h: number }[]) => {
       if (gl.isContextLost()) return
       const now = performance.now()
       if (last && !document.hidden) quality.sample(now - last)
       last = now
       resize()
       const state = motion.show(elapsed + seq.cue)
-      drawGL(state)
+      // Keep using the same liquid field on rotation. Frame the wide header
+      // and deck around their centers and show horizontal slices of the two
+      // bubble chambers. The whole reel window must stay visible.
+      const aspect = ({ w, h }: { w: number; h: number }) => w / h
+      const boardScaleY = portrait ? aspect(portrait[2]) * panes[2][3] / panes[2][2] : 1
+      if (jets) jets.deckWidth = portrait ? Math.min(panes[4][2], aspect(portrait[4]) * panes[4][3]) : panes[4][2]
+      drawGL(state, boardScaleY)
       panes.forEach(([x, y, w, h], j) =>
         draw(j, (g, width, height) => {
+          if (portrait && j !== 2) {
+            const fit = Math.min(w / width, h / height)
+            x += (w - width * fit) / 2
+            y += (h - height * fit) / 2
+            w = width * fit
+            h = height * fit
+          }
           if (!legendary || j !== 2)
             g.drawImage(
               renderer,
@@ -288,7 +302,13 @@ export function pumpGlass() {
           g.save()
           g.scale(width / w, height / h)
           if (!legendary || j !== 2) g.translate(-x, -y)
-          motion.score(g, j, state)
+          if (portrait && j === 2) {
+            g.translate(0, 515)
+            g.scale(1, boardScaleY)
+            g.translate(0, -535)
+          }
+          if (portrait && 'pressureAt' in motion) motion.score(g, j, state, w)
+          else motion.score(g, j, state)
           g.restore()
         }),
       )

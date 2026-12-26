@@ -1,6 +1,11 @@
 // Cabinet pixels, positive Y down. Jet samples contain time, progress,
 // beat phase and amplitude. Use the same moving boundary in every pass.
 uniform vec4 jet, previousJet;
+// Portrait shows a narrower section of the deck. Keep the pressure readout
+// clear and put the moving tips inside that section in every simulation pass.
+uniform float deckWidth;
+float jetRoot(){return deckWidth<1820.?deckWidth*.16:205.;}
+float jetRun(){return deckWidth<1820.?deckWidth*.24:565.;}
 uniform vec3 juice[3];
 uniform int fruitCount, pulseRow;
 // Outer fruit feed their own side. A third fruit feeds the roots of both
@@ -22,11 +27,11 @@ float jetFade(){
 Jet jetShape(vec2 p,vec4 sampleAt){
   float t=sampleAt.x;
   float release=smoothstep(.18,1.12,t-finishAt);
-  float x=abs(p.x-931.)-205.;
-  float tip=565.*sampleAt.y+64.*release;
+  float x=abs(p.x-931.)-jetRoot();
+  float tip=jetRun()*sampleAt.y+min(64.,deckWidth*.04)*release;
   float tail=release*tip;
   float u=clamp(x,tail,tip);
-  float crest=565.*sampleAt.y*sampleAt.z/.74;
+  float crest=jetRun()*sampleAt.y*sampleAt.z/.74;
   float pulse=sampleAt.w*bellJet((u-crest)/(35.+.055*tip));
   float flow=mix(u,tip,bellJet((tip-u)/17.));
   float phase=flow*.023-4.1*t+.74*sign(p.x-931.);
@@ -35,6 +40,7 @@ Jet jetShape(vec2 p,vec4 sampleAt){
   float width=14.+6.*power+4.5*sin(1.8*phase)+3.*cos(.016*u-3.1*t);
   float r=mix(width*smoothstep(-16.,85.,u-tail),19.+7.*power,bulge);
   r+=17.*pulse*smoothstep(-5.,40.,u-tail);
+  r*=clamp(deckWidth/820.,.62,1.);
   return Jet(vec2(x-u,p.y-715.-wave),r,pulse,phase,u,tip,tail,bulge);
 }
 float jetDistance(Jet j){return length(j.delta)-j.radius;}

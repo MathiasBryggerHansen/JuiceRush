@@ -366,6 +366,7 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
     context: Brush,
     panel: number,
     s: Pick<ReturnType<typeof show>, 't' | 'levels' | 'progress' | 'hitAge'>,
+    portraitWidth?: number,
   ) {
     const { t, levels, progress, hitAge } = s
     const visible = ramp((t - 2.88) / 0.32) * (1 - ramp((t - seq.drain + 0.3) / 0.26))
@@ -373,9 +374,14 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
     const won = t >= seq.finish
     const c = context
     const crest = bell((t - seq.finish - 0.135) / 0.12)
-    if (panel === 0) title(c, won ? 'POWER UP!' : 'PUMP', 931, 80, won ? 79 + 6 * crest : 80, won, visible)
+    if (panel === 0) {
+      const size = won ? 79 + 6 * crest : 80
+      const fit = portraitWidth ? min(size, portraitWidth / (won ? 6.4 : 4.2)) : size
+      title(c, won ? 'POWER UP!' : 'PUMP', 931, 80, fit, won, visible)
+    }
     if (panel === 4) {
-      title(c, won ? 'REEL ' + (reel + 1) : min(99, round(progress * 100)) + '%', 931, 703, 60, won, visible)
+      const size = portraitWidth ? min(56, portraitWidth / (won ? 5 : 11)) : 60
+      title(c, won ? 'REEL ' + (reel + 1) : min(99, round(progress * 100)) + '%', 931, 703, size, won, visible)
       c.save()
       c.globalAlpha = visible
       type(
@@ -383,7 +389,7 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
         won ? (seq.saved ? 'UPGRADED · ' + seq.saved + ' JUICE SAVED' : 'UPGRADED') : 'PRESSURE',
         931,
         755,
-        23,
+        portraitWidth ? min(23, portraitWidth / (won ? 18 : 20)) : 23,
         'white',
         4,
       )
@@ -405,7 +411,7 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
         level ? 'TIER ' + level : 'FRESH',
         x,
         529,
-        27 + 7 * scale,
+        (portraitWidth ? 36 : 27) + 7 * scale,
         level === 5 ? '#ffef87' : '#ffffff',
         4,
       )
