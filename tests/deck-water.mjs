@@ -22,14 +22,15 @@ try {
     localStorage.setItem('juice-rush.guide', JSON.stringify({ enabled: false, learned: [] }))
     // Sample the frame before browser compositing discards its framebuffer.
     window.waterFrames = []
-    const draw = WebGL2RenderingContext.prototype.drawArraysInstanced
-    WebGL2RenderingContext.prototype.drawArraysInstanced = function (...args) {
+    // Sample the surface once, before the bubble and spray passes.
+    const draw = WebGL2RenderingContext.prototype.drawArrays
+    WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       draw.apply(this, args)
       if (!this.canvas.classList?.contains('deck-water')) return
       const w = this.drawingBufferWidth,
         h = this.drawingBufferHeight
       const data = new Uint8Array(w * 4)
-      this.readPixels(0, Math.floor(0.55 * h), w, 1, this.RGBA, this.UNSIGNED_BYTE, data)
+      this.readPixels(0, Math.floor(0.12 * h), w, 1, this.RGBA, this.UNSIGNED_BYTE, data)
       const sample = (f) => {
         let r = 0,
           b = 0
@@ -39,12 +40,20 @@ try {
         }
         return Math.round((r - b) / (w * 0.15))
       }
-      window.waterFrames.push({ w, h, left: sample(0.04), right: sample(0.79), error: this.getError() })
+      const left = sample(0.04), right = sample(0.79)
+      this.readPixels(0, Math.floor(.56 * h), w, 1, this.RGBA, this.UNSIGNED_BYTE, data)
+      let gold = 0
+      for (let x = Math.floor(.77 * w); x < .84 * w; x++)
+        if (data[x*4] > 220 && data[x*4+1] > 85 && data[x*4+2] < 95) gold++
+      const filled = data[4 * Math.floor(.1 * w) + 3] > 240
+      window.waterFrames.push({ w, h, left, right, gold, filled, error: this.getError() })
     }
   }, game)
   await page.goto(server.resolvedUrls.local[0] + '?liquid=light')
   await page.waitForSelector('#spin:enabled')
   await page.waitForFunction(() => waterFrames.some((f) => f.w > 3700))
+  const idle = await page.evaluate(() => waterFrames.at(-1))
+  assert(idle.left < 0 && idle.right > 0 && idle.gold > 4 && !idle.filled, JSON.stringify(idle))
   const deck = page.locator('#controls .deck-water')
   assert(await deck.isVisible())
   assert(await deck.evaluate((el) => el.getContext('webgl2') instanceof WebGL2RenderingContext))
@@ -56,14 +65,14 @@ try {
   await page.click('#spin')
   await page.waitForSelector('main[data-liquid=light]')
   await page.waitForFunction(() => waterFrames.filter((f) => f.w === 1920).length >= 5)
+  await page.waitForFunction(() => waterFrames.some(f => f.w === 1920 && f.filled && f.gold > 4))
   const frames = await page.evaluate(() => waterFrames.filter((f) => f.w === 1920))
-  assert(
-    frames.every((f) => f.error === 0 && f.left < 0 && f.right > 0),
-    JSON.stringify(frames),
-  )
+  // Cyan can cross the right side as the two currents mix around SPIN.
+  assert(frames.every((f) => f.error === 0 && f.gold > 4), JSON.stringify(frames))
   assert(new Set(frames.map((f) => f.left + ',' + f.right)).size >= 3, 'Static waterline')
   await page.click('#skip')
   await page.waitForSelector('#spin:enabled')
+  await page.waitForFunction(() => !document.querySelector('.deck-water.whirling') && !waterFrames.at(-1).filled)
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), expected)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForFunction(() => waterFrames.at(-1).w < 390)

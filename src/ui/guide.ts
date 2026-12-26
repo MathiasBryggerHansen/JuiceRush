@@ -38,7 +38,8 @@ function board(phase: number, crossings = 2) {
   const cells = rows.map((row, y) => row.map((f, x) => {
     const focus = phase === 1 ? f === 4 : won && y === 1 && f === 2
     const lit = phase === 0 && lines.some((id) => LINES[id][x] === y)
-    return `<span class="${focus ? 'focus-fruit' : lit ? 'on-path' : ''}">${pic(f)}${focus && !won ? '<b>×' + crossings + '</b>' : ''}</span>`
+    const badge = focus && !won ? `<b style="background-position:${(crossings - 1) * 50}% 0">×${crossings}</b>` : ''
+    return `<span class="${focus ? 'focus-fruit' : lit ? 'on-path' : ''}">${pic(f)}${badge}</span>`
   }).join('')).join('')
   return `<div class="rule-board" aria-hidden="true">${cells}
     <svg viewBox="0 0 70 30" fill="none" stroke-width=".58" stroke-linecap="round" stroke-linejoin="round">

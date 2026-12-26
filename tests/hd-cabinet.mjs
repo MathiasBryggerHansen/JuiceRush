@@ -86,6 +86,18 @@ async function checkTanks() {
       'Uneven glass placement in ' + where)
   }
 }
+// Read the strip just above the reels, outside the liquid and reel canvases.
+async function portraitLights() {
+  return page.evaluate(() => {
+    const canvas = document.querySelector('.cabinet-lights')
+    if (!canvas.checkVisibility()) throw new Error('Portrait cabinet lights hidden')
+    const box = canvas.getBoundingClientRect()
+    const top = document.querySelector('#machine').getBoundingClientRect().top
+    const y = Math.round((top - box.top - 3) * canvas.height / box.height)
+    const row = canvas.getContext('2d').getImageData(0, y, canvas.width, 1).data
+    return Array.from(row).filter((_, i) => i % 4 === 3)
+  })
+}
 async function check(mode) {
   await page.waitForSelector('main[data-show="' + mode + '"]')
   if (mode === 'spin') {
@@ -100,8 +112,12 @@ async function check(mode) {
     })
     assert(geometry < 1, 'The liquid layer must fill the portrait controls')
   }
+  const lights = await portraitLights()
   await page.waitForTimeout(mode === 'pump' ? 530 : 1380)
   assert.equal(await page.locator('.screen-cue:visible').count(), 5)
+  const next = await portraitLights()
+  assert(next.some(alpha => alpha > 0), 'Dark portrait frame during ' + mode)
+  assert.notDeepEqual(next, lights, 'Frozen portrait lights during ' + mode)
   await shot(mode)
   for (const [width, height] of [
     [1280, 800],
@@ -142,6 +158,10 @@ try {
   await page.goto(process.argv[2] || server.resolvedUrls.local[0])
   await ready()
   await checkControls()
+  assert(await page.locator('.cabinet-frame').isVisible())
+  const still = await portraitLights()
+  await page.waitForTimeout(140)
+  assert.deepEqual(await portraitLights(), still, 'Reduced motion must keep the cabinet lights still')
   assert.equal(await page.locator('canvas.resting-glass').count(), 2)
   assert.equal(await page.locator('#juice strong').evaluate(el => getComputedStyle(el).backgroundClip), 'text')
   assert.equal(await page.locator('#spin > span').evaluate(el => getComputedStyle(el).backgroundClip), 'text')
@@ -167,6 +187,10 @@ try {
     [2560, 1080],
   ]) {
     await page.setViewportSize({ width, height })
+    const originalLogo = await page.locator('header .logo').evaluate((img) =>
+      img.naturalWidth >= 2172 && img.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    )
+    assert(originalLogo, 'Full-resolution header logo must be visible at ' + width + '×' + height)
     if (width > height) {
       await checkControls()
       const fills = await page.evaluate(() => {
@@ -174,7 +198,9 @@ try {
         const game = getComputedStyle(document.querySelector('#game'))
         const sprite = (id) => getComputedStyle(document.querySelector(id), '::after').content !== 'none'
         return Math.abs(cabinet.width - innerWidth) < 1 && Math.abs(cabinet.height - innerHeight) < 1 &&
-          game.backgroundColor === 'rgb(7, 6, 25)' && sprite('#soak') && sprite('#spin-area')
+          game.backgroundColor === 'rgb(7, 6, 25)' && sprite('#soak') && !sprite('#spin-area') &&
+          document.querySelector('.deck-water.rotor:not([hidden])') !== null &&
+          getComputedStyle(document.querySelector('#spin > span')).opacity === '1'
       })
       assert(fills, 'Cabinet and concept buttons must fill landscape at ' + width + '×' + height)
     }
@@ -284,6 +310,10 @@ try {
     await page.mouse.up()
   }
   await tap('#juice')
+  const previewButton = page.locator('#spin.pump-preview')
+  assert.match(await previewButton.innerText(), /pump preview/i)
+  assert.doesNotMatch(await previewButton.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/)
+  assert.equal(await previewButton.locator('span').evaluate(el => getComputedStyle(el).backgroundClip), 'text')
   await checkControls()
   await tap('.hold')
   await checkControls()

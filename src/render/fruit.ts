@@ -6,6 +6,7 @@ import oranges from '../assets/fruit-oranges.webp'
 import blueberries from '../assets/fruit-blueberries.webp'
 import baskets from '../assets/fruit-baskets.webp'
 import cherries from '../assets/fruit-cherries.webp'
+import crossings from '../assets/crossings.svg'
 import upgradedAtlas from '../assets/fruit-upgrades.webp'
 
 import tier2 from '../assets/fruit-tier2.webp'
@@ -97,7 +98,8 @@ function bakeShadows(rows: Texture[][], bloom = false) {
 }
 
 export async function loadFruitTextures() {
-  const [sources, ...tiers] = await Promise.all([
+  const [badges, sources, ...tiers] = await Promise.all([
+    loadSource(crossings),
     Promise.all(Array.from([...strips, ...grids], async ([fruit, url]) => ({ fruit, source: await loadSource(url) }))),
     ...sheets.map(loadSheet),
   ])
@@ -108,5 +110,6 @@ export async function loadFruitTextures() {
         frame: grids.has(fruit) ? frame(t, t - 1) : new Rectangle((t - 1) * 384, 0, 384, 384),
       })
   }
-  return { tiers, shadows: bakeShadows(tiers), bloom: bakeShadows(tiers, true) }
+  const markers = [0, 1, 2].map(i => new Texture({ source: badges, frame: new Rectangle(i * 256, 0, 256, 192) }))
+  return { tiers, markers, shadows: bakeShadows(tiers), bloom: bakeShadows(tiers, true) }
 }

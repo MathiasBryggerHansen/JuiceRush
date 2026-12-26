@@ -807,9 +807,21 @@ try {
   const use = page.locator('.task').nth(1)
   assert.equal(await use.locator('.next').innerText(), 'Next 3/6')
   assert.match(await text('#markers'), /×3/)
+  // An opaque win screen must cover the entire badge when the crossing changes.
+  const lemon = page.locator('.cell[data-i="3"][data-r="1"]')
+  const triple = await lemon.screenshot()
+  const cover = await page.addStyleTag({
+    content: '#game .screen-cue[hidden] { display:block !important; background:#241541; opacity:1 !important }',
+  })
+  const covered = await lemon.screenshot()
+  assert(!covered.equals(triple))
   await page.locator('.line').nth(1).click()
   assert.equal(await use.locator('.next').innerText(), 'Next 2/6')
   assert.match(await text('#markers'), /×2/)
+  await page.mouse.move(0, 0)
+  assert(covered.equals(await lemon.screenshot()), 'Crossing badge painted over win artwork')
+  await cover.evaluate(style => style.remove())
+  assert(!triple.equals(await lemon.screenshot()), 'Expected the fruit badge to change from ×3 to ×2')
   await page.locator('.line').nth(1).click()
   const bonusPreview = await page.locator('.task').nth(2).locator('.bonus-drops').getAttribute('title')
   await shot('task-crossing')

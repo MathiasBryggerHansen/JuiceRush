@@ -22,6 +22,18 @@ try {
     await page.addInitScript((game) => {
       localStorage.setItem('juice-rush.v1', JSON.stringify(game))
       localStorage.setItem('juice-rush.guide', JSON.stringify({ enabled: false, learned: [] }))
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (when) {
+        if (Math.abs(this.buffer.duration - 6.981) < 0.001) {
+          window.bonus = this
+          window.loops = []
+          new MutationObserver(() => {
+            if (!document.querySelector('main[data-pump-quality]')) window.cleared ??= this.context.currentTime
+          }).observe(document.querySelector('main'), { attributes: true, attributeFilter: ['data-pump-quality'] })
+        }
+        if (window.bonus && this.loop) window.loops.push(when)
+        return start.apply(this, arguments)
+      }
       const fill = CanvasRenderingContext2D.prototype.fillText
       CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
         // A stale 300x150 WebGL viewport left the edges transparent under the pressure gauge.
@@ -50,8 +62,16 @@ try {
       JSON.stringify(samples),
     )
     assert.equal(await page.locator('#gauges').isVisible(), false)
+    await page.waitForFunction(() => window.bonus)
     if (mode === 'light') await page.click('#skip')
     await page.waitForSelector('#spin:enabled')
+    const { loops, cleared } = await page.evaluate(() => ({ loops: window.loops, cleared: window.cleared }))
+    if (mode === 'light') {
+      assert(cleared < loops[0] && loops.length === 2, 'Skip should replace the queued loop immediately')
+    } else {
+      assert.equal(loops.length, 1, 'Pump should keep the scheduled return to waiting music')
+      assert(Math.abs(cleared - loops[0]) < 0.2, 'Pump should clear on the music handoff')
+    }
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), expected)
     assert.deepEqual(errors, [])
     console.log(mode, 'PUMP deck coverage and final game state verified')

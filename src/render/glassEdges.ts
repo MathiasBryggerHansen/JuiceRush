@@ -1,4 +1,3 @@
-import type { SpinPlan } from '../fx/spin'
 import { CabinetLights, deckLights } from './cabinetLights'
 import { GlassWater } from './glassWater'
 import { art, clamp, random, TAU, type Brush } from './panelArt'
@@ -135,7 +134,6 @@ export class RestingGlass {
   private last = -1
   private touch = 0
   private press = performance.now() / 1000 - 2
-  private previousPress = this.press
   private origin = 0.95
   constructor() {
     document.querySelector<HTMLButtonElement>('#spin')!.addEventListener('pointerdown', (e) => {
@@ -149,10 +147,9 @@ export class RestingGlass {
     const rect = this.deck.canvas.getBoundingClientRect()
     this.origin = this.touch && rect.width ? clamp((this.touch - rect.left) / rect.width) : 0.95
     this.touch = 0
-    this.previousPress = this.press
     this.press = performance.now() / 1000
   }
-  flow(phone: boolean, pulse = 0, plan?: SpinPlan, amount = 0, light = false) {
+  flow(phone: boolean, pulse = 0, roll = -1, amount = 0, light = false) {
     const t = performance.now() / 1000
     const age = t - this.press
     const g = this.deck
@@ -162,13 +159,11 @@ export class RestingGlass {
     if (
       !this.water.paint(
         Math.round(width * scale),
-        max(1, Math.round(h * scale)),
-        t - this.previousPress + 0.8,
+        max(1, Math.round(height * scale)),
         age,
         this.origin,
-        pulse,
-        plan,
-        amount,
+        phone,
+        roll,
       )
     ) {
       const img = art('spin-concept')
@@ -179,7 +174,7 @@ export class RestingGlass {
       g.restore()
     }
     deckLights(g, t, age, this.origin, pulse, phone)
-    if (!phone) this.rails.paint(t, age, pulse, Math.max(amount, clamp(1 - age * 1.6)))
+    this.rails.paint(t, age, pulse, Math.max(amount, clamp(1 - age * 1.6)))
   }
   resize(head: DOMRect, deck: DOMRect) {
     for (const [i, box] of [head, deck].entries()) {

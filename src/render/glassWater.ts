@@ -1,4 +1,4 @@
-import { type SpinPlan } from '../fx/spin'
+import vertex from './glassWater.vert?raw'
 import { art } from './panelArt'
 import fragment from './glassWater.frag?raw'
 const dx = 2,
@@ -126,21 +126,9 @@ export function waterline() {
   }
 }
 
-const vertex = `#version 300 es
-layout(location=0) in vec4 orb;
-uniform bool bubbles;
-out vec2 lens;
-out vec2 point;
-flat out vec4 bubbleData;
-void main(){
-  vec2 uv=vec2(gl_VertexID&1,gl_VertexID>>1);
-  lens=2.*uv-1.;
-  bubbleData=bubbles?orb:vec4(0.);
-  point=bubbles?orb.xy+lens*orb.z:uv*vec2(1824.,76.);
-  gl_Position=vec4(point/vec2(912.,-38.)+vec2(-1.,1.),0.,1.);
-}`
+type Hover = { x: number; y: number; power: number }
 
-function compile(gl: WebGL2RenderingContext) {
+function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
   const program = gl.createProgram()!
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertex],
@@ -164,7 +152,10 @@ function compile(gl: WebGL2RenderingContext) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   const clock = gl.getUniformLocation(program, 'clock'),
-    bubbles = gl.getUniformLocation(program, 'bubbles')
+    pressureSource = gl.getUniformLocation(program, 'pump'),
+    cursor = gl.getUniformLocation(program, 'cursor'),
+    deck = gl.getUniformLocation(program, 'deck'),
+    pass = gl.getUniformLocation(program, 'pass')
   const mesh = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh)
   gl.enableVertexAttribArray(0)
@@ -172,18 +163,47 @@ function compile(gl: WebGL2RenderingContext) {
   gl.vertexAttribDivisor(0, 1)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   const sim = waterline()
-  return (t: number, age: number, origin: number, _pulse: number, _plan?: SpinPlan, amount = 0) => {
+  let x = pump.x, strength = 0, last = 0
+  let sx = spin.x, sy = spin.y, hover = 0, angle = 0
+  const particles = (kind: number, count: number) => {
+    gl.uniform1i(pass, kind)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+  }
+  return (age: number, origin: number, portrait: boolean, roll: number, blades: boolean) => {
     const now = performance.now() / 1000
+    const dt = Math.min(.09, now - last)
+    last = now
+    const track = 1 - Math.exp(-18 * dt)
+    const ease = 1 - Math.exp(-11 * dt)
+    x += (pump.x - x) * track
+    sx += (spin.x - sx) * track
+    sy += (spin.y - sy) * track
+    strength += ((roll < 0 ? pump.power : 0) - strength) * ease
+    hover += ((roll < 0 && blades ? spin.power : 0) - hover) * ease
+    angle = (angle + hover * dt * 1.28) % (Math.PI * 2)
+    // Keep the 76-unit simulation at the foot of the deck even when the
+    // controls stack. Correct the icon's aspect separately from the waves.
+    const height = portrait ? 360 : 168
+    const eye = portrait ? 1072 : 1465
+    const aspect = Math.max(portrait ? .4 : .65, gl.drawingBufferWidth / gl.drawingBufferHeight * height / 1824)
+    gl.uniform4f(deck, eye, aspect, 76 - height, Number(blades))
+    gl.uniform2f(pressureSource, x, strength)
+    gl.uniform4f(cursor, 1465 + (sx - eye) * aspect, 76 - (1 - sy) * height, hover, angle)
     const { data, drops, n } = sim(now, age, origin * 1824)
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 1, gl.RGBA, gl.FLOAT, data)
     gl.bufferData(gl.ARRAY_BUFFER, drops, gl.DYNAMIC_DRAW)
-    gl.uniform4f(clock, t, age, amount, now)
-    gl.uniform1i(bubbles, 0)
+    // The animation follows reel progress, including variable-length rolls.
+    const phase = roll < 0 ? 10 : roll * 3.52
+    gl.uniform4f(clock, now, phase, 0, now)
+    gl.uniform1i(pass, 0)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.enable(gl.BLEND)
-    gl.uniform1i(bubbles, 1)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
+    particles(1, n)
+    if (phase < 1.3) particles(2, 710)
+    if (phase > .48 && phase < 3.46) particles(3, 620)
+    if (hover > .01) particles(4, 34)
+    if (strength > .01) particles(5, 64)
     gl.disable(gl.BLEND)
   }
 }
@@ -193,10 +213,42 @@ export class GlassWater {
   private draw?: ReturnType<typeof compile>
   private gl?: WebGL2RenderingContext
   private failed = false
+  private pump = { x: 220, y: .5, power: 0 }
+  private spin = { x: 1600, y: .5, power: 0 }
+  private readonly action: HTMLButtonElement
   constructor(parent: HTMLElement, invalidate: () => void) {
     this.canvas.className = 'deck-water'
     this.canvas.setAttribute('aria-hidden', 'true')
     parent.prepend(this.canvas)
+    const juice = parent.querySelector<HTMLButtonElement>('#juice')!
+    this.action = parent.querySelector<HTMLButtonElement>('#spin')!
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const release = () => {
+      this.pump.power = this.spin.power = 0
+    }
+    const update = (button: HTMLButtonElement, hover: Hover, event: PointerEvent, deck: DOMRect) => {
+      const box = button.getBoundingClientRect()
+      const x = Math.max(box.left, Math.min(box.right, event.clientX))
+      const y = Math.max(box.top, Math.min(box.bottom, event.clientY))
+      const gap = Math.hypot(event.clientX - x, event.clientY - y)
+      const proximity = Math.max(0, 1 - gap / Math.max(1, box.height))
+      hover.power = button.disabled ? 0 : proximity * proximity * (3 - 2 * proximity)
+      if (!hover.power) return
+      hover.x = (1824 * (x - deck.left)) / deck.width
+      hover.y = (y - deck.top) / deck.height
+    }
+    window.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch' || reduce.matches) return release()
+      const deck = parent.getBoundingClientRect()
+      if (!deck.width || !deck.height) return release()
+      update(juice, this.pump, event, deck)
+      update(this.action, this.spin, event, deck)
+    })
+    window.addEventListener('blur', release)
+    document.documentElement.addEventListener('pointerleave', release)
+    reduce.addEventListener('change', release)
+    // Reduced motion still needs a repaint when an alternate label replaces SPIN.
+    new MutationObserver(invalidate).observe(this.action, { childList: true })
     this.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.draw = undefined
@@ -205,7 +257,7 @@ export class GlassWater {
     })
     this.canvas.addEventListener('webglcontextrestored', invalidate)
   }
-  paint(width: number, height: number, ...args: Parameters<ReturnType<typeof compile>>) {
+  paint(width: number, height: number, age: number, origin: number, portrait: boolean, roll: number) {
     if (this.failed || !art('spin-concept').naturalWidth) return false
     if (!this.gl) {
       this.gl =
@@ -219,7 +271,7 @@ export class GlassWater {
     if (this.gl.isContextLost()) return false
     if (!this.draw) {
       try {
-        this.draw = compile(this.gl)
+        this.draw = compile(this.gl, this.pump, this.spin)
       } catch (e) {
         console.warn('Using canvas water', e)
         this.failed = true
@@ -229,7 +281,10 @@ export class GlassWater {
     if (this.canvas.width !== width) this.canvas.width = width
     if (this.canvas.height !== height) this.canvas.height = height
     this.canvas.hidden = false
-    this.draw(...args)
+    const blades = roll >= 0 || this.action.matches(':not(.alt, .free-spin, .pump-preview):has(.icon.spin)')
+    this.canvas.classList.toggle('rotor', blades)
+    this.canvas.classList.toggle('whirling', roll >= 0)
+    this.draw(age, origin, portrait, roll, blades)
     return true
   }
 }

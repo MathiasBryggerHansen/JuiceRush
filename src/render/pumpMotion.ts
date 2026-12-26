@@ -303,6 +303,12 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
       }
     }
 
+    // Let the upgraded fruit answer the melody without replaying the tier impacts.
+    let accent = 0
+    if (t >= seq.finish && t < seq.drain) {
+      for (const [at, strength] of seq.bonus.accents ?? [])
+        accent = max(accent, strength * bell((t - seq.finish - at) / 0.085))
+    }
     const carriers: number[][] = []
     for (let i = 0; i < seq.rows.length; i++) {
       const age = hitAge[i]
@@ -317,7 +323,7 @@ export function pumpMotion(seq: PumpPlan, gpu = false) {
       const next = seq.hits[i].find((h) => h > t) ?? 99
       const r =
         56 +
-        (48 + 16 * power - 14 * tension) * k +
+        (48 + 16 * power - 14 * tension + 5 * accent) * k +
         k * (8 * bell((next - t - 0.11) / 0.12) + 2.36 * sin(4 * t + i) + 8 * bell((age - 0.08) / 0.094))
       if (age > 0 && age < 0.85) {
         const q = age / 0.85

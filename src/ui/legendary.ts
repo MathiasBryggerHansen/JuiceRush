@@ -35,7 +35,8 @@ export function legendaryLayout() {
     <div id="fixed-stake"></div>
   </div>`,
   )
-  el('#game').insertAdjacentHTML('beforeend', '<div id="markers" aria-hidden="true"></div>')
+  // Pixi draws the badges. Keep their descriptions available to the fruit buttons.
+  el('#board').insertAdjacentHTML('afterend', '<div id="markers" hidden></div>')
 }
 
 function targets(o: Offer) {
@@ -71,7 +72,11 @@ export function showCrossings(g: Game, targets: number[], landed?: number[], rol
     cell.classList.toggle('wanted', !!landed && weight > 0)
     cell.classList.toggle('secured', weight > 0 && settled)
     if (settled && weight) for (const fruit of collected) values[fruit] += weight
-    if (weight > 1) markers.push(`<b style="grid-area:${row + 1}/${i + 1}">×${weight}</b>`)
+    if (weight > 1) {
+      const id = `crossing-${i}-${row}`
+      cell.setAttribute('aria-describedby', id)
+      markers.push(`<span id="${id}" data-i="${i}" data-r="${row}" data-weight="${weight}">Selected lines ×${weight}</span>`)
+    } else cell.removeAttribute('aria-describedby')
   })
   el('#markers').innerHTML = markers.join('')
   return values

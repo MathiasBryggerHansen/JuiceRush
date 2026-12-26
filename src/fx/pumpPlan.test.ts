@@ -1,18 +1,34 @@
 import { expect, it } from 'vitest'
+import { arrangements, bonusTiming, cueTiming } from '../audio/timing'
 import { createGame, juiceWheel, slot } from '../engine/game'
 import { pumpMotion } from '../render/pumpMotion'
 import { planPump } from './pumpPlan'
 
 const palette = ['#fa0', '#f60', '#a5f', '#f04', '#af0', '#08f']
 
-function setup(balances: number[], beat = 0.48) {
+function setup(balances: number[], beat = 0.48, bonus = bonusTiming(1)) {
   const game = createGame(52)
   game.juice = balances
   const before = game.wheels[2]
   const moves = juiceWheel(game, 2)
-  const plan = planPump(before, moves, beat, palette, 123)
+  const plan = planPump(before, moves, beat, bonus, palette, 123)
   return { plan, wheel: game.wheels[2], moves }
 }
+
+it.each(arrangements.map((_, i) => i + 1))('matches the rise and bonus handoff on track %i', (track) => {
+  const beat = cueTiming(track, 'rise').beat
+  const bonus = bonusTiming(track)
+  for (const balances of [[0, 0, 30, 0, 0, 0], [130, 112, 123, 128, 124, 115]]) {
+    const { plan } = setup(balances, beat, bonus)
+    for (const hit of plan.hits.flat()) {
+      const beatsLeft = (plan.finish - hit) / beat
+      expect(beatsLeft).toBeCloseTo(Math.round(beatsLeft))
+    }
+    expect(plan.duration - plan.finish).toBeCloseTo(bonus.firstBeat + bonus.handoff * bonus.beat)
+    // The glass shader takes 1.03 seconds to fade completely after drain.
+    expect(plan.duration - plan.drain).toBeGreaterThan(1.03)
+  }
+})
 
 it('reveals exactly the tiers purchased and shows the actual juice savings', () => {
   const { plan, wheel, moves } = setup([130, 112, 123, 128, 124, 115])
@@ -43,6 +59,17 @@ it('keeps the same fruit in both quality modes when only one row upgrades', () =
   expect(light.slice(-7)).toEqual(rich.slice(-7))
   expect(light.at(-1)).toBe(0)
   expect(rich.every(Number.isFinite)).toBe(true)
+})
+
+it('pulses the upgraded fruit on a recorded accent without adding a tier', () => {
+  const { plan } = setup([0, 0, 30, 0, 0, 0])
+  const radius = (accents: number[][]) => {
+    const motion = pumpMotion({ ...plan, bonus: { ...plan.bonus, accents } }, true)
+    const state = motion.show(plan.finish + 2.1)
+    expect(state.levels).toEqual([1])
+    return motion.particles(state, true).at(-5)!
+  }
+  expect(radius([[2.1, 1]]) - radius([])).toBeCloseTo(5)
 })
 
 it('lengthens the tier build for slower beats and higher upgrades', () => {

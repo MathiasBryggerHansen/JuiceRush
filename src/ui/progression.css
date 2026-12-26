@@ -281,15 +281,15 @@
 #boost-notice span {
   color: #b6faff;
 }
-/* Crossfade the title and reward together, including when a dialog pauses them. */
-main:has(#boost-notice) .title-art,
+/* Fade the lettering with the reward, keeping the sunset behind both. */
+main:has(#boost-notice) .title-art > :is(.logo, .reel-light),
 #boost-notice {
   animation: boost-notice 5s forwards;
 }
-main:has(#boost-notice) .title-art {
+main:has(#boost-notice) .title-art > :is(.logo, .reel-light) {
   animation-name: title-return;
 }
-body:has(#modal[open]) :is(.title-art, #boost-notice) {
+body:has(#modal[open]) :is(.logo, .reel-light, #boost-notice) {
   animation-play-state: paused;
 }
 @keyframes boost-notice {

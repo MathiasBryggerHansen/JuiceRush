@@ -313,6 +313,7 @@ export class Displays {
   private triedWaves = false
   private harvest: { row: number; ink: string }[] = []
   private tankCenters: { x: number; y: number }[] = []
+  private logoWidth = 0
   private rolling = new Set<number>()
   private protectedTargets = false
   private prize = document.querySelector<HTMLElement>('#win-payout')!
@@ -367,7 +368,10 @@ export class Displays {
       art(sides[this.theme])
   }
   idle(time: number) {
-    if (!this.mode && !document.hidden) this.resting.paint(time, this.portrait.matches, this.reduce.matches)
+    if (document.hidden) return
+    if (!this.mode) this.resting.paint(time, this.portrait.matches, this.reduce.matches)
+    else if (this.portrait.matches && !this.root.dataset.liquid && !this.reduce.matches)
+      this.resting.rails.paint(performance.now() / 1000, Infinity, heartbeat(time), 0.65)
   }
   tap() {
     this.resting.tap()
@@ -386,8 +390,11 @@ export class Displays {
     this.protectedTargets = !document.querySelector<HTMLElement>('#legendary')!.hidden
     const right = box(this.protectedTargets ? '#legendary' : '#tasks')
     const deck = box('#controls')
+    this.logoWidth = box('.logo').width / head.width
     this.resting.resize(head, deck)
-    const cabinetWidth = box('main').width
+    const cabinet = box('main')
+    const cabinetWidth = cabinet.width
+    this.resting.rails.resize(cabinet, phone ? [head, left, box('#machine'), right, deck] : undefined, board)
     const radius = (j: number) => cabinetWidth * (phone ? 0.031 : j === 0 ? 0.0163 : 0.0192)
     Object.assign(this.prize.style, {
       left: deck.left - origin.left + 'px',
@@ -907,7 +914,7 @@ export class Displays {
       g.restore()
     }
     top.draw(fade, (g, w, h) => {
-      if (simple) sheen(g, w, h, time, age)
+      if (simple || phone) sheen(g, w * this.logoWidth, h * (phone ? 0.29 : 0.5), time, age)
       // The glass is transparent so the live logo and score stay in view.
       flare(g, w / 2, h * 0.58, h * 1.44, ink, 0.075 + 0.18 * pulse)
       if (chain && !simple) tide(g, w, h * 0.28, h * 0.72, 0.17 * frame.win)
@@ -933,7 +940,7 @@ export class Displays {
     const base = this.resting.deck
     base.clearRect(0, 0, base.canvas.width, base.canvas.height)
     const swell = payout === undefined ? fade : fade * clamp(1 - payout * 3)
-    this.resting.flow(phone, pulse, this.plan, swell * 0.48, atlas.mode === 'light')
+    this.resting.flow(phone, pulse, payout === undefined ? roll : -1, swell * 0.48, atlas.mode === 'light')
     deck.draw(fade, (g, w, h) => {
       if (plain && chain) {
         const transition = payout === undefined ? 0 : clamp(payout * 5)

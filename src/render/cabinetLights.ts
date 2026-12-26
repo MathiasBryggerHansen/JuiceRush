@@ -1,4 +1,4 @@
-import { clamp, TAU, type Brush } from './panelArt'
+import { art, clamp, TAU, type Brush } from './panelArt'
 
 const cyan = '#0ab9ff',
   pink = '#ff077c',
@@ -56,20 +56,105 @@ export function deckLights(g: Brush, t: number, age: number, origin: number, pul
 export class CabinetLights {
   private canvas = document.createElement('canvas')
   private g = this.canvas.getContext('2d')!
+  private frame = document.createElement('canvas')
+  private portrait?: { main: DOMRect; panels: DOMRect[]; board: DOMRect }
   private landings = Array(7).fill(-Infinity)
   constructor() {
+    const main = document.querySelector('main')!
+    this.frame.className = 'cabinet-frame'
+    this.frame.setAttribute('aria-hidden', 'true')
+    main.prepend(this.frame)
+    art('spin-concept').addEventListener('load', () => this.drawFrame())
     const node = this.canvas
     node.width = 1240
     node.height = 563
     node.className = 'cabinet-lights'
     node.setAttribute('aria-hidden', 'true')
-    document.querySelector('main')!.append(node)
+    main.append(node)
+  }
+  resize(main: DOMRect, panels: DOMRect[] | undefined, board: DOMRect) {
+    const local = (r: DOMRect) => new DOMRect(r.x - main.x, r.y - main.y, r.width, r.height)
+    this.portrait = panels && { main, panels: panels.map(local), board: local(board) }
+    const scale = Math.min(devicePixelRatio, 2, 1440 / main.height)
+    const w = panels ? Math.max(1, Math.round(main.width * scale)) : 1240
+    const h = panels ? Math.max(1, Math.round(main.height * scale)) : 563
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w
+      this.canvas.height = h
+    }
+    if (panels) {
+      this.g.setTransform(w / main.width, 0, 0, h / main.height, 0, 0)
+      this.drawFrame()
+    }
+  }
+  // Stretch only the straight edges of the original marquee. The four corners
+  // stay round even when the warning strip shortens the tank panel.
+  private drawFrame() {
+    const img = art('spin-concept')
+    if (!this.portrait || !img.naturalWidth) return
+    const g = this.frame.getContext('2d')!
+    if (this.frame.width !== this.canvas.width) this.frame.width = this.canvas.width
+    if (this.frame.height !== this.canvas.height) this.frame.height = this.canvas.height
+    g.setTransform(this.g.getTransform())
+    const { main, panels } = this.portrait
+    g.clearRect(0, 0, main.width, main.height)
+    const sx = panels[0].left / 19
+    const sy = Math.min(sx, (panels[2].top - panels[1].bottom) / 30)
+    const u = [0, 51, 1811, 1862]
+    const v = [0, 51, 100, 151]
+    for (const r of panels) {
+      const x = [r.left - 19 * sx, r.left + 32 * sx, r.right - 32 * sx, r.right + 19 * sx]
+      const y = [r.top - 14 * sy, r.top + 37 * sy, r.bottom - 37 * sy, r.bottom + 14 * sy]
+      g.save()
+      g.beginPath()
+      g.roundRect(x[0], y[0], x[3] - x[0], y[3] - y[0], { x: 39 * sx, y: 39 * sy })
+      g.clip()
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          if (i === 1 && j === 1) continue
+          g.drawImage(
+            img,
+            u[i], v[j], u[i + 1] - u[i], v[j + 1] - v[j],
+            x[i], y[j], x[i + 1] - x[i], y[j + 1] - y[j],
+          )
+        }
+      }
+      g.restore()
+    }
   }
   land(i: number) {
     this.landings[i] = performance.now() / 1000
   }
   paint(t: number, age: number, pulse: number, energy: number) {
     const g = this.g
+    if (this.portrait) {
+      const { main, panels, board } = this.portrait
+      const unit = board.width / 390
+      g.clearRect(0, 0, main.width, main.height)
+      g.globalCompositeOperation = 'lighter'
+      for (const [i, r] of panels.entries()) {
+        const phase = t * 1.8 + i * 1.7
+        const x = r.x + r.width * (0.5 + 0.41 * sin(phase))
+        const power = 0.34 + 0.16 * cos(phase) + energy * (0.42 + pulse * 0.42)
+        light(g, x, r.y - 3 * unit, 92 * unit, 10 * unit, i % 2 ? cyan : pink, power)
+        light(g, r.right - x + r.left, r.bottom + 3 * unit, 84 * unit, 9 * unit, cyan, power)
+        for (const side of [-1, 1]) {
+          const edge = (side < 0 ? r.left : r.right) + side * 3 * unit
+          const y = r.y + r.height * (0.5 + side * 0.33 * cos(phase))
+          light(g, edge, y, 9 * unit, r.height * 0.46, side < 0 ? cyan : pink, power)
+        }
+      }
+      const reels = panels[2]
+      for (let i = 0; i < 7; i++) {
+        const x = board.x + (i + 0.5) * board.width / 7
+        const hit = peak((t - this.landings[i]) / 0.117)
+        const sweep = peak((age - 0.2 - i * 0.088) / 0.15)
+        for (const y of [reels.y + 4 * unit, reels.bottom - 3 * unit])
+          light(g, x, y, 65 * unit, 18 * unit, cyan, hit + sweep * 0.93 + energy * 0.3 * pulse)
+        light(g, x, board.bottom, 44 * unit, 24 * unit, cyan, hit * 0.85)
+      }
+      return
+    }
     g.setTransform(this.canvas.width / 1862, 0, 0, this.canvas.height / 845, 0, 0)
     g.clearRect(0, 0, 1862, 845)
     g.globalCompositeOperation = 'lighter'

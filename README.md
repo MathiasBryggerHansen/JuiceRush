@@ -222,6 +222,8 @@ If the last moving wheel can still decide the challenge and you need just one fr
 
 Starting a spin or pumping juice fades the opening melody out over two seconds. A spin started during the opening uses a percussion track. Later spins use full-band builds. Each cue starts at the offset that puts its downbeat on the final landing. Skip fades the build and lets the opening fade finish.
 
+In the full Pump animation, tier upgrades land on the beat of the rise cue. The final upgrade starts the bonus melody. The fruit pulse with its accents and return to the reel as the glass drains, finishing when the waiting loop takes over.
+
 On a Legendary win, the drum roll and victory music overlap on the same recorded downbeat. The lights accent every other beat, with alternating bulbs answering on the offbeats. After two bars, the reels highlight any additional winning lines while the cabinet keeps pulsing. Track 1 blends into the waiting loop during the final bar. Tracks 2–5 play at least four full bars and overlap the next chord with the matching A minor chord in the waiting loop.
 
 | Levels | Victory downbeat in source | Four bars | Extended spin |

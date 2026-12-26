@@ -163,8 +163,9 @@ try {
   for (const direction of [-1, 1]) {
     await page.waitForFunction((sign) => {
       const cell = document.querySelector('.cell.secured[data-i="1"][data-r="1"]')
-      const ringY = parseFloat(getComputedStyle(cell, '::before').top)
-      return sign * (ringY - cell.getBoundingClientRect().height / 2) > 1
+      const fruitY = parseFloat(cell.style.getPropertyValue('--fruit-dy'))
+      const ringY = parseFloat(getComputedStyle(cell, '::before').translate.split(' ')[1])
+      return sign * fruitY > 1 && Math.abs(ringY - fruitY) < 0.001
     }, direction, { timeout: 3000 })
   }
   await page.evaluate(() => {

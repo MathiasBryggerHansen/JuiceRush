@@ -1,5 +1,5 @@
-/* Spin Concept uses a 1862 x 845 source. Only show the chrome between
-   apertures. Game counters, reel symbols, text and hit regions stay live. */
+/* Keep the 1862 x 845 artwork continuous behind the rounded panels.
+   Rectangular cutouts expose the dark backdrop at the corners. */
 #game {
   background: #070619;
   --concept: url('../assets/hd/spin-concept.webp');
@@ -9,6 +9,39 @@
     inset 0 0 0 1px #bc98ff6b,
     inset 0 0 1cqw #4c0dbb45;
 }
+/* Cover the small printed wordmark behind the full-resolution logo.
+   Blend into the sunset at the sides and keep the reflection below. */
+#game main:not(.legend-win) header .title-art::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 27cqw;
+  height: min(14.72cqh, 7.3cqw);
+  background: linear-gradient(
+    transparent, #100438 2.5%, #390956 24%, #e72082 52%, #ff70b3 65%,
+    #380a63 67%, #15052f 87%, transparent 92%
+  );
+  mask-image: linear-gradient(90deg, transparent, black 4% 96%, transparent);
+}
+#game #run-level > em,
+#game #run-level > span,
+#game #run-level > small:not(.done) {
+  color: #daf4ff;
+  font-style: italic;
+}
+#game #run-level > .spins-left {
+  font-style: italic;
+}
+#game #run-level > small {
+  text-transform: uppercase;
+}
+#game main #console > :is(#tanks, #tasks),
+#game main:not([data-show]) #console > :is(#tanks, #tasks) {
+  background: linear-gradient(145deg, #09112d, #05041a 25%, #030414 85%, #090f28);
+}
 @media (orientation: landscape) {
   #game main::after {
     content: '';
@@ -17,44 +50,7 @@
     z-index: -1;
     pointer-events: none;
     background: var(--concept) center / 100% 100% no-repeat;
-    clip-path: polygon(
-      evenodd,
-      0 0,
-      100% 0,
-      100% 96%,
-      0 96%,
-      0 0,
-      1.15% 1.8%,
-      98.8% 1.8%,
-      98.8% 16%,
-      1.15% 16%,
-      1.15% 1.8%,
-      0 0,
-      1.55% 20.25%,
-      23% 20.25%,
-      23% 71.3%,
-      1.55% 71.3%,
-      1.55% 20.25%,
-      0 0,
-      25.55% 23.95%,
-      74.6% 23.95%,
-      74.6% 70.7%,
-      25.55% 70.7%,
-      25.55% 23.95%,
-      0 0,
-      77% 20.25%,
-      98.6% 20.25%,
-      98.6% 71.3%,
-      77% 71.3%,
-      77% 20.25%,
-      0 0,
-      1.1% 75%,
-      98.9% 75%,
-      98.9% 94.4%,
-      1.1% 94.4%,
-      1.1% 75%,
-      0 0
-    );
+    clip-path: inset(0 0 4%);
   }
   #game header {
     background: #07051c;
@@ -82,9 +78,6 @@
     top: 50%;
     transform: translateY(-50%);
   }
-  #game main:not(.legend-win) header .logo {
-    opacity: 0;
-  }
   #game header .title-art {
     width: min(25.5cqw, 54cqh);
   }
@@ -110,31 +103,23 @@
   #game #run-level > .spins-left {
     font-size: 1.13em;
   }
-  #game #run-level > em,
-  #game #run-level > span,
-  #game #run-level > small:not(.done) {
-    color: #daf4ff;
-    font-style: italic;
-  }
   #game #run-level > b,
   #game #run-level > em,
   #game #run-level .level-meter {
     left: 2.9%;
   }
-  #game #run-level > .spins-left {
-    font-style: italic;
-  }
   #game #run-level > small {
     font-size: 0.92em;
-    text-transform: uppercase;
+  }
+  #game #run-level > small.done {
+    font-size: 0.8em;
   }
   #game #run-level > small i::after {
     font-size: 0.72em;
   }
   #game header nav {
-    width: 13%;
     right: 1.9%;
-    top: 36%;
+    top: 38%;
   }
   #game #paytable span {
     color: #ffeb65;
@@ -155,10 +140,6 @@
     box-shadow:
       inset 0 0 0 1px #81baff91,
       inset 0 0 1.2cqw #0d65cc47;
-  }
-  #game main #console > :is(#tanks, #tasks),
-  #game main:not([data-show]) #console > :is(#tanks, #tasks) {
-    background: linear-gradient(145deg, #09112d, #05041a 25%, #030414 85%, #090f28);
   }
   #game #console > :is(#tasks, #legendary) {
     left: 76.7%;
@@ -487,9 +468,138 @@
     top: 25%;
     padding-left: 1cqw;
   }
-  #game header {
-    background-size: 400% 100%;
-    background-position: 27% 50%;
+  /* A challenge adds a second line beside the Spin lettering. */
+  #game main:not(.betting) #console #spin-area:has(small + small)::after {
+    width: 52%;
+    height: 57%;
+    top: 17%;
+  }
+  #game main:not(.betting) #console #spin:has(.icon.spin):has(small + small) {
+    padding-left: 55%;
+    gap: 0.4cqw;
+  }
+  #game main:not(.betting) #console #spin:has(.icon.spin):has(small + small) > span {
+    position: absolute;
+  }
+  #game main {
+    background: #070619;
+  }
+  #game main #console > :is(#tanks, #tasks, #machine, #legendary, #controls) {
+    box-shadow: inset 0 0 0 1px #98baff78, inset 0 0 3cqw #274ac447;
+  }
+  #game main header {
+    background: #07051c;
+    box-shadow: inset 0 0 0 1px #bc98ff6b, inset 0 0 3cqw #4c0dbb45;
+  }
+  /* Match the live logo's center to the specular highlights in logoShine. */
+  #game main:not(.legend-win) header .title-art {
+    width: 50%;
+    top: 29%;
+    z-index: -2;
+  }
+  #game main:not(.legend-win) header .title-art::after {
+    width: 110%;
+    height: auto;
+    aspect-ratio: 502 / 124;
+  }
+  #game main:not(.legend-win) header .title-art::before {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 50% auto auto -50%;
+    transform: translateY(-50%);
+    width: 200%;
+    aspect-ratio: 912 / 124;
+    background: var(--concept) 50% 1.8% / 204.167% auto no-repeat;
+    mask-image:
+      linear-gradient(90deg, transparent 6%, #0009 16%, black 24% 75%, transparent 90%),
+      linear-gradient(transparent, black 10% 82%, transparent),
+      linear-gradient(0deg, transparent 33%, black 46%),
+      linear-gradient(90deg, transparent 10%, black 13%);
+    mask-composite: intersect, intersect, add;
+  }
+  #game #run-level > .spins-left,
+  #game #run-level > em,
+  #game #run-level > span,
+  #game #run-level > small {
+    font-style: italic;
+    text-shadow: 0 1px 3px #03031c, 0 0 0.35em #03031c;
+  }
+  #game #run-level > b {
+    top: 6%;
+  }
+  #game #run-level > .spins-left {
+    top: 38%;
+    font-size: min(1.22em, 1.94cqh);
+  }
+  #game #run-level > .surplus {
+    top: 49%;
+  }
+  #game header nav {
+    top: 33%;
+    background: radial-gradient(ellipse, #07051cda, transparent 72%);
+  }
+  #game header nav .icon {
+    filter: drop-shadow(0 1px 2px #03031c);
+  }
+  #game #score button span {
+    color: #d6cbff;
+  }
+  #game #tanks .tank .glass {
+    height: 2cqw;
+    box-shadow: inset 0 0 0 1px #8f99d86b, inset 0 1px 3px #020111;
+    background: linear-gradient(#080827, #222042);
+  }
+  #game #tanks .tank + .tank {
+    background: linear-gradient(transparent, #879eef50, transparent) left center / 1px 85% no-repeat;
+  }
+  #game main #console #machine {
+    background: #050519;
+  }
+  #game #machine .reel-rail {
+    left: 5%;
+    width: 90%;
+  }
+  #game #machine #holds {
+    overflow: hidden;
+    border-radius: 0 0 2cqw 2cqw;
+  }
+  #game #machine #holds .hold .icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+  }
+  #game main:not(.betting) #console #controls {
+    background:
+      radial-gradient(ellipse at 2% 110%, #005fa7, transparent 39%),
+      radial-gradient(ellipse at 99% 117%, #a70764, transparent 42%),
+      linear-gradient(105deg, #001237, #06051b 29%, #110422 69%, #340223);
+    box-shadow: inset 0 0 0 1px #91caff99, inset 0 -1cqw 3cqw #6018ce88;
+  }
+  #game main footer {
+    background: transparent;
+  }
+  @media (min-aspect-ratio: 2/3) {
+    #game #console #deck {
+      padding-block: 0.3cqh;
+    }
+    #game #deck h3 {
+      font-size: 1.86cqh;
+    }
+    #game #lines > div, #game #cost > div {
+      height: 4cqh;
+      font-size: 1.66cqh;
+    }
+    #game #cost > div span, #game #cost .droplet {
+      font-size: 1.7cqh;
+    }
+  }
+  #game .cabinet-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
 }
 #game .deck-water {
@@ -497,7 +607,7 @@
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 45.15%;
+  height: 100%;
   z-index: -1;
   pointer-events: none;
 }
@@ -513,29 +623,65 @@
   height: 100%;
   pointer-events: none;
 }
-#game .betting .deck-water,
-#game main[data-show]:not([data-liquid]) :is(.deck-water, .cabinet-lights) {
+#game main[data-show]:not([data-liquid]) .deck-water {
   visibility: hidden;
 }
-@media (orientation: portrait) {
-  #game .deck-water {
-    height: 21.22%;
+/* In WebGL the moving gold rotor replaces the arrows baked into the
+   concept sprite. Keep the sprite as the fallback during context loss. */
+#game #controls .deck-water.whirling {
+  z-index: 3;
+}
+#game main:not(.betting) #controls:has(.deck-water.rotor:not([hidden])) #spin-area:has(.icon.spin)::after {
+  content: none;
+}
+#game main:not(.betting) #controls:has(.deck-water.rotor:not([hidden])) #spin:not(.alt, .free-spin, .pump-preview):has(.icon.spin) > span {
+  opacity: 1;
+  position: absolute;
+  left: 60%;
+  top: 33%;
+  transform: translate(-50%, -50%) skewX(-9deg) scaleX(1.09);
+  font: italic 900 min(4cqw, 8.6cqh) / 1 Exo, sans-serif;
+  pointer-events: none;
+  & .icon { display: none; }
+  @media (orientation: portrait) {
+    left: 47%;
+    top: 40%;
+    font-size: min(8.35cqw, 4.65cqh);
   }
-  #game .cabinet-lights {
-    display: none;
+}
+/* Keep the price and the challenge consequence together below the rotor. */
+#game main:not(.betting) #console #controls:has(.deck-water.rotor:not([hidden])) #spin:has(.icon.spin):has(small + small) {
+  flex-direction: row;
+  padding: 0;
+  gap: 0;
+  & > small {
+    position: relative;
+    top: 14%;
+    font: italic 900 min(1.08cqw, 2.25cqh) / 1 Exo, sans-serif;
+    white-space: nowrap;
+    padding: 0;
+  }
+  & > small + small::before {
+    content: '·';
+    margin-inline: .35em;
+  }
+  @media (orientation: portrait) {
+    & > span {
+      top: 32%;
+      font-size: min(7.25cqw, 4cqh);
+    }
+    & > small {
+      font-size: min(2.5cqw, 1.3cqh);
+    }
   }
 }
 @media (orientation: landscape) {
-  #game #machine .reel-rail {
-    color: #00dfff;
-    box-shadow: 0 0 0.58cqw #0085ff8c;
-    background: linear-gradient(#050519, #43ddff 40%, white 50%, #0095ff 60%, #030525);
+  #game main:not(.betting) #console #controls:has(.deck-water.rotor:not([hidden])) #spin:has(.icon.spin) > small:only-of-type {
+    left: 24%;
   }
-  #game #machine #holds .hold {
-    font-style: normal;
-  }
-  #game #deck #cost h3 {
-    color: white;
+  #game .cabinet-frame,
+  #game main[data-show]:not([data-liquid]) .cabinet-lights {
+    display: none;
   }
   #game main:not(.betting) #console #controls #spin:has(.icon.spin) small:only-of-type {
     top: 59.5%;
@@ -559,46 +705,57 @@
   #game #tasks h2 {
     font-size: min(1.51cqw, 3.25cqh);
   }
-  #game #machine #holds .hold:disabled {
-    opacity: 0.55;
-  }
-  #game #machine #holds .hold:not([aria-pressed='true']) {
-    background: #060618;
-  }
-  #game #board {
-    background: #040211;
-  }
-  #game #board .reel::before {
-    background: radial-gradient(ellipse at center, #0d0840, #06041c 63%, #040211);
-  }
-  #game #board .reel + .reel::after {
-    width: max(1px, 0.12cqw);
-    background: linear-gradient(90deg, #342d4e, #180e21);
-  }
-  #game #reel-glass {
-    opacity: 0.14;
-  }
+}
+#game #machine .reel-rail {
+  color: #00dfff;
+  box-shadow: 0 0 0.58cqw #0085ff8c;
+  background: linear-gradient(#050519, #43ddff 40%, white 50%, #0095ff 60%, #030525);
+}
+#game #machine #holds .hold {
+  font-style: normal;
+}
+#game #deck #cost h3 {
+  color: white;
 }
 
+#game #machine #holds .hold:disabled {
+  opacity: 0.55;
+}
+#game #machine #holds .hold:not([aria-pressed='true']) {
+  background: #060618;
+}
+#game #board {
+  background: #040211;
+}
+#game #board .reel::before {
+  background: radial-gradient(ellipse at center, #0d0840, #06041c 63%, #040211);
+}
+#game #board .reel + .reel::after {
+  width: max(1px, 0.12cqw);
+  background: linear-gradient(90deg, #342d4e, #180e21);
+}
+#game #reel-glass {
+  opacity: 0.14;
+}
+#game main:not(.betting) #spin-area::before {
+  display: none;
+}
+#game main:not(.betting) #soak:has(#juice)::after {
+  mask-image:
+    linear-gradient(transparent, black 16% 85%, transparent 98%),
+    linear-gradient(90deg, transparent, black 6% 91%, transparent),
+    radial-gradient(ellipse 4% 12% at 87% 98%, transparent 60%, black),
+    radial-gradient(ellipse 3% 7% at 15% 100%, transparent 50%, black);
+  mask-composite: intersect, intersect, intersect;
+}
+#game main:not(.betting) #spin-area:has(#spin)::after {
+  mask-image:
+    linear-gradient(transparent, black 16% 90%, transparent),
+    linear-gradient(90deg, transparent, black 6% 83%, transparent 98%),
+    radial-gradient(ellipse 9% 29% at 95% 95%, transparent 42%, black 98%);
+  mask-composite: intersect, intersect;
+}
 @media (orientation: landscape) {
-  #game main:not(.betting) #spin-area::before {
-    display: none;
-  }
-  #game main:not(.betting) #soak:has(#juice)::after {
-    mask-image:
-      linear-gradient(transparent, black 16% 85%, transparent 98%),
-      linear-gradient(90deg, transparent, black 6% 91%, transparent),
-      radial-gradient(ellipse 4% 12% at 87% 98%, transparent 60%, black),
-      radial-gradient(ellipse 3% 7% at 15% 100%, transparent 50%, black);
-    mask-composite: intersect, intersect, intersect;
-  }
-  #game main:not(.betting) #spin-area:has(#spin)::after {
-    mask-image:
-      linear-gradient(transparent, black 16% 90%, transparent),
-      linear-gradient(90deg, transparent, black 6% 83%, transparent 98%),
-      radial-gradient(ellipse 9% 29% at 95% 95%, transparent 42%, black 98%);
-    mask-composite: intersect, intersect;
-  }
   #game main[data-liquid] header :is(#run-level, #score, nav) {
     opacity: var(--reading, 1);
   }

@@ -38,10 +38,23 @@
 #cost > div span {
   gap: 0.1em;
 }
-.reel[data-upgrade]:not([data-upgrade='']) {
-  box-shadow: inset 0 0 0.58em #ffd36199;
-  outline: 1px solid #ffc550;
-  border-radius: 6%;
+/* Stretch only the rails. Keep the four corner caps square on tall reels. */
+.reel.upgraded::before {
+  border-image: url('../assets/cabinet/reel-upgrade.png') 16% / max(5px, 0.68cqw);
+}
+@media (orientation: portrait) {
+  .reel.upgraded::before {
+    border-image-width: max(5px, 1.3cqw);
+  }
+}
+.gauge.upgraded .rank {
+  margin: 0 0.44cqw 0.6cqw 0;
+}
+#game #board:has(.reel.upgraded:first-child) {
+  border-top-left-radius: 0.45cqw;
+}
+#game #board:has(.reel.upgraded:last-child) {
+  border-top-right-radius: 0.45cqw;
 }
 #modal .forge strong {
   display: flex;

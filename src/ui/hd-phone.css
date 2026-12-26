@@ -110,6 +110,7 @@
     inset: 30% 1.2% auto auto;
     width: 25%;
     height: 23%;
+    gap: 0;
     justify-content: space-between;
   }
   #game header nav button,
@@ -118,10 +119,10 @@
     font-size: 3cqw;
   }
   #game header nav .icon {
-    font-size: 4.7cqw;
+    font-size: min(4.7cqw, 2.4cqh);
   }
-  #game #paytable .icon {
-    display: block;
+  #game #paytable .treasure {
+    width: min(92%, 3.6cqh);
   }
   #game #paytable span {
     display: none;

@@ -100,6 +100,9 @@ export class Stage {
   })
   // New upgrade meshes must stay below the gleam and Wild copy overlays.
   private upgrades = new Upgrades(this.window.addChild(new Container()))
+  // Above the fruit and their upgrades, below gleams, paylines and every win effect.
+  private badges = this.window.addChild(new Container<Sprite>())
+  private markers = document.querySelector('#markers')!.getElementsByTagName('span')
   private tanks = colors.map((color) => {
     const sprite = new Sprite(Texture.WHITE)
     const fluid = shader('glass-ripple', liquid, color)
@@ -198,6 +201,7 @@ export class Stage {
       this.alignLegendaryRings()
       if (this.line !== -1) this.drawBeam()
       this.upgrades.update()
+      this.updateBadges()
       this.updateShadows()
       // All three lighting layers keep the same clock when the render rate changes.
       const legendary = !!this.game.last?.offer && !this.reduceMotion.matches
@@ -299,7 +303,7 @@ export class Stage {
     this.sky.height = h
     const box = this.bounds(this.board)
     this.lights.resize(this.bounds(this.board.parentElement!), this.bounds(document.querySelector('.logo')!), box.width)
-    document.querySelectorAll<HTMLElement>('#markers, #gauges, #reel-glass').forEach((layer) =>
+    document.querySelectorAll<HTMLElement>('#gauges, #reel-glass').forEach((layer) =>
       Object.assign(layer.style, {
         left: box.x + 'px',
         top: box.y + 'px',
@@ -347,6 +351,26 @@ export class Stage {
   }
   private drawBoard() {
     this.game.wheels.forEach((w, i) => this.paint(i, w, this.reels[i].blur.uniforms.uForce > 0))
+  }
+  private updateBadges() {
+    const pool = this.badges.children
+    const width = Math.min(this.width * 0.47, this.height * 0.56, Math.max(24, this.size * 0.45))
+    // Keep the badge touching the fruit even on very wide or tall reels.
+    const right = Math.min(this.width * 0.45, this.size * 0.55)
+    const top = Math.min(this.height * 0.46, this.size * 0.55)
+    let used = 0
+    for (const marker of this.markers) {
+      const { i, r, weight } = marker.dataset
+      const fruit = this.reels[Number(i)].sprites[Number(r) + 1]
+      if (!fruit.visible || !fruit.alpha) continue
+      const badge = pool[used++] ?? this.badges.addChild(new Sprite())
+      badge.visible = true
+      badge.alpha = fruit.alpha
+      badge.texture = this.textures.markers[Number(weight) - 1]
+      badge.scale.set(width / badge.texture.width)
+      badge.position.set(fruit.x + right - width, fruit.y - top)
+    }
+    for (; used < pool.length; used++) pool[used].visible = false
   }
   private updateShadows() {
     // Keep shadows in a single batch behind the reels, including the temporary
@@ -439,12 +463,16 @@ export class Stage {
         this.active = undefined
         this.finish = undefined
         sounds.stop()
-        this.audio.music.play('waiting')
+        this.audio.music.finishWin()
         this.displays.clear()
         show()
         resolve()
       }
-      this.finish = done
+      const cancel = () => {
+        this.audio.music.play('waiting')
+        done()
+      }
+      this.finish = cancel
       const tl = (this.active = gsap.timeline())
       sounds.play('ignition', 0.83, 1, -0.18)
       tl.to(
@@ -456,7 +484,7 @@ export class Stage {
           onUpdate: () => {
             if (!draw(clock.time)) {
               tl.kill()
-              done()
+              cancel()
             }
           },
         },
@@ -492,7 +520,7 @@ export class Stage {
         [],
         finish - cue,
       )
-      tl.call(() => this.audio.button('rebound'), [], drain - cue + 0.43)
+      tl.call(() => this.audio.button('rebound'), [], drain - cue + plan.bonus.beat)
       tl.eventCallback('onComplete', done)
     })
   }
@@ -510,7 +538,8 @@ export class Stage {
     gsap.killTweensOf(this, 'power')
     const index = moves[0].wheel
     const wheel = before.wheels[index]
-    const plan = planPump(wheel, moves, this.audio.music.pumpBeat, colors, before.seed % 99991)
+    const { pumpBeat, bonus } = this.audio.music
+    const plan = planPump(wheel, moves, pumpBeat, bonus, colors, before.seed % 99991)
     const draw = this.displays.beginPump(plan, this.textures.tiers)
     if (draw) return this.playPump(plan, draw, after, revealHud)
     const reel = this.reels[index]

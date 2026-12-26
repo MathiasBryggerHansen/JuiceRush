@@ -157,7 +157,7 @@ export function renderLocks(
       state = 'forecast'
       badge = forecast
     }
-    gauges.push(`<div aria-hidden="true" class="gauge ${state}" data-wheel-index="${i}" data-fruit="${f}" style="grid-area:${row + 1}/${i + 1};--juice:${colors[f]};--fill:0%">
+    gauges.push(`<div aria-hidden="true" class="gauge ${state}${w.module ? ' upgraded' : ''}" data-wheel-index="${i}" data-fruit="${f}" style="grid-area:${row + 1}/${i + 1};--juice:${colors[f]};--fill:0%">
       ${badge}
       <b class="${tier ? 'rank' : ''}${tier > base ? ' boosted' : ''}${orange && !busy ? ' concentrated' : ''}" ${!tier ? 'hidden' : ''}><i>${tier || ''}</i></b></div>`)
   })
@@ -171,7 +171,7 @@ export function renderLocks(
     const plan = plans[i]
     const target = !!plan
     reels[i].classList.toggle('held', locked)
-    reels[i].dataset.upgrade = g.wheels[i].module ?? ''
+    reels[i].classList.toggle('upgraded', !!g.wheels[i].module)
     reels[i].classList.toggle('previewed', target && i === focus)
     const selected = confirming && i === focus
     b.classList.toggle('confirm-pump', selected)

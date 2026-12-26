@@ -80,7 +80,7 @@ export function layout() {
         <span class="shine juice"></span><span class="shine rush"></span>
       </div>
       <nav>
-        <button id="paytable" title="Paytable" aria-label="Paytable">${icon('book')}<span>Paytable</span></button>
+        <button id="paytable" title="Paytable" aria-label="Paytable">${coin}<span>Paytable</span></button>
         <button id="sound" aria-label="Sound"></button>
         <button id="restart" title="Restart run" aria-label="Restart run">${icon('restart')}</button>
       </nav>

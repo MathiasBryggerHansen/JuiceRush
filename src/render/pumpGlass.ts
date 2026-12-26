@@ -155,12 +155,12 @@ export function pumpGlass() {
     }
     function drawGL(state: ReturnType<typeof motion.show>) {
       const { t, power, stage, upcoming, hitAge } = state
+      const beat = t < seq.finish ? seq.beat : legendary ? seq.victory : seq.bonus.beat
 
       if (sim) {
         const pulse = hitAge.reduce((sum, h) => sum + 0.24 * Math.exp(-(((h - 0.08) / 0.14) ** 2)), 0)
         const hold = Math.exp(-(((t - seq.finish + 0.38) / 0.235) ** 2))
         const push = Math.exp(-(((t - seq.finish - 0.11) / 0.17) ** 2))
-        const beat = legendary && t >= seq.finish ? seq.victory : seq.beat
         const surge = legendary
           ? 0.48 * (0.5 + 0.5 * Math.cos((Math.PI * 2 * (t - seq.finish)) / beat)) ** 4
           : 0
@@ -180,7 +180,7 @@ export function pumpGlass() {
           scale: resolution,
           legendary: Number(legendary),
           flowing: Number(!!sim && quality.mode !== 'light'),
-          beat: legendary && t >= seq.finish ? seq.victory : seq.beat,
+          beat,
           cue: seq.cue,
           finishAt: seq.finish,
           drainAt: seq.drain,

@@ -320,9 +320,6 @@ nav button:not(:first-child) {
 #paytable {
   padding: 0 1.25cqw;
 }
-#paytable .icon {
-  color: var(--cyan);
-}
 #console {
   display: grid;
   grid-template-columns: 18% 61% 18%;
