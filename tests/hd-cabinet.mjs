@@ -66,7 +66,8 @@ async function checkTanks() {
     const center = r => r.y + r.height / 2
     const bounds = tank.getBoundingClientRect()
     const glass = box('.glass'), gauge = box('.reservoir')
-    const parts = ['.fruit', '.hazard', '.spend', 'b', 'strong', '.tank-odds', '.glass', '.reservoir']
+    // The warning triangle deliberately overlaps the fruit in its own column.
+    const parts = ['.fruit', '.spend', 'b', 'strong', '.tank-odds', '.glass', '.reservoir']
       .map(box).filter(r => r.width)
     const fits = parts.every((r, i) =>
       r.left >= bounds.left - 0.1 && r.right <= bounds.right + 0.1 &&
@@ -223,14 +224,23 @@ try {
     })
     assert(fits, 'Task title, progress and prizes must fit at ' + width + '×' + height)
   }
-  // Exercise fractional warning labels and balances of different widths.
+  // The button rounds the combined chance. Its dialog retains the exact breakdown.
   const full = createGame(52)
-  full.juice = [999, 990, 980, 97, 40, 8]
+  full.juice = [99, 1500, 98, 650, 40, 8]
   await load(full)
   await page.evaluate(() => document.fonts.ready)
   for (const [width, height] of [[1440, 900], [844, 390], [390, 844], [320, 505]]) {
     await page.setViewportSize({ width, height })
     await checkTanks()
+    const warning = page.locator('header #risk')
+    assert.match(await warning.innerText(), /^37%\s+Overflow\s+Risk$/i)
+    const box = await warning.boundingBox()
+    assert.equal(box.width, box.height)
+    assert.deepEqual(await page.locator('.hazard:visible').allTextContents(), ['', ''])
+    await warning.tap()
+    assert.match(await page.innerText('dialog[open]'), /36\.64%/)
+    assert.match(await page.innerText('.risk-list'), /Orange\s+28%.*Cherry\s+8\.64%/s)
+    await tap('#close')
   }
   await page.hover('.tank')
   await page.mouse.down()
@@ -238,8 +248,7 @@ try {
   await checkTanks()
   await page.mouse.move(0, 0)
   await page.mouse.up()
-  // A warning can resize the header and tank panel. Check the rendered
-  // liquid against the DOM boxes and keep the reels in place.
+  // Clearing the warning must leave the liquid and reels in place.
   const pressure = createGame(52)
   pressure.juice = [141, 200, 97, 151, 123, 150]
   await load(pressure)

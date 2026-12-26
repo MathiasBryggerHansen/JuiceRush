@@ -1,0 +1,133 @@
+/* The same beacon identifies the combined risk and its contributing tanks. */
+#game header #risk::after,
+#game #tanks .tank.hot .hazard {
+  position: absolute;
+  aspect-ratio: 40 / 36;
+  background: url('../assets/warning.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+#game #tanks .tank-symbol {
+  position: relative;
+}
+#game #tanks .tank.hot .hazard {
+  z-index: 1;
+  left: 1%;
+  top: 6%;
+  width: 43%;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  animation: none;
+  filter: drop-shadow(0 1px 1px #27001a) drop-shadow(0 0 .15em #ff562480);
+}
+#game header #risk {
+  position: absolute;
+  z-index: 12;
+  left: 33.05%;
+  top: 52.5%;
+  translate: -50% -50%;
+  font-size: min(6.32cqw, 12.6cqh);
+  width: 1em;
+  height: 1em;
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  overflow: visible;
+  border-radius: .18em;
+  border: .021em solid transparent;
+  padding: .122em 0 0;
+  background:
+    linear-gradient(175deg, #ff4d45, #cd1239 12%, #980329 32%, #53052b 60%, #25082b 84%, #5f0831) padding-box,
+    linear-gradient(#fffdd1 1%, #ffd742 16%, #fa6512 37%, #ffc439 58%, #fff79d 81%, #ff7c13) border-box;
+  box-shadow:
+    inset 0 0 0 .012em #fff7a4, inset 0 .015em .05em .01em #ff611dd1, inset 0 -.03em .08em #ff136b,
+    0 .025em .012em #7d0a31, 0 .042em .07em #23021c, 0 0 .10em #ff6a10, 0 0 .21em #ff205ecc;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 2% 2.1% 55%;
+    border-radius: .14em .14em 42% 42%;
+    background: linear-gradient(180deg, #ffffff70, transparent 30%, #ff6c7d24);
+    border-top: .009em solid #ffffffbe;
+  }
+  &::after {
+    content: '';
+    width: 34%;
+    top: -11%;
+    left: 33%;
+    filter: drop-shadow(0 .018em .015em #45031b);
+  }
+  & > * {
+    display: block;
+    width: auto;
+    font: italic 900 .15em/1 Exo, sans-serif;
+    position: relative;
+    text-transform: uppercase;
+    color: white;
+    text-shadow: 0 .06em .025em #400421, 0 0 .15em #460120;
+  }
+  & strong {
+    font-size: .39em;
+    line-height: 1.04;
+    letter-spacing: -.04em;
+    padding-right: .07em;
+    color: #fffbef;
+    text-shadow: 0 .05em 0 #970223, 0 .08em .06em #5e011e, 0 0 .14em #ff6b22;
+  }
+  & strong.wide {
+    font-size: .335em;
+  }
+  & small {
+    font-size: .74em;
+    margin-left: .035em;
+  }
+  & b {
+    margin-top: .1em;
+    letter-spacing: -.025em;
+  }
+  & em {
+    color: #ffe35b;
+    font-size: .166em;
+    display: flex;
+    align-items: center;
+    gap: .24em;
+    letter-spacing: .045em;
+    margin-top: .02em;
+  }
+  & em.reduced {
+    color: #81ffce;
+  }
+  & em::before, & em::after {
+    content: '';
+    width: 1em;
+    height: .11em;
+    background: linear-gradient(90deg, transparent, #ffb51c, #fff49a);
+    box-shadow: 0 0 .16em #ff792b;
+  }
+  & em::after {
+    transform: scaleX(-1);
+  }
+}
+@media (orientation: landscape) {
+  #game header:has(#risk:not([hidden])) #run-level:has(.surplus) {
+    & > b { font-size: .82em; }
+    & > .surplus { right: 71%; font-size: .8em; }
+  }
+}
+@media (orientation: portrait) {
+  #game header #risk {
+    top: 28%;
+    left: 32%;
+    font-size: min(12cqw, 7cqh);
+  }
+  #game main:not(.legend-win) header:has(#risk:not([hidden])) .title-art {
+    width: 34%;
+    left: 57.5%;
+  }
+  #game #tanks .tank.hot .hazard {
+    width: 53%;
+    top: 0;
+  }
+}

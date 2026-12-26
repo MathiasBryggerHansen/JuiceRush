@@ -33,6 +33,12 @@ export function renderBalance(tank: HTMLElement, balance: number, g: Game, after
   else tank.style.removeProperty('--after-level')
 }
 
+// Reserve 100% for a guaranteed overflow, even with multiple nearly full tanks.
+function warningPercent(chance: number) {
+  const percent = Math.round(chance * 100)
+  return percent === 100 && chance < 1 ? '>99' : String(percent)
+}
+
 export function renderRisk(g: Game, betting: boolean, busy: boolean) {
   const panel = el<HTMLButtonElement>('#risk')
   const forced = g.last?.offer?.overflow
@@ -48,7 +54,6 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
     tank.classList.toggle('hot', !!risk)
     tank.classList.toggle('critical', !!risk && risk.rate >= criticalRate)
     tank.style.setProperty('--pressure', String(risk ? risk.rate / 100 : 0))
-    tank.querySelector('.hazard')!.textContent = risk ? odds(risk.chance) : ''
     const star = tank.querySelector<HTMLElement>('.tank-odds')!
     const rate = triggerRates(f, risks).rates[0]
     star.hidden = !regular
@@ -60,19 +65,25 @@ export function renderRisk(g: Game, betting: boolean, busy: boolean) {
     tank.disabled = busy
   })
   if (panel.hidden) return
-  const f = forced ? g.last!.offer!.fruit : risks[0].fruit
-  const additionalRisks = risks.filter((risk) => risk.chance > 0).length - 1
-  panel.style.setProperty('--fruit', colors[f])
-  panel.innerHTML = forced
-    ? `<strong>${treasure(1)} Overflow · Required</strong>
+  // The mandatory challenge already owns the header. Keep its details in the strip.
+  const parent = el(forced ? '.risk-slot' : 'header')
+  if (panel.parentElement !== parent) parent.append(panel)
+  if (forced) {
+    const f = g.last!.offer!.fruit
+    panel.style.setProperty('--fruit', colors[f])
+    panel.innerHTML = `<strong>${treasure(1)} Overflow · Required</strong>
         <span>${pic(f)} ${FRUITS[f]} · ${amount(forced)} staked</span>
         <span>${amount(g.juice[f])} safe · ${busy ? 'Rolling…' : 'Next spin required'}</span>
         <b>Details ${icon('info')}</b>`
-    : `<strong>${treasure(1)} ${odds(chance)} Overflow</strong>
-        <span>${pic(f)} ${FRUITS[f]} · ${amount(risks[0].stake)} at risk</span>
-        <span>${chance === 1 ? 'Legendary blocked' : '★ ' + triggerRates(f, risks).rates[0] + '% Legendary on 3 ' + pic(f)}</span>
-        <b><em>${additionalRisks ? 'All tanks' : 'Pressure'}</em> ${icon('info')}</b>`
-  panel.title = forced ? 'Review your mandatory challenge' : 'See stakes for the next ordinary spin'
+    panel.title = 'Review your mandatory challenge'
+    panel.removeAttribute('aria-label')
+    return
+  }
+  const value = warningPercent(chance)
+  panel.innerHTML = `<strong class="${value.length > 2 ? 'wide' : ''}">${value}<small>%</small></strong>
+    <b>Overflow</b><em>Risk</em>`
+  panel.title = 'See overflow risk and stakes for all tanks'
+  panel.setAttribute('aria-label', `${value}% overflow risk across all tanks. View details`)
 }
 
 // The same calculation drives the warning, preview and actual spin.
@@ -91,24 +102,17 @@ export function previewRisk(g: Game, after: Game, pouring = false) {
     })
   }
   if (panel.hidden) return
-  const label = panel.querySelector('em')
-  if (!pouring) {
-    if (label && next < chance) {
-      label.classList.add('reduced')
-      const rate = triggerRates(before[0].fruit, risks).rates[0]
-      label.textContent = `${odds(next)} risk · ★ ${rate}%`
-    }
-    return
+  if (next !== chance || pouring) {
+    const label = panel.querySelector('em')!
+    label.classList.toggle('reduced', next < chance)
+    label.textContent = `→ ${warningPercent(next)}%`
+    panel.title = `Overflow risk after pumping: ${odds(next)}`
+    panel.setAttribute('aria-label', `${odds(chance)} overflow risk. ${panel.title}. View details`)
   }
-  panel.hidden = false
-  panel.disabled = true
-  panel.classList.toggle('pouring', pouring)
-  const first = risks[0]
-  if (first) panel.style.setProperty('--fruit', colors[first.fruit])
-  panel.innerHTML = `<strong>${icon('bolt')} Overflow risk</strong>
-    <span>${odds(chance)} → ${odds(next)}</span>
-    <span>${first ? pic(first.fruit) + ' ' + FRUITS[first.fruit] + ' · ' + amount(first.stake) + ' at risk' : 'All tanks safe'}</span>
-    <b>After pumping</b>`
+  if (pouring) {
+    panel.disabled = true
+    panel.classList.add('pouring')
+  }
 }
 
 export function riskDetails(g: Game) {
@@ -126,7 +130,7 @@ export function riskDetails(g: Game) {
       <button class="primary" id="cancel">Choose locks &amp; lines</button>`
   }
   const { risks, chance } = overflowRisks(g)
-  return `<p>${risks.length ? `<b>${odds(chance)} chance of a forced challenge</b> on your next ordinary spin.` : 'All tanks are safe.'} Upgrade before spinning to reduce your risk.</p>
+  return `<p>${risks.length ? `<b>${odds(chance)} combined overflow risk</b> on your next ordinary spin. Each tank’s share is shown below.` : 'All tanks are safe.'} Upgrade before spinning to reduce your risk.</p>
     ${
       risks.length
         ? `<div class="risk-list"><div><b>Tank</b><b>Risk</b><b>At risk</b><b>★ Boost</b></div>${risks
@@ -183,7 +187,6 @@ export function celebrateThresholds(before: Game, after: Game) {
   const now = overflowRisks(after)
   if (now.chance === 1) return
   const changes: string[] = []
-  const banner = el('#risk span + span')
   many('.tank-odds').forEach((star, f) => {
     const a = triggerRates(f, old.risks).rates[0]
     const b = triggerRates(f, now.risks).rates[0]
@@ -193,11 +196,6 @@ export function celebrateThresholds(before: Game, after: Game) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       star.animate([{ color: 'white', textShadow: '0 0 .5em gold', scale: '1.22' }, { scale: '1' }],
         { duration: 650, iterations: 3 })
-    if (changes.length === 1) {
-      const original = banner.innerHTML
-      banner.innerHTML = `★ ${a}% → ${b}% on 3 ${pic(f)}`
-      setTimeout(() => { if (banner.isConnected) banner.innerHTML = original }, 2600)
-    }
   })
   if (changes.length) el('#spin-result').textContent += ' ' + changes.join(' ')
 }

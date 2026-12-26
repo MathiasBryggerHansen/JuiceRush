@@ -78,7 +78,7 @@ try {
       nodes.filter(node => node.querySelector('.fruit').offsetWidth || node.querySelector('b').offsetWidth).length), 6)
     const box = await banner.boundingBox()
     const warning = await page.locator('#risk').boundingBox()
-    assert(box.x + box.width <= warning.x + 1)
+    assert(warning.y + warning.height <= box.y + 1, 'Warning must sit above active powers')
     assert(box.y + box.height <= (await page.locator('#console').boundingBox()).y + 1)
     assert(await banner.evaluate(b => b.scrollWidth <= b.clientWidth + 2))
   }
