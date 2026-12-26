@@ -48,8 +48,9 @@ export function fruitStyle(f: number, tier: number) {
   return gridStyle(sheets[t], f)
 }
 
-async function loadSource(url: string) {
+async function loadSource(url: string, priority: 'high' | 'low' = 'high') {
   const image = new Image()
+  image.fetchPriority = priority
   image.src = url
   await image.decode()
   const { source } = Texture.from(image)
@@ -58,15 +59,10 @@ async function loadSource(url: string) {
   return source
 }
 
-async function loadSheet(url: string, tier: number) {
-  const source = await loadSource(url)
-  return colors.map((_, f) => new Texture({ source, frame: frame(tier, f) }))
-}
-
 // One padded atlas for all silhouettes. Only the shadow lands on the canvas,
 // so the blur runs once at load time, never in the render loop.
 export const shadowSize = 96
-function bakeShadows(rows: Texture[][], bloom = false) {
+function bakeShadows(rows: Texture[][], bloom = false, shadows = new Map<Texture, Texture>()) {
   const pad = 12
   const cell = shadowSize + 2 * pad
   const canvas = document.createElement('canvas')
@@ -76,7 +72,6 @@ function bakeShadows(rows: Texture[][], bloom = false) {
   ctx.shadowColor = bloom ? '#ffffff' : '#040012'
   ctx.shadowBlur = bloom ? 10 : 5
   ctx.shadowOffsetX = canvas.width
-  const shadows = new Map<Texture, Texture>()
   const { source } = Texture.from(canvas)
   rows.forEach((row, y) => {
     row.forEach((fruit, x) => {
@@ -97,19 +92,40 @@ function bakeShadows(rows: Texture[][], bloom = false) {
   return shadows
 }
 
-export async function loadFruitTextures() {
-  const [badges, sources, ...tiers] = await Promise.all([
-    loadSource(crossings),
-    Promise.all(Array.from([...strips, ...grids], async ([fruit, url]) => ({ fruit, source: await loadSource(url) }))),
-    ...sheets.map(loadSheet),
+export async function loadFruitTextures(wheels: Wheel[]) {
+  // Include hidden strip positions so an immediate spin can show every saved upgrade.
+  const required = new Set<string>()
+  const sheetFor = (f: number, t: number) => grids.get(f) ?? strips.get(f) ?? sheets[t]
+  for (const w of wheels) w.strip.forEach((f, k) => {
+    const tier = artTier(displayTier(w, k))
+    if (tier) required.add(sheetFor(f, tier))
+  })
+  const loadSheets = async (urls: string[], priority: 'high' | 'low') =>
+    new Map(await Promise.all(urls.map(async url => [url, await loadSource(url, priority)] as const)))
+  const [badges, base, upgrades] = await Promise.all([
+    loadSource(crossings), loadSource(atlas), loadSheets([...required], 'high'),
   ])
-  for (const { fruit, source } of sources) {
-    for (let t = 1; t < tiers.length; t++)
-      tiers[t][fruit] = new Texture({
-        source,
-        frame: grids.has(fruit) ? frame(t, t - 1) : new Rectangle((t - 1) * 384, 0, 384, 384),
-      })
+  const fresh = colors.map((_, f) => new Texture({ source: base, frame: frame(0, f) }))
+  const tiers = sheets.map(() => fresh.slice())
+  const shadows = bakeShadows([fresh])
+  const bloom = bakeShadows([fresh], true)
+  function install(sources: typeof upgrades) {
+    if (!sources.size) return
+    const rows = tiers.slice(1).map((row, i) => row.flatMap((_, f) => {
+      const source = sources.get(sheetFor(f, i + 1))
+      if (!source) return []
+      const rect = grids.has(f) ? frame(1, i) : strips.has(f) ? new Rectangle(i * 384, 0, 384, 384) : frame(i + 1, f)
+      const tile = new Texture({ source, frame: rect })
+      row[f] = tile
+      return [tile]
+    }))
+    bakeShadows(rows, false, shadows)
+    bakeShadows(rows, true, bloom)
   }
+  install(upgrades)
+  // Future purchases can use the base silhouette until the remaining sheets arrive.
+  const later = [...sheets.slice(1), ...grids.values(), ...strips.values()].filter(url => !required.has(url))
+  const warm = () => loadSheets(later, 'low').then(install)
   const markers = [0, 1, 2].map(i => new Texture({ source: badges, frame: new Rectangle(i * 256, 0, 256, 192) }))
-  return { tiers, markers, shadows: bakeShadows(tiers), bloom: bakeShadows(tiers, true) }
+  return { tiers, markers, shadows, bloom, warm }
 }

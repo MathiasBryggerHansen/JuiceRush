@@ -281,6 +281,9 @@ export class Displays {
   preparePump() {
     if (this.triedPump || this.reduce.matches) return
     this.triedPump = true
+    art('waves')
+    art('upgrade-surge')
+    art('upgrade-liquid')
     try {
       this.pumpRenderer = pumpGlass()
     } catch (error) {
@@ -328,22 +331,6 @@ export class Displays {
   private prize = document.querySelector<HTMLElement>('#win-payout')!
   constructor() {
     this.panels[2].node.classList.add('board-cue')
-    preparePowerArt()
-    for (const name of [
-      'tracks',
-      'logo',
-      'horizons',
-      'energy',
-      'upgrade-liquid',
-      'upgrade-surge',
-      'panoramas',
-      'portals',
-      'challenges',
-      'digital',
-      'waves',
-      'eclipse-combo',
-    ])
-      art(name)
     document.querySelector('#gauges')!.before(this.prize)
     const observer = new ResizeObserver(() => this.resize())
     for (const el of document.querySelectorAll('#tanks,#tasks,#legendary,header,#controls,#board'))
@@ -353,14 +340,11 @@ export class Displays {
     if (game.last?.offer?.overflow) {
       if (!this.reduce.matches) prepareRecovery()
     } else if (game.last?.offer) {
-      if (!game.last.offer.royal) {
-        if (!this.portrait.matches) this.preparePump()
-        art('challenges')
-      }
+      if (!game.last.offer.royal && !this.portrait.matches) this.preparePump()
+      art('challenges')
       art(game.last.offer.royal ? 'royal-victory' : 'legendary-victory')
       art('victory-treasures')
     }
-    if (!this.reduce.matches && !this.triedWaves) this.prepareWaves()
     this.level = levelOf(game)
     const line = juiceLine(game)
     this.harvest =
@@ -374,8 +358,16 @@ export class Displays {
     this.theme = themes[world.n] ?? 0
     this.plan = spinPlan(game.seed, this.level, game.levelSpins)
     this.rolling = new Set(game.wheels.map((_, i) => i).filter((i) => !game.locks.includes(i)))
+    // The WebGL surge draws its own backgrounds. Only prefetch the screen
+    // mix for rolls using the alternate renderer.
+    if (game.levelRoll || game.last?.offer) this.prepareBackdrops()
+  }
+  private prepareBackdrops() {
+    const world = scene(this.level)
     art(world.url)
     this.mix.prepare(world.n, world.url, world.portraitUrl, art)
+    art('energy')
+    if (this.plan.motion === 'drive' || this.plan.motion === 'warp') art('tracks')
     if (themes[world.n] !== undefined && (this.plan.motion === 'drive' || this.plan.motion === 'storm'))
       art(sides[this.theme])
   }
@@ -386,6 +378,12 @@ export class Displays {
       this.resting.rails.paint(performance.now() / 1000, Infinity, heartbeat(time), 0.65)
   }
   tap() {
+    if (!this.reduce.matches) {
+      preparePowerArt()
+      art('upgrade-liquid')
+      art('eclipse-combo')
+      if (!this.triedWaves) this.prepareWaves()
+    }
     return this.resting.tap()
   }
   land(wheel: number) {
@@ -643,6 +641,7 @@ export class Displays {
     upgrade: Upgrade | undefined,
     seconds: number,
   ) {
+    if (this.mode !== mode) this.prepareBackdrops()
     if (!this.start(mode)) return
     const [top, left, board, right, deck] = this.panels
     const royal = mode === 'royal',

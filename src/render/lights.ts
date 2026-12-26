@@ -104,6 +104,7 @@ export class Lights {
   async load() {
     const logo = document.querySelector<HTMLImageElement>('.logo')!
     const rim = new Image()
+    rim.fetchPriority = 'high'
     rim.src = rimArt
     await Promise.all([logo.decode(), rim.decode()])
     this.rim = rimTexture(rim)

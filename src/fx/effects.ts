@@ -46,8 +46,10 @@ export class Effects {
 
   async load() {
     const sheet = new Image()
+    sheet.fetchPriority = 'high'
     sheet.src = lettering
     const atlas = new Image()
+    atlas.fetchPriority = 'high'
     atlas.src = bursts
     await Promise.all([sheet.decode(), atlas.decode()])
     // Convert the light pass to premultiplied color once. Pure black must also

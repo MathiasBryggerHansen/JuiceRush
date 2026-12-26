@@ -185,7 +185,7 @@ The excess over the affected tank’s starting balance goes into the stake. With
 
 The mechanical controls use eight short mono effects created with the [ElevenLabs Sound Effects API](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert). Web Audio plays the bundled clips through the same mute switch as the music, with slight variations in pitch and volume. The game needs no API key.
 
-The 5.2-second opening plays five pulses with bubbles across the cabinet on load and restart. While **Get ready…** is showing, you can pick lines and locks. Spin unlocks when the last pulse settles. Pump stays locked until the three free spins are complete. Reduced motion skips the opening animation and the wait.
+The 5.2-second opening plays five pulses with bubbles across the cabinet on first visit and restart. While **Get ready…** is showing, you can pick lines and locks. Spin unlocks when the last pulse settles. Pump stays locked until the three free spins are complete. Refreshing the page resumes the saved game as soon as the board is ready. Reduced motion also skips the opening animation and the wait.
 
 Music starts automatically with the game. Refreshing the browser skips the opening melody and spoken title. The waiting or Legendary loop picks up where it left off if the tab saved its position. If your browser blocks autoplay, the speaker shows sound off until your first tap, click or keypress starts the music. If you muted the game on a previous visit, it stays muted until you turn sound back on with the speaker.
 

@@ -4,7 +4,7 @@ uniform highp sampler2D profileMap;
 uniform float boosted, splashPower;
 uniform highp sampler2D splashField;
 uniform float crestPhase;
-uniform vec4 clock; // time, roll phase, rotor drive, water time
+uniform vec4 clock; // flow angle, roll phase, rotor drive, water time
 
 in vec2 lens;
 in vec2 point;
@@ -46,14 +46,6 @@ vec3 liquid(vec2 p,vec4 s){
 uniform highp int pass;
 const float TAU=6.28318530718;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
-float ramp(float x,float width){
- float u=clamp(x/width,0.,1.);
- return width*u*u*u*(1.-.5*u);
-}
-float phase(float t){
- // Six complete turns, easing to rest as the last bubbles surface.
- return TAU*6./2.55*(ramp(t,.5)-ramp(t-2.32,.96));
-}
 float speed(float t){
  return smoothstep(0.,.5,t)*(1.-smoothstep(2.32,3.28,t));
 }
@@ -332,7 +324,7 @@ vec3 waveLight(vec3 sky,vec3 pink,float gold,vec2 n,float depth,float pixel){
 }
 void main(){
  float age=clock.y;
- float k=speed(age),a=phase(min(age,3.28));
+ float k=speed(age),a=clock.x;
  vec2 center=vec2(deck.x,-35.+16.*k);
  vec2 p=(point-center)*vec2(deck.y,1.);
  vec2 local=vec2(1465.+p.x,point.y);

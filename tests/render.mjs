@@ -186,6 +186,35 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log('Passed single-screen portrait layout and stable reels during overflow.')
+
+  // Use real navigation timing here. Playwright's paused clock hides reload entries.
+  const refresh = await browser.newPage({ reducedMotion: 'reduce' })
+  refresh.on('pageerror', (error) => errors.push(error.message))
+  await refresh.goto(server.resolvedUrls.local[0])
+  await refresh.waitForSelector('#spin:enabled')
+  const saved = await refresh.evaluate(() => localStorage.getItem('juice-rush.v1'))
+  await refresh.emulateMedia({ reducedMotion: 'no-preference' })
+  // Hold a future upgrade sheet in flight. The saved base fruit must still be playable.
+  const upgrade = refresh.waitForEvent('request', r => r.url().includes('fruit-tier5-'))
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await refresh.route('**/fruit-tier5-*.webp', async route => {
+    await held
+    await route.continue()
+  })
+  try {
+    await refresh.reload({ waitUntil: 'domcontentloaded' })
+    await upgrade
+    await refresh.waitForSelector('main:not([inert])')
+    assert(await refresh.locator('#spin').isEnabled())
+    assert.equal(await refresh.locator('main').getAttribute('data-show'), null)
+    assert.equal(await refresh.evaluate(() => localStorage.getItem('juice-rush.v1')), saved)
+  } finally {
+    release()
+  }
+  await refresh.waitForLoadState()
+  assert.deepEqual(errors, [])
+  console.log('Passed immediate reload with a delayed upgrade sheet.')
 } finally {
   await browser.close()
   await server.close()

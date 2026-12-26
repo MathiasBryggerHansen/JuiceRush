@@ -283,6 +283,8 @@ export class Upgrade {
     beat: number,
   ) {
     const roll = game.levelRoll!
+    art('upgrade-liquid')
+    art('upgrade-surge')
     art(fruits)
     art(gems)
     this.target = levelFruit(game)

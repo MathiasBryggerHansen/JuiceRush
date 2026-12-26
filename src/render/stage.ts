@@ -167,8 +167,11 @@ export class Stage {
       height: innerHeight,
     })
     const drop = new Image()
+    drop.fetchPriority = 'high'
     drop.src = juiceEmblem
-    const [textures] = await Promise.all([loadFruitTextures(), renderer, this.lights.load(), this.fx.load(), drop.decode()])
+    const [textures] = await Promise.all([
+      loadFruitTextures(this.game.wheels), renderer, this.lights.load(), this.fx.load(), drop.decode(),
+    ])
     const emblem = Texture.from(drop)
     for (const sprite of this.juiceDrops) {
       sprite.texture = emblem
@@ -193,6 +196,9 @@ export class Stage {
     this.taskStreams = new Collection(this.taskLayer, textures.tiers[0][0].source, 4)
     this.resize()
     this.sync(this.game)
+    void textures.warm().then(() => {
+      if (!this.active && !this.opening) this.drawBoard()
+    }).catch(error => console.warn('Extra fruit artwork unavailable', error))
     this.app.ticker.maxFPS = this.quality.fps
     const cabinet = document.querySelector<HTMLElement>('#game')!
     this.app.ticker.add((ticker) => {
@@ -246,8 +252,12 @@ export class Stage {
   intro(mode: 'opening' | 'reload', complete: () => void) {
     if (this.audio.enabled) this.audio.unlock()
     const theme = this.game.last?.offer ? 'legendary' : mode === 'reload' ? 'waiting' : 'start'
-    const announce = mode === 'opening' && this.audio.enabled
-    void this.audio.music.intro(theme, titleLead, announce).then((clock) => {
+    // Refresh resumes the saved game without waiting for the opening reel animation.
+    if (mode === 'reload') {
+      this.audio.music.play(theme)
+      return complete()
+    }
+    void this.audio.music.intro(theme, titleLead, this.audio.enabled).then((clock) => {
       if (clock && !this.reduceMotion.matches) this.lights.startTitle(clock)
     })
     if (this.reduceMotion.matches) return complete()

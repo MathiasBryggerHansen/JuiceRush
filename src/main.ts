@@ -80,7 +80,6 @@ try {
   warned = false
 }
 const audio = new Synth(game.sound, () => renderSound(audio.playing))
-audio.music.setLevel(levelOf(game))
 setMusicClock(audio.music)
 const tanks = many('.tank')
 const stage = new Stage(audio, game, (f, n) => renderBalance(tanks[f], n, game))
@@ -681,10 +680,15 @@ async function start() {
   const cabinet = el('main')
   cabinet.inert = true
   render(game, ready, busy, percent)
-  await stage.init()
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
   const reload = navigation?.type === 'reload'
-  if (reload) audio.music.restoreLoop()
+  // Prepare the opening track alongside the board. On refresh the saved board goes first.
+  if (!reload) audio.music.setLevel(levelOf(game))
+  await stage.init()
+  if (reload) {
+    audio.music.restoreLoop()
+    audio.music.setLevel(levelOf(game))
+  }
   startIntro(reload ? 'reload' : 'opening')
   renderSound(audio.playing)
   cabinet.inert = false

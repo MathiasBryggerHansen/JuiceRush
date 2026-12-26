@@ -132,7 +132,15 @@ type Hover = { x: number; y: number; power: number; button: HTMLButtonElement }
 const rotor = { off: 0, spin: 1, recover: 2, gamble: 3 } as const
 type Rotor = keyof typeof rotor
 
+// The angle is constant across the deck. Computing it once per frame also
+// avoids a lengthy shader optimization pass on Windows graphics drivers.
+function flowRamp(time: number, width: number) {
+  const u = Math.max(0, Math.min(1, time / width))
+  return width * u * u * u * (1 - .5 * u)
+}
+
 function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()!
   for (const [type, source] of [
     [gl.VERTEX_SHADER, vertex],
@@ -141,12 +149,18 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     const shader = gl.createShader(type)!
     gl.shaderSource(shader, source)
     gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-      throw Error(gl.getShaderInfoLog(shader) ?? 'Water shader failed')
     gl.attachShader(program, shader)
     gl.deleteShader(shader)
   }
   gl.linkProgram(program)
+  // Reading LINK_STATUS immediately can stall the entire game on a cold driver cache.
+  return () => {
+    if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return
+    return configure(gl, program, pump, spin)
+  }
+}
+
+function configure(gl: WebGL2RenderingContext, program: WebGLProgram, pump: Hover, spin: Hover) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(program) ?? 'Water link failed')
   gl.useProgram(program)
@@ -265,7 +279,8 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
     gl.uniform4fv(orbs, drops)
     // The animation follows reel progress, including variable-length rolls.
     const phase = roll < 0 ? 10 : roll * 3.52
-    gl.uniform4f(clock, now, phase, drive, now)
+    const turn = Math.PI * 12 / 2.55 * (flowRamp(phase, .5) - flowRamp(phase - 2.32, .96))
+    gl.uniform4f(clock, turn, phase, drive, now)
     gl.uniform1i(pass, 0)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.enable(gl.BLEND)
@@ -283,13 +298,14 @@ function compile(gl: WebGL2RenderingContext, pump: Hover, spin: Hover) {
 export class GlassWater {
   readonly canvas = document.createElement('canvas')
   fallRemaining = 0
-  private draw?: ReturnType<typeof compile>
+  private pending?: ReturnType<typeof compile>
+  private draw?: ReturnType<typeof configure>
   private gl?: WebGL2RenderingContext
   private failed = false
   private readonly reduce = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly pump: Hover
   private readonly spin: Hover
-  constructor(parent: HTMLElement, invalidate: () => void) {
+  constructor(parent: HTMLElement, private invalidate: () => void) {
     this.canvas.className = 'deck-water'
     this.canvas.hidden = true
     this.canvas.setAttribute('aria-hidden', 'true')
@@ -329,6 +345,7 @@ export class GlassWater {
     this.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.fallRemaining = 0
+      this.pending = undefined
       this.draw = undefined
       this.canvas.hidden = true
       invalidate()
@@ -349,7 +366,14 @@ export class GlassWater {
     if (this.gl.isContextLost()) return false
     if (!this.draw) {
       try {
-        this.draw = compile(this.gl, this.pump, this.spin)
+        this.pending ??= compile(this.gl, this.pump, this.spin)
+        this.draw = this.pending()
+        if (!this.draw) {
+          // Keep the Canvas deck visible while the shader links, even on a paused deck.
+          if (this.reduce.matches) this.invalidate()
+          return false
+        }
+        this.pending = undefined
       } catch (e) {
         console.warn('Using canvas water', e)
         this.failed = true
