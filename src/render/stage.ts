@@ -14,7 +14,6 @@ import {
   type Hit,
   RULES,
   FRUITS,
-  scaledRate,
   LINES,
   slot,
   sum,
@@ -30,7 +29,7 @@ import { beatPeriod, heartbeat, introDuration, titleLead, wave } from '../fx/mar
 import { Lights } from './lights'
 import { AdaptiveResolution, stageResolution } from './resolution'
 import {rulesFor,modifier} from '../engine/levels'
-import { loadLevel, pourSequence } from '../fx/pour'
+import { loadLevel, pourSequence, reservoirLevel } from '../fx/pour'
 import { planWins, landingCue, spinLanding, replyLabel, replyPowers, type Chain, type ReplyPowers } from '../fx/chain'
 import { victoryBeat } from '../audio/timing'
 import { winScenes, type PowerScene } from '../fx/powerScene'
@@ -40,7 +39,7 @@ import { challengeStops, legendaryPlan } from '../fx/challenge'
 import { juiceBall } from '../fx/stream'
 import { Displays } from './displays'
 import { Upgrade } from './upgradeFlow'
-import { infusion, liquid, motionBlur, plasma, shader } from '../fx/shaders'
+import { infusion, motionBlur, plasma, shader, tankShader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
 import { taskCard } from '../ui/hud'
@@ -103,11 +102,15 @@ export class Stage {
   // Above the fruit and their upgrades, below gleams, paylines and every win effect.
   private badges = this.window.addChild(new Container<Sprite>())
   private markers = document.querySelector('#markers')!.getElementsByTagName('span')
-  private tanks = colors.map((color) => {
+  private tanks = colors.map((color, i) => {
     const sprite = new Sprite(Texture.WHITE)
-    const fluid = shader('glass-ripple', liquid, color)
+    const fluid = tankShader(color)
+    fluid.uniforms.uTime = i * 3
     sprite.filters = [fluid.filter]
-    return { sprite, fluid, box: { x: 0, y: 0, width: 0, height: 0 } }
+    const row = document.querySelector<HTMLElement>(`.tank[data-tank="${i}"]`)!
+    const glass = row.querySelector<HTMLElement>('.glass')!
+    const chamber = row.querySelector<HTMLElement>('.reservoir')!
+    return { row, glass, chamber, sprite, fluid, box: { x: 0, y: 0, width: 0, height: 0 } }
   })
   private mask = new Graphics()
   private fx: Effects
@@ -129,7 +132,6 @@ export class Stage {
   private finish?: () => void
   private game: Game
   private scene: HTMLElement
-  private tankEls: HTMLElement[]
   private board: HTMLElement
   constructor(
     private audio: Synth,
@@ -139,7 +141,6 @@ export class Stage {
     this.game = game
     this.scene = document.querySelector('#stage')!
     this.board = document.querySelector('#board')!
-    this.tankEls = Array.from(document.querySelectorAll('.glass'))
     this.fx = new Effects(this.camera, document.querySelector('#popups')!)
     this.lights = new Lights(this.fx.textures)
   }
@@ -177,6 +178,7 @@ export class Stage {
     this.resize()
     this.sync(this.game)
     this.app.ticker.maxFPS = this.quality.fps
+    const cabinet = document.querySelector<HTMLElement>('#game')!
     this.app.ticker.add((ticker) => {
       const delta = ticker.deltaMS * 0.001
       this.elapsed += delta
@@ -186,12 +188,13 @@ export class Stage {
         this.ambient.uniforms.uTime += delta * (1 + this.power * 2.7)
         this.ambient.uniforms.uForce = this.power
       }
-      this.tanks.forEach(({ fluid }, i) => {
-        const pressure = this.tankEls[i].parentElement?.parentElement?.classList.contains('hot')
-          ? scaledRate(this.game.juice[i],modifier(this.game,"overflow")) / 30
-          : 0
-        fluid.uniforms.uTime = this.elapsed * (this.reduceMotion.matches ? 0 : 1 + pressure * 2.7) + i * 3
-        fluid.uniforms.uRisk = pressure
+      const boosted = cabinet.dataset.powers?.includes('2')
+      this.tanks.forEach(({ fluid, row }) => {
+        const u = fluid.uniforms
+        // Use the displayed risk, including Pressure Valve and protected spins.
+        u.uRisk = Number(row.style.getPropertyValue('--pressure'))
+        u.uAccent = row.classList.contains('forecast') || row.classList.contains('drained') ? 1 : boosted ? -1 : 0
+        if (!this.reduceMotion.matches) u.uTime += delta * (1 + u.uRisk * 1.65)
       })
       if (this.chain) this.lightChain()
       if (this.marks.length) this.drawMarks()
@@ -220,6 +223,8 @@ export class Stage {
     observer.observe(this.scene)
     observer.observe(document.querySelector('main')!)
     observer.observe(this.board)
+    // On tall phones the warning strip changes the tank panel independently.
+    new ResizeObserver(() => this.resizeTanks()).observe(document.querySelector('#tanks')!)
     window.addEventListener('resize', () => this.resize())
   }
   intro(mode: 'opening' | 'reload', complete: () => void) {
@@ -315,18 +320,27 @@ export class Stage {
     this.height = box.height / 3
     this.x = box.x
     this.y = box.y
-    // Leave the recessed rails between drums visible at rest.
-    this.size = Math.min(this.width * 0.88, this.height * 0.96)
+    // Let portrait fruit fill more of each narrow reel without crossing the rails.
+    const widthLimit = window.matchMedia('(orientation: portrait)').matches ? .96 : .88
+    this.size = Math.min(this.width * widthLimit, this.height * .96)
     this.glow.strength = this.size * 0.04
     this.glow.padding = Math.ceil(this.glow.strength * 5)
     this.mask.clear().roundRect(this.x, this.y, box.width, box.height, box.width * .022).fill(0xffffff)
-    this.tanks.forEach((tank, i) => {
-      const b = (tank.box = this.bounds(this.tankEls[i]))
-      tank.sprite.position.set(b.x, b.y)
-      tank.sprite.width = b.width
-      tank.sprite.height = b.height
-    })
+    this.resizeTanks()
     this.drawBoard()
+  }
+  private resizeTanks() {
+    this.tanks.forEach((tank) => {
+      const b = (tank.box = this.bounds(tank.glass))
+      const bulb = this.bounds(tank.chamber)
+      const r = bulb.width / 2
+      const pad = .16 * r
+      const cx = bulb.x + r - b.x + pad
+      tank.sprite.position.set(b.x - pad, bulb.y - pad)
+      tank.sprite.width = cx + r + pad
+      tank.sprite.height = 2 * (r + pad)
+      tank.fluid.uniforms.uGlass.set([b.width, b.height / 2, cx, r])
+    })
   }
 
   private paint(i: number, w: Wheel, moving = false) {
@@ -411,13 +425,22 @@ export class Stage {
       },
     )
   }
+  private levels(n: number) {
+    return { uFill: loadLevel(n), uLevel: reservoirLevel(n / modifier(this.game, 'overflow')) }
+  }
   private fill(f: number, n: number, force: number) {
     this.onBalance(f, n)
     const u = this.tanks[f].fluid.uniforms
     gsap.killTweensOf(u)
-    gsap.to(u, { uFill: loadLevel(n), duration: 0.52, ease: 'power2.inOut' })
-    u.uForce = force
-    gsap.to(u, { uForce: 0, duration: 0.87 })
+    if (this.reduceMotion.matches) {
+      Object.assign(u, this.levels(n), { uForce: 0 })
+      return
+    }
+    const { uFill, uLevel } = this.levels(n)
+    gsap.to(u, { uFill, duration: 0.52, ease: 'power2.inOut' })
+    gsap.to(u, { uLevel, delay: force > 0 ? .24 : 0, duration: .39, ease: 'sine.inOut' })
+    u.uForce = Math.sign(force)
+    gsap.to(u, { uForce: 0, duration: .78, ease: 'none' })
     if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
   }
   sync(g: Game, animate = false) {
@@ -428,11 +451,12 @@ export class Stage {
     this.game = g
     this.drawBoard()
     this.tanks.forEach(({ fluid }, f) => {
-      if (animate && fluid.uniforms.uFill !== loadLevel(g.juice[f])) this.fill(f, g.juice[f], 1)
+      const levels = this.levels(g.juice[f])
+      const change = levels.uFill - fluid.uniforms.uFill
+      if (animate && change) this.fill(f, g.juice[f], change)
       else {
         gsap.killTweensOf(fluid.uniforms)
-        fluid.uniforms.uFill = loadLevel(g.juice[f])
-        fluid.uniforms.uForce = 0
+        Object.assign(fluid.uniforms, levels, { uForce: 0 })
       }
     })
   }
@@ -452,7 +476,7 @@ export class Stage {
       const show = () => {
         if (!shown) {
           shown = true
-          this.sync(after)
+          this.sync(after, !finished)
           after.juice.forEach((balance, fruit) => this.onBalance(fruit, balance))
           reveal()
         }
@@ -611,8 +635,8 @@ export class Stage {
             const p = this.pos(index, row)
             const balance = before.juice[f] - used
             const u = tank.fluid.uniforms
-            u.uFill = loadLevel(balance)
-            u.uForce = time < stop ? -0.5 - force : 0
+            Object.assign(u, this.levels(balance))
+            u.uForce = Math.min(0, (time - delay) / .78 - 1)
             this.onBalance(f, balance)
             if (time < arrival) return
             const power = displayTier(wheel, slot(wheel, row))
@@ -1374,7 +1398,7 @@ export class Stage {
         if (!this.reduceMotion.matches)
           result.refill?.forEach((amount, f) => {
             if (!amount) return
-            this.tanks[f].fluid.uniforms.uFill = loadLevel(after.juice[f] - amount)
+            Object.assign(this.tanks[f].fluid.uniforms, this.levels(after.juice[f] - amount))
             this.fill(f, after.juice[f], 0.6)
           })
         this.preview(-1)

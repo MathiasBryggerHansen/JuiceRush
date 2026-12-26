@@ -545,9 +545,10 @@
 #game #tanks .tank .glass {
   margin: 0;
   width: auto;
-  background: #121332;
+  background: none;
+  box-shadow: none;
 }
-#game .glass,
+
 #game .track {
   border: 0;
   border-radius: 1em;
@@ -1033,12 +1034,6 @@
   box-shadow: none;
   padding: 0.04em;
 }
-#game .reservoir::after {
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 23%, #fffb, transparent 21%),
-    radial-gradient(circle closest-side, transparent 70%, #aeedff66 94%, #acafffa8 100%);
-}
 #game main.betting #console #spin {
   color: white;
   background: linear-gradient(100deg, #40105f, #b00e67);
@@ -1103,10 +1098,6 @@
 }
 #game #win-payout .fruit {
   width: 2.1em;
-}
-#game #tanks .tank.hot .reservoir {
-  box-shadow: 0 0 0.4em #ff5031;
-  background: #ffb949;
 }
 #game #run-level .task-meter i.lit {
   animation: task-glow 0.48s ease-out;

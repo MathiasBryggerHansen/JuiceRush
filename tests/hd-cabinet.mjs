@@ -14,6 +14,9 @@ const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
 })
 const errors = []
+page.on('console', message => {
+  if (message.type() === 'error' && /shader|ERROR: 0:/i.test(message.text())) errors.push(message.text())
+})
 page.on('pageerror', (e) => {
   errors.push(e.message)
   console.error(e)
@@ -73,13 +76,15 @@ async function checkTanks() {
     const label = box('b'), odds = box('.tank-odds')
     const aligned = !label.width || (Math.abs(center(label) - center(box('strong'))) < 0.1 &&
       (!odds.width || Math.abs(center(label) - center(odds)) < 0.1))
-    return { fits, aligned, y: center(glass), gaugeY: center(gauge), x: glass.x, width: glass.width }
+    const gap = odds.width ? gauge.top - odds.bottom : 0
+    return { fits, aligned, gap, y: center(glass), gaugeY: center(gauge), x: glass.x, width: glass.width }
   }))
   assert.equal(rows.length, 6)
   for (const [i, row] of rows.entries()) {
     const where = `tank ${i} at ${width}×${height}`
     assert(row.fits, 'Overlapping or clipped contents in ' + where)
     assert(row.aligned, 'Misaligned name, odds or balance in ' + where)
+    if (width < height) assert(row.gap < width * .02, 'Too much space above the chamber in ' + where)
     assert(Math.abs(row.y - row.gaugeY) < 0.1, 'Round gauge off center in ' + where)
     const axis = width > height ? 'x' : 'y'
     assert(Math.abs(row[axis] - rows[0][axis]) < 0.1 && Math.abs(row.width - rows[0].width) < 0.1,
@@ -233,24 +238,50 @@ try {
   await checkTanks()
   await page.mouse.move(0, 0)
   await page.mouse.up()
-  // Pump clears the warning without a viewport resize, so the canvas fills stay put.
+  // A warning can resize the header and tank panel. Check the rendered
+  // liquid against the DOM boxes and keep the reels in place.
   const pressure = createGame(52)
   pressure.juice = [141, 200, 97, 151, 123, 150]
   await load(pressure)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 375, height: 600 })
   await page.waitForSelector('#risk:visible')
-  const bars = () => page.locator('.tank .glass').evaluateAll(els => els.map(el => el.getBoundingClientRect().y))
-  const before = await bars()
+  const checkGlass = async () => {
+    const png = await page.screenshot({ scale: 'css' })
+    const lit = await page.evaluate(async data => {
+      const img = new Image()
+      img.src = 'data:image/png;base64,' + data
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.width
+      canvas.height = img.height
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      return [...document.querySelectorAll('.tank .glass')].map(el => {
+        const r = el.getBoundingClientRect()
+        const pixel = ctx.getImageData(r.x + r.width * .12, r.y + r.height / 2, 1, 1).data
+        return Math.max(pixel[0], pixel[1], pixel[2])
+      })
+    }, png.toString('base64'))
+    assert(lit.every(value => value > 120), 'Canvas liquid off the glass centreline: ' + lit)
+  }
+  const board = () => page.locator('#board').boundingBox()
+  const before = await board()
   await checkTanks()
+  await checkGlass()
   await tap('#juice')
   await tap('.hold')
   await checkTanks()
   await tap('.hold')
   await page.waitForSelector('#risk', { state: 'hidden' })
   await checkTanks()
-  assert((await bars()).every((y, i) => Math.abs(y - before[i]) < 0.1), 'Glass must stay aligned with the canvas')
+  await checkGlass()
+  const after = await board()
+  assert.deepEqual(after, before, 'Reels moved when the warning cleared')
   await page.setViewportSize({ width: 390, height: 844 })
+  assert((await board()).height >= 245, 'Tall phones should give the extra height to the reels')
+  await checkTanks()
+  await checkGlass()
   for (const [seed, n, mode, roll] of [
     [121, 7, 'royal', 94],
     [52, 1, 'legendary', 19],

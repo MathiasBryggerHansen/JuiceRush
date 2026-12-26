@@ -2,6 +2,11 @@
   #game main {
     width: min(100cqw, 66cqh);
     height: 100cqh;
+    /* Fit the tanks to their contents. Keep the reels and tap targets
+       anchored by taking any extra warning space from the header. */
+    --tanks-bottom: min(33.1%, 19.5% + 19.25cqw);
+    --banner-shift: 0%;
+    --tanks-top: 19.5%;
     background: repeating-linear-gradient(
       90deg,
       #090819,
@@ -25,7 +30,7 @@
   }
   #game header {
     top: 0.9%;
-    height: 17.1%;
+    height: calc(17.1% - var(--banner-shift));
   }
   #game header .title-art {
     width: 45%;
@@ -128,7 +133,7 @@
     display: none;
   }
   #game main .risk-slot {
-    top: 18.25%;
+    top: calc(18.25% - var(--banner-shift));
     left: 1.6%;
     width: 96.8%;
     height: 4.5%;
@@ -152,8 +157,8 @@
     font-size: 2.86cqw;
   }
   #game #console #tanks {
-    top: 19.5%;
-    height: 13.6%;
+    top: var(--tanks-top);
+    height: calc(var(--tanks-bottom) - var(--tanks-top));
     padding: 0.35cqw 1.7cqw 0.75cqw;
   }
   #game #tanks h2 {
@@ -175,11 +180,13 @@
   #game #tanks .tank {
     --fruit-size: 6.4cqw;
     --badge-size: 1.85cqw;
-    --gauge-size: 3.58cqw;
+    --gauge-size: clamp(3.58cqw, 2.1cqh, 4.7cqw);
     padding: 0;
     grid-template-columns: 43% 57%;
-    /* Keep the glass on the canvas fill when the warning strip resizes the panel. */
-    grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr) var(--gauge-size);
+    /* Keep the fruit, count, odds and glass together as a single group. */
+    --label-height: min(9.4cqw, 100% - var(--gauge-size));
+    grid-template-rows: calc(var(--label-height) * .55) calc(var(--label-height) * .45) var(--gauge-size);
+    align-content: center;
   }
   /* Leave room for two decimal places even on the narrowest phones. */
   #game #tanks .tank .hazard {
@@ -210,8 +217,9 @@
     margin-right: 0.44cqw;
   }
   #game #console #machine {
-    top: 34.8%;
-    height: 30.55%;
+    top: calc(var(--tanks-bottom) + 1.7%);
+    bottom: 34.65%;
+    height: auto;
     padding: 1.95cqw 0.65cqw 1.6cqw;
     background: #070a22;
     --socket-height: 2.6cqw;
@@ -393,10 +401,8 @@
   #game main:has(.risk-slot > :not([hidden], #win-payout, #coach)),
   #game main:not(:has(.house)):has(#coach:not([hidden])),
   #game main.legend-win {
-    & #console #tanks {
-      top: 23%;
-      height: 10.1%;
-    }
+    --banner-shift: min(3.5%, 33.1% - var(--tanks-bottom));
+    --tanks-top: calc(23% - var(--banner-shift));
   }
   #game .tank-odds[hidden] {
     display: none;

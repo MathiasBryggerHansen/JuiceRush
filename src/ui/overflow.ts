@@ -1,3 +1,4 @@
+import { reservoirLevel } from '../fx/pour'
 import './overflow.css'
 import { levelLength, modifier } from '../engine/levels'
 import { triggerRates } from '../engine/legendary'
@@ -12,20 +13,6 @@ export function odds(n: number) {
   return Number((100 * n).toFixed(2)) + '%'
 }
 const [crackAt, criticalRate] = OVERFLOW[3]
-
-// Give each overflow threshold an equal band of the round tank.
-function reservoirLevel(balance: number) {
-  let low = 0
-  for (const [i, [high]] of OVERFLOW.entries()) {
-    if (balance < high) {
-      const progress = (balance - low) / (high - low)
-      // Keep small balances visible in the curved base.
-      return (i + (i === 0 ? Math.sqrt(progress) : progress)) / OVERFLOW.length
-    }
-    low = high
-  }
-  return 1
-}
 
 export function renderBalance(tank: HTMLElement, balance: number, g: Game, after?: number) {
   const label = tank.querySelector('strong')!

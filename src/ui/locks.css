@@ -153,8 +153,6 @@
 }
 .tank.forecast .glass {
   overflow: hidden;
-  outline: 1px solid color-mix(in srgb, var(--juice) 68%, transparent);
-  outline-offset: 0.1cqw;
   position: relative;
 }
 .level strong[data-after] {
@@ -173,11 +171,6 @@
   border-left: 1px solid white;
   background: repeating-linear-gradient(120deg, #100425cd 0 3px, #ffffff52 3px 5px);
   pointer-events: none;
-}
-.tank.drained .glass {
-  outline: 0.12cqw solid var(--juice);
-  outline-offset: 0.1cqw;
-  box-shadow: 0 0 1.02cqw color-mix(in srgb, var(--juice) 40%, transparent);
 }
 .tank.drained strong {
   color: var(--juice);

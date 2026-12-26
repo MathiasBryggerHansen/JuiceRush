@@ -97,7 +97,7 @@ export function layout() {
           <div class="level">
             <div><b>${name}</b><strong>0</strong></div>
             <div class="glass"></div>
-            <span class="reservoir" style="--index:${f}" aria-hidden="true">
+            <span class="reservoir" aria-hidden="true">
               <span class="bulb">
                 <span class="liquid"></span>
                 <span class="crack"></span><span class="crack"></span>

@@ -94,10 +94,6 @@ main:has(#risk.pouring) .hazard {
 .tank.hot .hazard {
   display: block;
 }
-.tank.hot .glass {
-  outline: 1px solid #ff9768;
-  box-shadow: 0 0 calc(0.5cqw + var(--pressure) * 0.75cqw) #ff5831cc;
-}
 .reservoir {
   position: absolute;
   right: 0;
@@ -107,8 +103,6 @@ main:has(#risk.pouring) .hazard {
   height: 1em;
   padding: 0.075em;
   border-radius: 50%;
-  background: #10082b;
-  box-shadow: inset 0 .035em .025em #fff7, 0 0 0 .045em #090420, 0 .07em .12em #05011e;
 }
 .bulb {
   display: block;
@@ -116,28 +110,13 @@ main:has(#risk.pouring) .hazard {
   height: 100%;
   overflow: hidden;
   border-radius: 50%;
-  background: radial-gradient(at 50% 80%, color-mix(in srgb, var(--juice) 32%, #130d31), #10082b 75%);
 }
-.reservoir::after,
-.liquid,
-.liquid:before {
-  content: '';
+/* These two transparent layers keep the spend preview and fracture artwork
+   behind the shader's glass, aligned to the same pressure scale. */
+.liquid {
   position: absolute;
   inset: 0;
-}
-.reservoir::after {
-  background: url('../assets/cabinet/globe.webp') center / contain no-repeat;
-  pointer-events: none;
-}
-.liquid {
   transform: translateY(calc(100% - var(--level)));
-}
-.tank.forecast .liquid,
-.tank.drained .liquid {
-  transition: none;
-}
-.tank.forecast .liquid::before {
-  animation: none;
 }
 .tank.forecast .liquid::after {
   content: '';
@@ -146,19 +125,6 @@ main:has(#risk.pouring) .hazard {
   height: calc(var(--level) - var(--after-level, var(--level)));
   background: repeating-linear-gradient(120deg, #100425dd 0 2px, #ffffff70 2px 4px);
   box-shadow: inset 0 -1px white;
-}
-.liquid:before {
-  inset: 0 -50% -10%;
-  border-radius: 50% 40% 0 0 / 8% 7% 0 0;
-  background:
-    radial-gradient(circle at 46% 20%, white 1%, transparent 2.5%),
-    radial-gradient(circle at 60% 36%, #fffc 1%, transparent 3%),
-    linear-gradient(#fff, var(--juice) 6%, color-mix(in srgb, var(--juice) 72%, #480927) 75%, var(--juice));
-  box-shadow: inset 0 0.024em #fff9;
-}
-.tank.hot .reservoir {
-  background: linear-gradient(145deg, #fff9cb 10%, #ff9a4f 35%, #c12e30 65%, #ffcf7e);
-  box-shadow: 0 0 0 0.035em #8e183f, 0 0 calc(0.18em + var(--pressure) * 0.24em) #ff4935;
 }
 /* The bulb clips both sprites at the rim. Their tapered ends meet inside the glass. */
 .crack {
@@ -177,20 +143,6 @@ main:has(#risk.pouring) .hazard {
   display: block;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .liquid {
-    transition: transform 1.8s cubic-bezier(0.25, 0.55, 0.35, 1);
-    @starting-style {
-      transform: translateY(100%);
-    }
-  }
-  .liquid:before {
-    animation: ripple calc(2.4s - var(--pressure) * 1.75s) ease-in-out infinite alternate;
-    animation-delay: calc(var(--index) * -0.37s);
-  }
-  @keyframes ripple {
-    from { transform: translateX(-10%) rotate(-5deg); }
-    to { transform: translateX(10%) rotate(5deg); }
-  }
   .tank.hot .hazard {
     animation: danger-light calc(2s - var(--pressure) * 1.4s) ease-in-out infinite alternate;
   }

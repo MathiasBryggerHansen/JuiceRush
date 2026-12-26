@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest'
 import { createGame, hold, lockPreview } from '../engine/game'
-import { loadLevel, pourSequence } from './pour'
+import { loadLevel, pourSequence, reservoirLevel } from './pour'
+
+it('lights one chamber tick per Overflow threshold independently of Pump prices', () => {
+  expect([0, 200, 500, 1000, 2000, 5000, 5100].map(reservoirLevel)).toEqual([0, .2, .4, .6, .8, 1, 1])
+  expect(reservoirLevel(50)).toBe(.1)
+  expect(reservoirLevel(50)).not.toBe(loadLevel(50))
+})
 
 it('shows a visible drop for a partial Pump at every tier', () => {
   expect(loadLevel(0)).toBe(0)

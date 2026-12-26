@@ -1,4 +1,4 @@
-import { MAX_TIER, RULES, slot, tierCost, upgradeCost, type Transfer, type Wheel } from '../engine/game'
+import { MAX_TIER, OVERFLOW, RULES, slot, tierCost, upgradeCost, type Transfer, type Wheel } from '../engine/game'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
@@ -15,6 +15,21 @@ export function loadLevel(balance: number) {
     low = high
   }
   return 1 - low / balance / (MAX_TIER + 1)
+}
+
+// Give each overflow threshold an equal band of the round tank.
+export function reservoirLevel(balance: number) {
+  if (balance <= 0) return 0
+  let low = 0
+  for (const [i, [high]] of OVERFLOW.entries()) {
+    if (balance < high) {
+      const progress = (balance - low) / (high - low)
+      // Keep small balances visible in the curved base.
+      return (i + (i === 0 ? Math.sqrt(progress) : progress)) / OVERFLOW.length
+    }
+    low = high
+  }
+  return 1
 }
 
 // Schedule by tier rather than by individual drops. Even a jackpot gets

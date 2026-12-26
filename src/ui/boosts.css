@@ -75,7 +75,6 @@
 #game[data-powers~="0"] .line:not(.juice-line):is([data-line="3"],[data-line="4"])[aria-pressed=true] {color:#ffef52;background:#71400f}
 #game[data-powers~="1"] #juice:not(.used) {border-color:#ffdc76}
 #game[data-powers~="1"] #juice:not(.used) strong::after {content:"−50%";color:#ffeb78}
-#game[data-powers~="2"] #tanks .glass {box-shadow:0 0 .55em #c670ff;outline:1px solid #d093ff}
 #game[data-powers~="2"] #cost h3 {color:#edbaff}
 #game[data-powers~="3"] .cell.wild-aura {box-shadow:inset 0 0 1.4cqw .22cqw #ff76be;border-radius:30%;background:radial-gradient(ellipse,#ff51a47a,transparent 70%)}
 #game[data-powers~="4"] #console:not(.juicing) .hold {box-shadow:inset 0 0 0 1px #72ff88,0 0 .46em #40ff81}
@@ -125,7 +124,6 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   #active-powers:not(.paused) .last-turn {animation:power-pulse 1s ease-in-out infinite alternate}
-  #game[data-powers~="2"] #tanks .glass,
   #game[data-powers~="3"] .cell.wild-aura {animation:power-pulse 1.2s ease-in-out infinite alternate}
 }
 @keyframes power-pulse {to {filter:brightness(1.45) drop-shadow(0 0 .2em #ff9c62)}}

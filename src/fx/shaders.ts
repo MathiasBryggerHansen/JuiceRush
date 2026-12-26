@@ -1,4 +1,5 @@
-import { defaultFilterVert, Filter, GlProgram } from 'pixi.js'
+import { Color, defaultFilterVert, Filter, GlProgram, UniformGroup, type UniformData } from 'pixi.js'
+import tank from './tank.frag?raw'
 
 const common = `
 precision highp float;
@@ -12,39 +13,41 @@ uniform vec3 uColor;
 uniform float uTime;
 uniform float uForce;
 uniform float uFill;
-uniform float uRisk;
 #define uv (vTextureCoord*uInputSize.xy/uOutputFrame.zw)
 vec4 readTex(vec2 coord){return texture(uTexture,clamp(coord,uInputClamp.xy,uInputClamp.zw));}
 float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.54);}
 `
-export function shader(
+export function shader<T extends Record<string, UniformData> = {}>(
   name: string,
   fragment: string,
   color = '#ffffff',
   pad = 0,
   resolution: number | 'inherit' = 'inherit',
+  extra: T = {} as T,
 ) {
-  const rgb = color
-    .slice(1)
-    .match(/../g)!
-    .map((x) => parseInt(x, 16) / 255)
+  const fx = new UniformGroup({
+    uTime: { value: 0, type: 'f32' },
+    uForce: { value: 0, type: 'f32' },
+    uFill: { value: 0, type: 'f32' },
+    uColor: { value: new Float32Array(new Color(color).toRgbArray()), type: 'vec3<f32>' },
+    ...extra,
+  })
   const filter = new Filter({
     glProgram: GlProgram.from({ name, vertex: defaultFilterVert, fragment: common + fragment }),
-    resources: {
-      fx: {
-        uTime: { value: 0, type: 'f32' },
-        uForce: { value: 0, type: 'f32' },
-        uFill: { value: 0, type: 'f32' },
-        uRisk: { value: 0, type: 'f32' },
-        uColor: { value: new Float32Array(rgb), type: 'vec3<f32>' },
-      },
-    },
+    resources: { fx },
     padding: pad,
     resolution,
   })
-  const uniforms: { uTime: number; uForce: number; uFill: number; uRisk: number } =
-    filter.resources.fx.uniforms
-  return { filter, uniforms }
+  return { filter, uniforms: fx.uniforms }
+}
+
+export function tankShader(color: string) {
+  return shader('pressure-tank', tank, color, 0, 'inherit', {
+    uLevel: { value: 0, type: 'f32' },
+    uRisk: { value: 0, type: 'f32' },
+    uAccent: { value: 0, type: 'f32' },
+    uGlass: { value: new Float32Array(4), type: 'vec4<f32>' },
+  })
 }
 // Contract the silhouette into folds and pull the colour out of the pulp.
 export const shrivel = `
@@ -76,36 +79,6 @@ void main(){
   finalColor=vec4(c,1.)*max(a,0.);
 }`
 
-export const liquid = `
-void main(){
-  vec2 p=uv;
-  float aspect=uOutputFrame.z/uOutputFrame.w;
-  vec2 v=(p-.5)*vec2(aspect,1.);
-  float edge=length(vec2(max(0.,abs(v.x)-aspect*.5+.5),v.y));
-  float mask=1.-smoothstep(.42,.51,edge);
-  float swell=sin(9.*p.y+uTime*4.)*.009+sin(28.*p.x-uTime*2.)*.006;
-  float level=uFill+(1.+abs(uForce)*2.)*swell;
-  float wet=step(.0001,uFill)*(1.-smoothstep(level-.005,level+.009,p.x));
-  float wave=.21+.055*cos(15.*p.x+uTime*2.7)+.062*sin(23.*p.x-uTime*4.);
-  vec3 col=uColor*(.72+.24*sin(5.*p.y));
-  col+=uColor*.4*exp(-abs(p.y-wave)*22.)+.36*exp(-abs(p.x-level)*aspect*11.);
-  col+=uColor*.54*exp(-abs(p.y-.82)*9.);
-  col+=max(uForce,0.)*.35+uForce*.14;
-  col+=max(-uForce,0.)*exp(-abs(p.x-level)*aspect*3.)*(uColor+.36);
-  for(int i=1;i<=13;i++){
-    float a=float(i);
-    vec2 b=vec2(fract(a*.618+.017*sin(a+uTime)),1.-fract(a*.321+uTime*(.21+fract(a*.67)*.31)));
-    float r=length((b-p)*vec2(aspect,1.))-.018-.041*fract(a*.158);
-    col+=(.6+uRisk*.25)*(1.-smoothstep(.0,.046+uRisk*.035,abs(r)));
-  }
-  col+=uRisk*vec3(.9,.38,.1)*pow(max(0.,sin(15.*p.x+uTime*2. + sin(p.y*8.+uTime))),9.);
-  // Convex tube with a reflected strip of sky and a warm bounce along the lower lip.
-  float arc=p.y+.17*pow(2.*abs(p.x-.5),8.);
-  float shine=.52*exp(-abs(arc-.24)*16.)+.27*exp(-abs(p.y-.88)*18.);
-  shine+=.32*step(.96,fract(p.x*10.))*step(.6,p.y);
-  col*=.74+.32*sin(3.14*p.y);
-  finalColor=vec4(col*wet+shine,wet+shine*(1.-wet))*mask;
-}`
 // A rising meniscus clipped by the actual fruit silhouette.
 export const infusion = `
 void main(){

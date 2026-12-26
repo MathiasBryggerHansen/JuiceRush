@@ -527,8 +527,6 @@
   }
   #game #tanks .tank .glass {
     height: 2cqw;
-    box-shadow: inset 0 0 0 1px #8f99d86b, inset 0 1px 3px #020111;
-    background: linear-gradient(#080827, #222042);
   }
   #game #tanks .tank + .tank {
     background: linear-gradient(transparent, #879eef50, transparent) left center / 1px 85% no-repeat;
