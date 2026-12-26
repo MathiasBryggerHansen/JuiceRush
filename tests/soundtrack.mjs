@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview, runnerImport } from 'vite'
 
@@ -17,6 +17,7 @@ page.on('response', r => { if (!r.ok() && r.status() !== 304) errors.push(r.url(
 
 // Each eight-bar loop has a distinctive length, even for the two closest cuts.
 const loops = [14.383, 14.540, 14.535, 14.615, 14.015]
+const musicFiles = (await readdir('src/assets/jackpot')).filter(file => file.endsWith('.mp3'))
 const challenges = []
 await page.addInitScript(() => {
   const decode = OfflineAudioContext.prototype.decodeAudioData
@@ -27,11 +28,17 @@ await page.addInitScript(() => {
     return buffer
   }
   const start = AudioBufferSourceNode.prototype.start
+  const connect = AudioBufferSourceNode.prototype.connect
+  AudioBufferSourceNode.prototype.connect = function (node, ...args) {
+    if (node instanceof GainNode) this.volume = node.gain
+    return connect.call(this, node, ...args)
+  }
   window.cues = []
   AudioBufferSourceNode.prototype.start = function (when, offset) {
     if (this.buffer?.numberOfChannels === 2 && this.buffer.duration > 3) {
       window.clock = this.context
       const cue = { duration: this.buffer.duration, when, offset, loop: this.loop }
+      if (this.loop && this.loopEnd > 0) window.victoryGain = this.volume
       this.addEventListener('ended', () => { cue.ended = true })
       window.cues.push(cue)
     }
@@ -114,9 +121,11 @@ try {
       await page.waitForLoadState('networkidle')
       const tracks = await page.evaluate(() => performance.getEntriesByType('resource')
         .filter(r => r.name.endsWith('.mp3')).map(r => r.name.split('/').pop()))
-      assert.equal(tracks.length, 9)
+      // The control sound effects are also MP3s.
+      const music = tracks.filter(file => musicFiles.includes(file.split('-')[0] + '.mp3'))
+      assert.equal(music.length, musicFiles.length)
       const track = Math.ceil(level / 2)
-      for (const file of tracks) {
+      for (const file of music) {
         const cue = file.split('-')[0]
         const expected = await readFile(`src/assets/jackpot/${track === 1 ? '' : track + '/'}${cue}.mp3`)
         assert(expected.equals(await readFile('dist/assets/' + file)), `Wrong ${cue} for level ${level}`)
@@ -183,6 +192,10 @@ try {
     assert(Math.abs(loop.when - reveal - joinBeat * beat) < 1 / 44100)
     assert(loop.loop && Math.abs(loop.duration - loops[i + 1]) < 0.001)
     assert.equal(loop.offset, loopOffset)
+    // The short recorded tail alone would leave the final bar at full gain.
+    await page.waitForFunction(t => window.clock.currentTime >= t, loop.when - beat)
+    const gain = await page.evaluate(() => window.victoryGain.value)
+    assert(gain > 0.2 && gain < 0.45, 'Victory should soften before the matching chord')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     console.log('Extended challenge and victory passed for track', i + 2)
   }

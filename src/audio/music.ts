@@ -399,7 +399,15 @@ export class Music {
         const length = bar.end - bar.start
         join += Math.max(0, Math.floor((elapsed - bar.start) / length)) * length
       }
-      if (name === 'victory' && joinBeat === 12) theme.gain.setTargetAtTime(0, join, 0.78)
+      if (bar) {
+        if (joinBeat === 12) theme.gain.setTargetAtTime(0, join, 0.78)
+        else {
+          // Tracks 2–5 have only 400 ms of recorded decay. Ease down over
+          // the last bar, leaving the matching chord audible under waiting.
+          const start = Math.max(theme.source.context.currentTime, join - 4 * this.beat)
+          theme.gain.setTargetAtTime(levels.victory * 0.36, start, 2 * this.beat)
+        }
+      }
       loop = this.sound('waiting', {
         when: join,
         offset: name === 'victory' ? loopOffset : 0,

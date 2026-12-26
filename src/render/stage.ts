@@ -871,6 +871,7 @@ export class Stage {
   private celebrate(tl: gsap.core.Timeline, at: number, after: Game) {
     const cabinet = document.querySelector('main')!
     const panel = document.querySelector<HTMLElement>('#legendary')!
+    const title = cabinet.querySelector<HTMLElement>('.title-art')!
     const reduced = this.reduceMotion.matches
     const duration = reduced ? 1.65 : this.audio.music.beat * 8
     const clock = { time: 0 }
@@ -949,9 +950,18 @@ export class Stage {
     tl.call(clearFruit, [], at + duration)
     return {
       duration,
+      fadeTitle: (end: number) => {
+        if (reduced || challenge?.royal || challenge?.overflow) return
+        // Extra paylines can keep the smaller win title up after the glass clears.
+        const fade = 1.5 * this.audio.music.beat
+        tl.fromTo(title, { '--win-mix': 1 }, {
+          '--win-mix': 0, duration: fade, ease: 'sine.inOut', immediateRender: false,
+        }, end - fade)
+      },
       end: () => {
         pulse.kill()
         cabinet.classList.remove('legend-win')
+        title.style.removeProperty('--win-mix')
         panel.style.removeProperty('--beat')
         this.lights.victoryTime = undefined
         if (this.board.classList.contains('win-fruit')) clearFruit()
@@ -1801,8 +1811,9 @@ export class Stage {
         )
         cursor += 1.25
       }
-      const end = cursor + (result.total ? 0.35 : 0.02)
-      tl.call(done, [], Math.max(end, expiryEnd))
+      const end = Math.max(cursor + (result.total ? 0.35 : 0.02), expiryEnd)
+      celebration?.fadeTitle(end)
+      tl.call(done, [], end)
     })
   }
 }

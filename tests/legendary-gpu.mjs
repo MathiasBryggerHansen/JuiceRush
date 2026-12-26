@@ -61,6 +61,15 @@ try {
       await page.waitForSelector('#win-payout[data-tier]')
       assert.equal(await page.locator('#win-payout').getAttribute('data-tier'), '+1 TIER')
       assert.match(await page.locator('#win-payout').innerText(), /108/)
+      await page.waitForFunction(() => {
+        const payout = Number(document.querySelector('#win-payout').style.opacity)
+        const glass = Number(document.querySelector('.screen-cue').style.opacity)
+        return payout > 0.1 && payout < 0.9 && glass > 0 && glass < 1
+      })
+      await page.waitForFunction(() => {
+        const title = Number(getComputedStyle(document.querySelector('#win-art')).opacity)
+        return title > 0 && title < 1
+      })
     }
     await page.waitForSelector('#spin:enabled', { timeout: 18000 })
     const { counts, frames, modes } = await page.evaluate(() => observed)
@@ -71,6 +80,8 @@ try {
       assert(counts.includes(bet.collected[bet.other] + '/5'))
     }
     assert.equal(await page.locator('main[data-legendary-quality], #win-payout[data-tier]').count(), 0)
+    assert.equal(await page.locator('#win-payout').evaluate(el => el.style.opacity), '')
+    assert.equal(await page.locator('.title-art').evaluate(el => el.style.getPropertyValue('--win-mix')), '')
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), expected)
     assert.deepEqual(errors, [])
     console.log(

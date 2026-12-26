@@ -214,11 +214,16 @@
 }
 .legend-win #win-art {
   display: block;
+  opacity: var(--win-mix, 1);
   position: absolute;
   width: 112%;
   left: -6%;
   top: 0;
   filter: drop-shadow(0 0 0.6cqw #ffa72580);
+}
+.legend-win:not(.royal, .overflow-mode) .logo {
+  visibility: visible;
+  opacity: calc(1 - var(--win-mix, 1));
 }
 .legend-win #win-payout {
   display: flex;

@@ -22,7 +22,7 @@ import { heartbeat } from '../fx/marquee'
 import { victoryBeat } from '../audio/timing'
 import { paintPower, preparePowerArt } from './powerGlass'
 import type { PowerScene } from '../fx/powerScene'
-import { paintVictory } from './victory'
+import { legendaryFade, paintVictory } from './victory'
 
 import { art, caption, clamp, flare, frac, random, sprite, TAU, type Brush } from './panelArt'
 import {
@@ -255,7 +255,7 @@ export class Displays {
     this.legendary = (seconds, won) => {
       if (this.portrait.matches || this.reduce.matches || !this.start('legendary')) return false
       const elapsed = won ? plan.finish + seconds : seconds
-      const opacity = clamp((plan.duration - elapsed) / 0.28)
+      const opacity = won ? legendaryFade(seconds / plan.victory) : clamp((plan.duration - elapsed) / 0.28)
       const mode = draw(elapsed, (j, paint) => this.panels[j].draw(opacity, paint))
       if (!mode) return false
       this.root.dataset.legendaryQuality = mode
@@ -489,6 +489,7 @@ export class Displays {
     delete this.root.dataset.liquid
     delete this.root.dataset.victory
     this.prize.style.removeProperty('--hit')
+    this.prize.style.removeProperty('opacity')
     delete this.root.dataset.motion
     delete this.root.dataset.transition
   }
@@ -591,7 +592,10 @@ export class Displays {
     if (!this.start(mode)) return
     this.root.dataset.victory = mode
     this.prize.style.setProperty('--hit', String(hit))
-    if (mode === 'legendary' && this.legendaryFrame(seconds, true)) return
+    if (mode === 'legendary') {
+      this.prize.style.opacity = String(legendaryFade(beats))
+      if (this.legendaryFrame(seconds, true)) return
+    }
     const water = this.effect(
       { kind: mode === 'royal' ? 'challenge' : 'legendary', phase: clamp(beats / 8), strength: 1 },
       seconds,

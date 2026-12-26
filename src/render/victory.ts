@@ -10,6 +10,9 @@ const frac = (x: number) => x - Math.floor(x)
 const rand = (i: number) => frac(7243 * sin(i * 9.73 + 5))
 const smooth = (x: number) => clip(x) ** 2 * (3 - 2 * clip(x))
 
+// Release the glass and the payout together before the two-bar overlay clears.
+export const legendaryFade = (beats: number) => smooth((8 - beats) / 1.5)
+
 // The generated top strip has a black background for screen blending.
 // The bottom strip is the full-width phoenix or crown.
 function strip(g: Brush, img: HTMLImageElement, logo: boolean, x: number, y: number, w: number, h: number) {
@@ -198,7 +201,7 @@ export function paintVictory(
   const hit = heartbeat(beats * victoryBeat)
   const ink = royal ? '#33eaff' : '#ffb317'
   const shade = royal ? '#090729' : '#2c020a'
-  const fade = smooth((8 - beats) * 1.7)
+  const fade = royal ? smooth((8 - beats) * 1.7) : legendaryFade(beats)
   const finale = smooth((beats - 3.5) * 2) * smooth((6 - beats) * 2)
   const peak = hit * (1 + 0.25 * finale)
   const opening = 1 - smooth(beats * 1.7)
