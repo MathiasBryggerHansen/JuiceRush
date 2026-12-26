@@ -241,7 +241,8 @@ try {
   hard.hard = true
   await load(hard)
   await page.waitForSelector('[data-roll]')
-  assert.equal(await preview.count(), 0)
+  assert.match(await preview.innerText(), /360 allowance \+ 80 carried over/)
+  assert.match(await preview.innerText(), /20% rounded up, up to 130 coins/)
   const g = setup(1, 1, 19)
   await load(g)
   await page.click('#spin')

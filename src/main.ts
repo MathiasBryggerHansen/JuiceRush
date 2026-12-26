@@ -1,6 +1,6 @@
 import './ui/treasures.css'
 import { install, levelFruit, type Module } from './engine/modules'
-import { coinPreview, levelPanel, scoreRule, upgradePanel } from './ui/levels'
+import { coinPreview, enterLevelPanel, levelPanel, scoreRule, upgradePanel } from './ui/levels'
 import { chooseCard, pending, levelLength, levelOf, levelTarget, taskTarget, targetMissed, wonRun } from './engine/levels'
 import { showReels } from './ui/reels'
 import './ui/cabinet.css'
@@ -143,7 +143,7 @@ function panel(name: string) {
     <p>Meet both targets by spin 20. Surplus score improves your free reel upgrade odds.</p>`,
       'details',
     )
-  if (name === 'level') levelPanel(game)
+  if (name === 'level') enterLevelPanel(game, audio)
   if (name === 'boosts') openDialog('Legendary powers', boostDetails(game), 'details')
   if (['paytable', 'lives', 'payouts', 'legendary'].includes(name)) {
     el('#paytable').classList.remove('hot')
@@ -304,7 +304,7 @@ async function commit() {
       act()
     }
     if (wonRun(game)) return panel('win')
-    levelPanel(game)
+    enterLevelPanel(game, audio)
     return
   }
   if (!forced && !percent && press(game)) {

@@ -73,7 +73,11 @@ The opening Cherry task and around one in five replacements are **Legendary**. L
 
 Each level lasts **20 regular spins**. Reach both goals by the last spin to advance. The first three free spins count toward the opening level. From Level 2, new Normal Collect tasks require 20% less juice (rounded) or one fewer fruit in a single spin (minimum one). Score and task counts reset between levels. An older save in the middle of a level can finish that level without the new goals.
 
-On **Normal**, the starting allowance rises from 400 coins on Level 1 to 1,300 on Level 10 in steps of 100. Choosing a level card carries over 10% of your balance, rounded up and capped at six base tickets for the incoming level. The rest goes into your reel upgrade. The upgrade spin itself is free and the investment amount does not affect rarity. For example, finishing Level 5 with 12,700 coins invests 12,508 and carries 192 into Level 6. With the new allowance of 900 you start with 1,092 coins. Hard keeps the entire balance and grants no allowance between levels.
+Each new level adds 100 coins to the starting allowance. **Normal** starts at 400 and carries over 10% of your balance, capped at six base tickets for the next level. **Hard** starts at 260 and carries over 20%, capped at ten base tickets. Carryover rounds up to whole coins. Choosing a level card adds that carryover to the new allowance and invests the remaining coins in the reel upgrade. Hard rolls saved before the change keep their original balance through that transition.
+
+The free upgrade spin includes the projected investment. Investing 500 coins guarantees at least Rare and 5,000 guarantees at least Epic. Investing 1,500, 15,000 and 30,000 each lowers the Legendary target by one fruit. These five boosts apply to this roll only. Skip the coin animation or enable reduced motion to go straight to the odds and coin breakdown.
+
+For example, finishing Level 5 with 30,012 coins on Normal invests 29,820 and carries 192 into Level 6. With the allowance of 900 you start with 1,092 coins. On Hard you invest 29,692 and carry 320, starting with 760 + 320 = 1,080. Both earn four coin boosts.
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -257,6 +261,8 @@ Edit the mix in `src/audio/music.ts`. To regenerate the three added cues per rec
 The engine accepts a numeric seed and never reads the clock, DOM or renderer. A new run opens on a fixed arrangement with a seeded shuffle behind each wheel. A spin saves its complete outcome before the animation starts, so refreshing or skipping never rerolls the result. Juicing also saves the new balances and upgrade before the animation starts. Both locks and spent juice survive a reload. Version 1 purchases migrate to all matching strip positions, and simultaneous legacy holds are ordered from left to right. Version 2 saves return unfinished fills to their tanks once, including hidden fruit. Version 4 halves balances, pending stakes, receipts, active task prizes and lifetime juice totals once, rounding up. The last spin breakdown keeps its original values. Pre-coin saves receive a starting wallet and ×1 bet. Retired Drain passives are cleared.
 
 ## Balance
+
+Run `node tests/upgrade-economy.mjs 1024 3001` for a seeded comparison of progression, Juice Press use and coin exhaustion across both modes. In the Hard planner comparison, seeds 3001–4024 cleared all ten levels in 187 runs under the previous rules and 192 runs with coin boosts. Runs using Juice Press rose from 126 to 188. No run in either group ended from running out of coins. These results depend on the simulated strategy.
 
 Run `node tests/run-balance.mjs 1024 live ranked` and `node tests/run-balance.mjs 1024 hard ranked` for ten-level strategic runs. At launch the player cleared 700/1,024 Normal runs and 492/1,024 Hard runs. Both simulations check the match ledger against the engine score and stop at the first missed target.
 

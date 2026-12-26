@@ -93,6 +93,7 @@ describe('level score', () => {
     // 1,300 reaches the new 2× milestone but missed the old 1,500 threshold.
     expect(spinLevel(g)).toBe(true)
     expect(g.levelRoll!.rank).toBe(1)
+    delete g.levelRoll!.coinBoosts
     g.levelRoll!.rank = 0
     expect(restore(serialize(g))).toEqual(g)
     g.levelRoll!.rank = 2

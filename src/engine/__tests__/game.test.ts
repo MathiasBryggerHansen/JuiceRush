@@ -1,5 +1,5 @@
 import { install } from '../modules'
-import { chooseCard, levelLength, rulesFor } from '../levels'
+import { chooseCard, levelLength, rulesFor, wonRun } from '../levels'
 import { describe, expect, it } from 'vitest'
 import {
   affordable,
@@ -695,13 +695,13 @@ describe('progression', () => {
         expect(spin(g)?.gamble).toBeDefined()
         continue
       }
-      if (g.levelSpins === levelLength && gameOver(g)) {
+      if (g.levelSpins === levelLength) decline(g)
+      if (g.levelSpins === levelLength && (gameOver(g) || wonRun(g))) {
         expect(spinLevel(g, 0)).toBe(false)
         priorSpins += g.stats.spins
         g = createGame(g.seed + 1)
       }
       if(g.levelSpins===levelLength){
-        decline(g)
         expect(spinLevel(g,0)).toBe(true)
         const i=g.wheels.findIndex(w=>!w.module)
         expect(install(g,Math.max(0,i),g.levelRoll!.options[0],5)).toBe(true)

@@ -13,7 +13,7 @@ import {
   sum,
   type Game,
 } from '../game'
-import { chooseCard, draft, levelOf, normalWallet, offeredCards, pending, rulesFor, levelLength, levelTarget, taskTarget, taskReward, typicalWin } from '../levels'
+import { chooseCard, draft, levelOf, levelWallet, offeredCards, pending, rulesFor, levelLength, levelTarget, taskTarget, taskReward, typicalWin } from '../levels'
 import { newTask } from '../tasks'
 import { restore, serialize } from '../save'
 import {install} from '../modules'
@@ -40,16 +40,24 @@ it.each([false, true])('keeps the economy and level rewards specific to the diff
     g.levelSpins = levelLength
     expect(finishLevel(g, 0)).toBe(level < 10)
     expect(chooseCard(g, 0)).toBe(false)
-    expect(g.coins).toBe(hard || level === 10 ? before : 400 + level * 100 + Math.ceil(before / 10))
+    expect(g.coins).toBe(level === 10 ? before :
+      (hard ? 260 : 400) + level * 100 + Math.ceil(before / (hard ? 5 : 10)))
     expect(restore(serialize(g))?.coins).toBe(g.coins)
   }
 })
 
 it('rounds up Normal carryover and caps it at six incoming base tickets', () => {
-  expect(normalWallet(2, 0).total).toBe(500)
-  expect(normalWallet(2, 401).total).toBe(541)
-  expect(normalWallet(6, 12700)).toEqual({ allowance: 900, limit: 192, carry: 192, invested: 12508, total: 1092 })
-  expect(normalWallet(10, Number.MAX_SAFE_INTEGER).total).toBe(1768)
+  expect(levelWallet(2, 0).total).toBe(500)
+  expect(levelWallet(2, 401).total).toBe(541)
+  expect(levelWallet(6, 12700)).toEqual({ allowance: 900, limit: 192, carry: 192, invested: 12508, total: 1092 })
+  expect(levelWallet(10, Number.MAX_SAFE_INTEGER).total).toBe(1768)
+})
+
+it('gives Hard 20% carryover capped at ten incoming base tickets', () => {
+  expect(levelWallet(2, 0, true).total).toBe(360)
+  expect(levelWallet(2, 401, true).total).toBe(441)
+  expect(levelWallet(6, 30012, true)).toEqual({ allowance: 760, limit: 320, carry: 320, invested: 29692, total: 1080 })
+  expect(levelWallet(10, Number.MAX_SAFE_INTEGER, true).total).toBe(1940)
 })
 
 it('settles only once when a valid card is chosen after installation', () => {

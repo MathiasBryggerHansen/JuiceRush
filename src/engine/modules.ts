@@ -1,7 +1,7 @@
 import type { Game, Wheel } from './game'
 import { collectionFruits } from './collection'
 import { LINES } from './lines'
-import { levelOf, normalAllowance, pending, RULES, ticketUnits, upgradeSteps } from './levels'
+import { investment, levelOf, levelAllowance, pending, RULES, ticketUnits, upgradeSteps } from './levels'
 
 export const rarities = ['Uncommon', 'Rare', 'Epic', 'Legendary']
 export function stakesFor(g: Game) {
@@ -9,7 +9,7 @@ export function stakesFor(g: Game) {
   const first = Math.round(ticketUnits(levelOf(g)) * 30 / 21)
   return [0, first, 3 * first, 9 * first, 27 * first]
 }
-export const startingCoins = (hard = false) => hard ? 260 : normalAllowance(1)
+export const startingCoins = (hard = false) => levelAllowance(1, hard)
 export const modules = {
   golden: [0, 'Golden Reel', 'Double coin wins through this reel.'],
   ride: [0, 'Free Ride', 'Save one seventh of the base ticket and all surcharges here.'],
@@ -63,6 +63,7 @@ const retired: Module[] = ['juicer', 'preserve', 'piggy', 'phoenix', 'wild', 'pr
 export const activeModules = moduleIds.filter(id => !retired.includes(id))
 export const needsFruit = (m: Module) => ['orchard', 'magnet', 'mutation'].includes(m)
 export interface LevelRoll {
+  coinBoosts?: number
   stake: number
   credit: number
   count: number
@@ -101,10 +102,13 @@ export function stopsFor(w: Wheel) {
 }
 
 export const levelFruit = (g: Game) => (Math.imul(g.seed ^ (g.cards.length + 1), 2654435761) >>> 8) % 6
-export function thresholdsFor(g: Game, stake = 0, prices?: number[]) {
+export function thresholdsFor(g: Game, stake = 0, prices?: number[], boosts = prices ? 0 : investment(g).boosts) {
   const base = [7, 6, 6, 5, 5, 4][levelFruit(g)]
   const reduction = prices ? prices.indexOf(stake) : upgradeSteps(g)
-  return [0, Math.max(1, base - reduction), base + 2 - reduction, base + 5 - reduction]
+  // Zero thresholds promote the minimum roll and give lower rarities zero probability.
+  const legendaryDiscount = Number(boosts >= 2) + Number(boosts >= 4) + Number(boosts >= 5)
+  return [0, boosts >= 1 ? 0 : Math.max(1, base - reduction),
+    boosts >= 3 ? 0 : base + 2 - reduction, base + 5 - reduction - legendaryDiscount]
 }
 export const stakePrice = (g: Game, stake: number) => Math.max(0, stake - (g.credit ?? 0))
 

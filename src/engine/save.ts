@@ -18,7 +18,7 @@ import {
 
 import { challengeReturn, bonusAmounts, MAX_COLLECTION } from './legendary'
 import { activeModules, modules, type Module, moduleIds, needsFruit, stakesFor, startingCoins, syncOrchard, thresholdsFor } from './modules'
-import { challengeScore, draft, effects, levelLength, milestones, previousScores, modifier, rulesFor, targetMissed, taskWindow } from './levels'
+import { challengeScore, draft, effects, investment, levelLength, milestones, previousScores, modifier, rulesFor, targetMissed, taskWindow } from './levels'
 export const serialize = (g: Game) => JSON.stringify(g)
 const uint = (x: number) => Number.isSafeInteger(x) && x >= 0
 const flag = (x: boolean) => typeof x === 'boolean'
@@ -418,7 +418,7 @@ export function restore(raw: string | null): Game | null {
       // An already-drawn upgrade keeps its rarity across score and pricing changes.
       const oldTarget = [300,750,1800,3500,6500,11000,18000,32000,56000,100000][g.cards.length] * (g.hard ? 1.5 : 1)
       const oldSteps = milestones.filter(n => g.levelScore >= n * oldTarget).length
-      const validGoals = [thresholdsFor(g), thresholdsFor(g, oldSteps, [0,1,2,3,4])]
+      const validGoals = [thresholdsFor(g, 0, undefined, 0), thresholdsFor(g, oldSteps, [0,1,2,3,4])]
       if (!g.hard) {
         const previousSteps = milestones.filter(n => g.levelScore >= n * previousScores[g.cards.length]).length
         validGoals.push(thresholdsFor(g, previousSteps, [0,1,2,3,4]))
@@ -432,7 +432,9 @@ export function restore(raw: string | null): Game | null {
         r?.offer ||
         !(g.legacyLevel ? prices.some(p => p.includes(l.stake) &&
           l.rank === thresholdsFor(g, l.stake, p).filter(t => l.count >= t).length - 1)
-          : l.stake === 0 && validGoals.some(goals => l.rank === goals.filter(t => l.count >= t).length - 1)) ||
+          : l.stake === 0 && (l.coinBoosts === undefined
+            ? validGoals.some(goals => l.rank === goals.filter(t => l.count >= t).length - 1)
+            : l.coinBoosts === investment(g).boosts && l.rank === thresholdsFor(g).filter(t => l.count >= t).length - 1)) ||
         !uint(l.credit) ||
         l.credit > l.stake ||
         !uint(l.count) ||

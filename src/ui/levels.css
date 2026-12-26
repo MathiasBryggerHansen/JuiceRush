@@ -183,6 +183,52 @@
 #modal.draft {
   width: min(940px, 94vw);
 }
+#modal.investment-show {
+  width: min(96vw, 1280px, calc((100svh - 88px) * 16 / 9));
+  background: #100726;
+  border-color: #ffcd78;
+}
+#modal.investment-show .window-head {
+  display: none;
+}
+#modal.investment-show .body {
+  position: relative;
+  padding: 0;
+  text-align: center;
+}
+.investment-show canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+}
+.investment-show .body:has(canvas:not(.playing))::after {
+  content: 'Preparing reel upgrade…';
+  color: #ffdf71;
+  position: absolute;
+  inset: 40% 0 auto;
+}
+#skip-investment {
+  height: 40px;
+  margin: 3px auto 6px;
+  padding: 0 24px;
+  border: 1px solid #8162ba;
+  border-radius: 20px;
+  background: linear-gradient(#38265c, #221747);
+  font-weight: bold;
+  color: #fff3ca;
+  outline-offset: 0;
+  outline-color: #e6bb75;
+  outline-width: 2px;
+}
+@media (max-aspect-ratio: 4/5) {
+  #modal.investment-show {
+    width: min(96vw, calc((100svh - 88px) * 0.78));
+  }
+  .investment-show canvas {
+    aspect-ratio: 780 / 1000;
+  }
+}
 .world-panel .body {
   padding: 0 1.15em 1.1em;
 }

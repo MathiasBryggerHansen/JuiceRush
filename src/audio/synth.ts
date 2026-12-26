@@ -5,6 +5,10 @@ import type { ReplyPowers } from '../fx/chain'
 import type { ReelMotion } from '../fx/reel'
 import starToken from '../assets/coins/star-token.wav'
 import starburst from '../assets/coins/starburst.wav'
+import rain from '../assets/coins/coin-shower.wav'
+import clink from '../assets/coins/gold-clink.wav'
+import rush from '../assets/coins/gold-rush.wav'
+import cash from '../assets/coins/cash-register.wav'
 import spin from '../assets/controls/spin.wav'
 import pump from '../assets/controls/pump.wav'
 import latch from '../assets/controls/latch.wav'
@@ -19,6 +23,8 @@ import fxsurge from '../assets/pump/surge.mp3'
 import fxeffervescence from '../assets/pump/effervescence.mp3'
 import fxpop from '../assets/pump/pop.mp3'
 import fxrelease from '../assets/pump/release.mp3'
+const coinEffects = { rain, clink, rush, cash, unlock: starToken, burst: starburst }
+export type CoinEffect = keyof typeof coinEffects
 const pumpEffects = {
   ignition: fxignition,
   surge: fxsurge,
@@ -48,7 +54,7 @@ export class Synth {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
-      for (const url of [starToken, starburst, ...Object.values(controls), ...Object.values(pumpEffects)]) {
+      for (const url of [...Object.values(coinEffects), ...Object.values(controls), ...Object.values(pumpEffects)]) {
         fetch(url)
           .then((response) => response.arrayBuffer())
           .then((bytes) => ctx.decodeAudioData(bytes))
@@ -135,10 +141,16 @@ export class Synth {
     this.tone(650, 180, 0.055, level * 0.36, 'triangle', delay)
   }
   pumpSounds() {
+    return this.effects(pumpEffects)
+  }
+  coinSounds() {
+    return this.effects(coinEffects)
+  }
+  private effects<K extends string>(effects: Record<K, string>) {
     const sources = new Set<AudioBufferSourceNode>()
-    const play = (name: keyof typeof pumpEffects, volume: number, rate = 1, pan = 0) => {
+    const play = (name: K, volume: number, rate = 1, pan = 0) => {
       const ctx = this.ctx,
-        sample = this.samples.get(pumpEffects[name])
+        sample = this.samples.get(effects[name])
       if (!this.enabled || !ctx || !sample) return
       const src = ctx.createBufferSource(),
         gain = ctx.createGain(),

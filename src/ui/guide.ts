@@ -170,7 +170,8 @@ function topicBody(g: Game, page: Topic) {
       <p>When no ticket is affordable, spend one life on Juice Press to get ${pressValue(g)} coins. If you have no lives, the run ends.</p>
       <div class="rule-links">${link('wheels', 'How to Pump')}<button data-guide="4">Try Kiwi Flavor →</button>${open('lives', 'Juice Press details')}</div>`
     case 'levels': return `<p class="rule-lead">Meet both goals in 20 spins on each of 10 levels. Score and tasks reset each level. Paid match coins and optional challenge profits earn one point per coin. On Normal, each challenge win adds at most 25% of the score target, rounded down. You keep the full payout.</p>
-      <h4>Coins between levels</h4><p>Normal starts at 400 coins. Each level raises your starting allowance by 100. When you choose a card, you carry over 10% of your coins, rounded up to a whole coin and capped at six base spins for the next level. The rest funds your reel upgrade. Hard keeps your entire balance with no new allowance or challenge score cap.</p>
+      <h4>Coins between levels</h4><p>Each level adds 100 to the starting allowance. Normal starts at 400 and carries over 10% of your balance, up to six base spins. Hard starts at 260 and carries over 20%, up to ten base spins. Carryover rounds up and uses the next level’s base price. Choosing a card invests the rest in your reel upgrade.</p>
+      <h4>Coin boosts</h4><p>Invest 500 coins to guarantee Rare or 5,000 to guarantee Epic. At 1,500, 15,000 and 30,000 invested, the Legendary target drops by one fruit each time. These boosts apply to this upgrade only.</p>
       <div class="rule-example"><h4>Level ${levelOf(g)} · ${g.levelSpins}/${levelLength} regular spins</h4>
       <progress value="${g.levelSpins}" max="${levelLength}" aria-label="Regular spins this level"></progress>
       <p>Current price used for challenge bonuses</p>${fruitValues(r.cost)}</div>

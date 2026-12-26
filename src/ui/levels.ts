@@ -1,4 +1,5 @@
 import './levels.css'
+import type { Synth } from '../audio/synth'
 import { upgradeArt } from './perks'
 import {
   crossingFee, effects,
@@ -8,7 +9,7 @@ import {
   levelTarget,
   milestones,
   payoutTarget,
-  targetMissed, taskTarget, tasksFor, normalWallet, upgradeSteps, nextMilestone, wonRun, lastLevel,
+  targetMissed, taskTarget, tasksFor, investment, upgradeSteps, nextMilestone, wonRun, lastLevel,
   ticketFor,
   offeredCards,
   pending,
@@ -126,13 +127,16 @@ const exact = (n: number) => n.toLocaleString('en-US')
 
 export function coinPreview(g: Game) {
   const level = levelOf(g) + 1
-  if (g.hard || level > lastLevel || targetMissed(g)) return ''
-  const { allowance, limit, carry, invested, total } = normalWallet(level, g.coins)
+  if (level > lastLevel || targetMissed(g)) return ''
+  const previous = g.levelRoll && g.levelRoll.coinBoosts === undefined
+  if (previous && g.hard) return '<div class="coin-preview">This saved upgrade keeps all your coins under the previous Hard rules.</div>'
+  const { allowance, limit, carry, invested, total, boosts } = investment(g)
   return `<div class="coin-preview">
     <div><strong>${coin} Level ${level} starts with ${exact(total)} coins</strong>
       <span>${exact(allowance)} allowance + ${exact(carry)} carried over</span></div>
     <div>When you choose a card, <b>${exact(invested)}</b> of your ${exact(g.coins)} coins go into the reel upgrade.
-      You keep 10% rounded up, up to ${exact(limit)} coins (6 base spins).</div>
+      You keep ${g.hard ? 20 : 10}% rounded up, up to ${exact(limit)} coins (${g.hard ? 10 : 6} base spins).
+      ${previous ? '' : `<b>${boosts}/5 coin boosts</b>`}</div>
   </div>`
 }
 
@@ -178,6 +182,59 @@ function levelGoals(g: Game, paid: number) {
       <span>${next ? `Reach <b>${exact(next)} total points</b> for better odds of a rarer reel upgrade.` : 'You’ve earned every boost for this level.'}</span>
     </div>` : ''}
   </div>`
+}
+
+const shown = new WeakMap<Game, number>()
+
+// The film previews the settlement. Only choosing a card updates the wallet.
+export function enterLevelPanel(g: Game, audio: Synth) {
+  if (!pending(g) || g.levelRoll || g.legacyLevel || shown.get(g) === levelOf(g)) return levelPanel(g)
+  shown.set(g, levelOf(g))
+  const { invested, boosts, total } = investment(g)
+  if (!invested || matchMedia('(prefers-reduced-motion: reduce)').matches) return levelPanel(g)
+
+  openDialog('Reel upgrade', `<canvas width="1440" height="810" role="img"
+    aria-label="${exact(invested)} coins earn ${boosts} coin boosts. Next level starts with ${exact(total)} coins."></canvas>
+    <button id="skip-investment" autofocus>Skip animation ›</button>`, 'investment-show')
+  const dlg = modal()
+  const view = dlg.querySelector('canvas')!
+  const skip = el<HTMLButtonElement>('#skip-investment')
+  const listeners = new AbortController()
+  let stop: (() => void) | undefined
+  let frame = 0
+  const timeout = window.setTimeout(done, 5000)
+  function done() {
+    if (listeners.signal.aborted) return
+    listeners.abort()
+    clearTimeout(timeout)
+    cancelAnimationFrame(frame)
+    stop?.()
+    if (dlg.open && view.isConnected) levelPanel(g)
+  }
+  skip.focus()
+  skip.onclick = view.onclick = done
+  dlg.addEventListener('cancel', e => { e.preventDefault(); done() }, listeners)
+  dlg.addEventListener('close', () => { if (!dlg.open) done() }, listeners)
+  import('../render/coinScene').then(async ({ coinScene }) => {
+    if (listeners.signal.aborted) return
+    const scene = await coinScene(view, g, audio)
+    if (listeners.signal.aborted) return scene.stop()
+    clearTimeout(timeout)
+    stop = scene.stop
+    const start = performance.now()
+    function tick(now: number) {
+      const t = (now - start) / 1000
+      if (!dlg.open || !view.isConnected || t >= scene.duration) return done()
+      try {
+        scene.paint(t)
+        frame = requestAnimationFrame(tick)
+      } catch {
+        done()
+      }
+    }
+    tick(start)
+    view.classList.add('playing')
+  }).catch(done)
 }
 
 export function levelPanel(g: Game) {
@@ -236,19 +293,22 @@ export function upgradePanel(g: Game, stake = 0, selected?: Module, focus?: numb
   if (!roll) {
     const goals = thresholdsFor(g, stake)
     const odds = levelOdds(g, stake)
+    const minimum = goals.lastIndexOf(0)
+    const beforeCoins = thresholdsFor(g, stake, undefined, 0)[3]
+    const bonus = goals[3] < beforeCoins ? ` Coin boosts lowered the target from ${beforeCoins} to ${goals[3]}.` : ''
     const ready = g.lines.length === 3
     html =
       banner(
         pic(fruit, 3) +
           ' Collect ' +
           ['Lemons', 'Oranges', 'Grapes', 'Cherries', 'Kiwis', 'Blueberries'][fruit],
-        exact(g.levelScore) + ' points · ' + upgradeSteps(g) + ' of 4 odds boosts',
+        exact(g.levelScore) + ' points · ' + upgradeSteps(g) + ' of 4 score boosts',
       ) +
-      `<p class="instruction">Free upgrade spin. Each score milestone lowers the targets by one. Keep the highest rarity you reach.</p>
+      `<p class="instruction">Free upgrade spin. <b>${rarities[minimum]} guaranteed.</b> Collect ${goals[3]} or more for Legendary.${bonus}</p>
       <div class="odds-grid">${rarities
         .map(
           (label, i) => `<div data-rank="${i}">${treasure(i + 2)}<strong>${label}</strong>
-      <span>${i ? goals[i] + '+' : 'Minimum'}</span><b>${ready ? (odds[i] > 0 && odds[i] < 0.001 ? '<0.1' : +(odds[i] * 100).toFixed(1)) + '%' : '—'}</b></div>`,
+      <span>${i < minimum ? 'Upgraded' : i === minimum ? 'Minimum' : goals[i] + '+'}</span><b>${ready ? (odds[i] > 0 && odds[i] < 0.001 ? '<0.1' : +(odds[i] * 100).toFixed(1)) + '%' : '—'}</b></div>`,
         )
         .join('')}</div>
       <p class="instruction">${ready ? 'Odds include your lines, Locks and baskets.' : 'Pick three lines on the machine first.'} ${g.locks.length} locked.</p>

@@ -27,7 +27,7 @@ export const RULES = {
 }
 export const levelLength = 20
 export const scores = [150, 200, 325, 500, 800, 1250, 1900, 2800, 4200, 6500]
-export const normalAllowance = (level: number) => 400 + 100 * (level - 1)
+export const levelAllowance = (level: number, hard = false) => (hard ? 260 : 400) + 100 * (level - 1)
 // Hard keeps its original curve. Old Normal rolls also use these base scores.
 export const previousScores = [300, 619, 1170, 2275, 4225, 7150, 11700, 20800, 36400, 65000]
 const hardTasks = [4, 5, 5, 5, 5, 6, 6, 6, 6, 6]
@@ -37,11 +37,17 @@ export function ticketUnits(level: number) {
   return Math.round(21 * 1.25 ** (Math.min(level, lastLevel) - 1))
 }
 export const ticketFor = (level: number) => Math.ceil(ticketUnits(level) / 2)
-export function normalWallet(level: number, balance: number) {
-  const allowance = normalAllowance(level)
-  const limit = 6 * ticketFor(level)
-  const carry = Math.min(limit, Math.ceil(balance / 10))
+export const investmentSteps = [500, 1500, 5000, 15000, 30000]
+export function levelWallet(level: number, balance: number, hard = false) {
+  const allowance = levelAllowance(level, hard)
+  const limit = (hard ? 10 : 6) * ticketFor(level)
+  const carry = Math.min(limit, Math.ceil(balance / (hard ? 5 : 10)))
   return { allowance, limit, carry, invested: balance - carry, total: allowance + carry }
+}
+export function investment(g: Game) {
+  const wallet = levelWallet(levelOf(g) + 1, g.coins, g.hard)
+  const boosts = g.legacyLevel ? 0 : investmentSteps.filter(v => wallet.invested >= v).length
+  return { ...wallet, boosts }
 }
 export const crossingFee = (price: number, level: number) => (price - level) / 2
 export function payoutTarget(level: number, hard = false) {
@@ -242,8 +248,9 @@ export function chooseCard(g: Game, index: number) {
   if (g.levelRoll?.installed === undefined || !Number.isInteger(index)) return false
   const pair = offeredCards(g)[index]
   if (!pair) return false
+  // A Hard upgrade already rolled under the previous rules keeps its original wallet.
+  if (!g.hard || g.levelRoll.coinBoosts !== undefined) g.coins = investment(g).total
   g.cards = [...g.cards, pair]
-  if (!g.hard) g.coins = normalWallet(levelOf(g), g.coins).total
   for (const task of g.tasks) {
     for (const id of pair) task.left = Math.max(1, task.left + (effects[id].time ?? 0))
   }

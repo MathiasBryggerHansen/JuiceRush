@@ -16,7 +16,7 @@ import {
 import { install, levelFruit, levelOdds, modules, stakesFor, thresholdsFor, type Module } from '../modules'
 import { challengeReturn, type Offer } from '../legendary'
 import { restore, serialize } from '../save'
-import { chooseCard } from '../levels'
+import { chooseCard, investment } from '../levels'
 
 function installFixture(g: Game, id: Module, index = 3) {
   g.levelSpins = g.stats.spins = 20
@@ -89,7 +89,53 @@ describe('coin economy', () => {
   })
 })
 describe('level spin', () => {
-  it('reduces targets according to earned milestones, never the wallet', () => {
+  it.each([false, true])('awards five boosts from the invested balance only, Hard=%s', hard => {
+    const g = createGame(1, hard)
+    g.levelScore = 100000
+    g.levelTasks = g.stats.completed = 6
+    g.levelSpins = g.stats.spins = 20
+    while (levelFruit(g) !== 5) g.seed++
+    const carry = hard ? 130 : 78
+    for (const [step, cost] of [0,500,1500,5000,15000,30000].entries()) {
+      g.coins = cost === 500 ? (hard ? 625 : 556) : cost + carry
+      if (step) {
+        expect(investment({...g, coins: g.coins - 1}).boosts).toBe(step - 1)
+        expect(investment(g).invested).toBe(cost)
+      }
+      expect(investment(g).boosts).toBe(step)
+      expect(thresholdsFor(g)).toEqual([0, step ? 0 : 1, step >= 3 ? 0 : 2, [5,5,4,4,3,2][step]])
+      const odds = levelOdds(g)
+      expect(sum(odds)).toBeCloseTo(1, 10)
+      expect(sum(odds.slice(0, step >= 3 ? 2 : step ? 1 : 0))).toBe(0)
+    }
+    g.coins = 30012
+    expect(investment(g).boosts).toBe(4)
+    expect(spinLevel(g)).toBe(true)
+    const roll = g.levelRoll!
+    expect(roll.rank).toBe(roll.count >= 3 ? 3 : 2)
+    expect(restore(serialize(g))).toEqual(g)
+    roll.coinBoosts = 5
+    expect(restore(serialize(g))).toBeNull()
+    roll.coinBoosts = 4
+    expect(install(g, 0, roll.options[0], 5)).toBe(true)
+    expect(chooseCard(g, 0)).toBe(true)
+    expect(g.coins).toBe(hard ? 490 : 578)
+  })
+
+  it('honors previously drawn Hard upgrades at their original price', () => {
+    const g = createGame(1,true)
+    g.levelScore = 1000
+    g.levelTasks = g.stats.completed = 5
+    g.levelSpins = g.stats.spins = 20
+    expect(spinLevel(g)).toBe(true)
+    delete g.levelRoll!.coinBoosts
+    g.coins = 30012
+    const old = restore(serialize(g))!
+    expect(install(old, 0, old.levelRoll!.options[0], 5)).toBe(true)
+    expect(chooseCard(old, 0)).toBe(true)
+    expect(old.coins).toBe(30012)
+  })
+  it('reduces targets according to score milestones below the first investment step', () => {
     const g = createGame(2)
     const free = thresholdsFor(g)
     ;[1, 2, 4, 8, 16].forEach((multiple, i) => {

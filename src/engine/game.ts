@@ -11,7 +11,7 @@ import {
 } from './modules'
 import { newTask } from './tasks'
 import { advanceBoosts, boost, specialTask } from './effects'
-import { FRUITS, RULES, challengeScore, crossingFee, levelLength, levelOf, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor, ticketUnits } from './levels'
+import { FRUITS, RULES, challengeScore, crossingFee, investment, levelLength, levelOf, modifier, pending, rulesFor, taskReward, taskWindow, targetMissed, ticketFor, ticketUnits } from './levels'
 export { FRUITS, RULES } from './levels'
 import { bonusAmounts, challenge, makeOffer, collectionChance, type Offer, type Gamble } from './legendary'
 import { LINES, combinations } from './lines'
@@ -1092,13 +1092,14 @@ function rollWheels(g: Game, noCooldown = false) {
   })
 }
 
-// The score determines rarity thresholds. Upgrade spins are free.
+// The spin itself is free. The wallet settles on card selection.
 export function spinLevel(g: Game, stake = 0) {
   if (!pending(g) || g.levelRoll || stake !== 0 || g.lines.length !== 3) return false
   rollWheels(g)
   const count = collectionCounts(g)[levelFruit(g)]
   const rank = thresholdsFor(g, stake).filter((t) => count >= t).length - 1
   g.levelRoll = {
+    coinBoosts: investment(g).boosts,
     stake,
     credit: 0,
     count,
