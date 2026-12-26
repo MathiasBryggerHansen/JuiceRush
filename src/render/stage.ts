@@ -44,7 +44,7 @@ import { infusion, motionBlur, plasma, shader, tankShader } from '../fx/shaders'
 import { artTier, colors, displayTier, loadFruitTextures, shadowSize } from './fruit'
 import { Upgrades } from './upgrades'
 import { Collection } from './collection'
-import { harvestFlows, type Flow } from '../fx/collection'
+import { harvestFlows, taskFlows, type Flow } from '../fx/collection'
 import { taskCard } from '../ui/hud'
 import { heldMessage } from '../ui/panels'
 import juiceEmblem from '../assets/cabinet/juice-emblem.webp'
@@ -78,6 +78,11 @@ export class Stage {
   private spinOrigin = 0
   private streams = new Graphics()
   private collection!: Collection
+  private taskLayer = new Container()
+  private taskShade = this.taskLayer.addChild(new Graphics())
+  private taskMask = new Graphics()
+  private taskStreams!: Collection
+  private payout?: { card: HTMLElement; index: number; source: Point; header: Box }
   private ports: Point[] = []
   private portrait = matchMedia('(orientation: portrait)')
   private infusions = colors.map((color) => shader('fruit-infusion', infusion, color))
@@ -182,6 +187,10 @@ export class Stage {
     this.glow.blendMode = 'add'
     this.halo.filters = [this.glow]
     this.app.stage.addChild(this.lights.layer, this.streams, this.fx.layer)
+    this.app.stage.addChild(this.taskLayer, this.taskMask)
+    this.taskLayer.mask = this.taskMask
+    this.taskLayer.visible = false
+    this.taskStreams = new Collection(this.taskLayer, textures.tiers[0][0].source, 4)
     this.resize()
     this.sync(this.game)
     this.app.ticker.maxFPS = this.quality.fps
@@ -347,6 +356,7 @@ export class Stage {
     this.drawBoard()
   }
   private resizeTanks() {
+    if (this.payout) this.layoutPayout(this.payout.card, this.payout.index)
     this.tanks.forEach((tank, f) => {
       const b = (tank.box = this.bounds(tank.glass))
       const bulb = this.bounds(tank.chamber)
@@ -446,7 +456,7 @@ export class Stage {
   private levels(n: number) {
     return { uFill: loadLevel(n), uLevel: reservoirLevel(n / modifier(this.game, 'overflow')) }
   }
-  private fill(f: number, n: number, force: number, intake = false) {
+  private fill(f: number, n: number, force: number, intake: boolean | 'prize' = false) {
     this.onBalance(f, n)
     const u = this.tanks[f].fluid.uniforms
     gsap.killTweensOf(u)
@@ -461,8 +471,8 @@ export class Stage {
     u.uForce = Math.sign(force)
     gsap.to(u, { uForce: 0, duration: .78, ease: 'none' })
     if (intake) {
-      u.uIntake = 1
-      gsap.to(u, { uIntake: 0, duration: .54, ease: 'none' })
+      u.uIntake = intake === 'prize' ? -1 : 1
+      gsap.to(u, { uIntake: 0, duration: intake === 'prize' ? .68 : .54, ease: 'none' })
     } else if (force > 0) this.fx.burst(center(this.tanks[f].box), f, this.size * 0.62, 10)
   }
   sync(g: Game, animate = false) {
@@ -1297,6 +1307,32 @@ export class Stage {
     return { last, show: () => this.showBaskets(g, flights) }
   }
 
+  private layoutPayout(card: HTMLElement, index: number) {
+    const box = this.bounds(document.querySelectorAll<HTMLElement>('#tasks .task')[index])
+    Object.assign(card.style, {
+      left: box.x + 'px', top: box.y + 'px', width: box.width + 'px', height: box.height + 'px',
+    })
+    const panel = (selector: string) => this.bounds(document.querySelector<HTMLElement>(selector)!)
+    const header = panel('header')
+    const phone = this.portrait.matches
+    const middle = phone ? this.bounds(this.board) : header
+    const radius = panel('main').width * (phone ? .031 : .0192)
+    this.taskShade.clear().rect(middle.x, middle.y, middle.width, middle.height).fill(0x04031c)
+    this.taskMask.clear()
+    for (const rect of [panel('#tasks'), middle, panel('#tanks')]) {
+      this.taskMask.roundRect(rect.x, rect.y, rect.width, rect.height, radius).fill(0xffffff)
+    }
+    this.payout = { card, index, header, source: { x: box.x + box.width * .5, y: box.y + box.height * .25 } }
+  }
+
+  private endPayout() {
+    if (!this.payout) return
+    this.fx.finishPayout(this.payout.card)
+    this.payout = undefined
+    this.taskLayer.visible = false
+    this.taskStreams.clear()
+  }
+
   private transfer(tl: gsap.core.Timeline, flows: Flow[], at: number, duration: number, harvest: boolean) {
     const clock = { t: 0 }
     const origins = flows.filter(f => f.primary)
@@ -1446,6 +1482,7 @@ export class Stage {
       const tl = (this.active = gsap.timeline())
       let celebration: ReturnType<Stage['celebrate']> | undefined
       const done = () => {
+        this.endPayout()
         this.collection.clear()
         this.clearChain()
         this.marks = []
@@ -1503,25 +1540,39 @@ export class Stage {
         cards[i].outerHTML = taskCard(fresh, completionBonus(pending, fresh.fruit, rulesFor(after).taskBonus))
       }
       const rewardTask = (t: (typeof result.completed)[number], at: number) => {
-        // Capture payout origins before the completed card leaves the DOM.
-        const card = cards[before.tasks.findIndex((task) => task.fruit === t.fruit)]
-        const box = this.bounds(card)
-        const primary = center(this.bounds(card.querySelector<HTMLElement>('.task-rewards .droplet')!))
-        const bonuses = card.querySelectorAll<HTMLElement>('.bonus-drops .droplet')
-        tl.call(
-          () => {
-            if (t.kind !== 'match') this.lights.play('win', 0.91)
-            this.fx.burst(primary, t.fruit, this.size * 0.55, 12)
-            this.audio.glug()
-            this.fx.taskPayout(box, t, this.reduceMotion.matches)
+        const index = before.tasks.findIndex(task => task.fruit === t.fruit)
+        const flows = taskFlows(t)
+        const duration = t.kind === 'match' ? .9 : 1.14
+        const clock = { p: 0 }
+        tl.call(() => {
+          if (t.kind !== 'match') this.lights.play('win', .91)
+          this.audio.glug()
+          this.layoutPayout(this.fx.taskPayout(t), index)
+        }, [], at)
+        tl.to(clock, {
+          p: 1, duration, ease: 'none',
+          onUpdate: () => {
+            if (!this.payout) return
+            const { card, source, header } = this.payout
+            const p = clock.p
+            this.taskLayer.visible = !this.reduceMotion.matches
+            if (!this.taskLayer.visible) {
+              card.style.opacity = '1'
+              return
+            }
+            card.style.opacity = String(Math.min(1, p * 13, (1 - p) * 7))
+            card.style.setProperty('--shine', (p * 345 - 110) + '%')
+            this.taskShade.alpha = .56 * Math.max(0, Math.min(1, (p - .09) * 7, (.92 - p) * 5))
+            const size = this.portrait.matches ? this.size : Math.min(this.size, header.height * .84)
+            this.taskStreams.payout(flows, p, source, header, size, this.portrait.matches, this.ports)
           },
-          [],
-          at,
-        )
-        credit(t.fruit, t.reward, primary, at)
-        let index = 0
-        t.bonus?.forEach((n, f) => {
-          if (n) credit(f, n, center(this.bounds(bonuses[index++])), at + 0.1)
+          onComplete: () => this.endPayout(),
+        }, at)
+        flows.forEach(({fruit, amount, arrival, primary}) => {
+          tl.call(() => {
+            pending[fruit] += amount
+            this.fill(fruit, pending[fruit], 1, primary ? 'prize' : true)
+          }, [], at + arrival * duration)
         })
       }
       const flavorEnd = this.flavor(bet ? { ...before, boosts: undefined } : before, tl)

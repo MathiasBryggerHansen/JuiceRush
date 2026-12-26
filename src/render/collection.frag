@@ -12,7 +12,9 @@ float star(vec2 p){
 void main(){
   float age=vPhase.x;
   float part=vPhase.y;
-  float swirl=vPhase.z;
+  float swirl=min(1.,vPhase.z);
+  bool prize=vPhase.z>1.5 && vPhase.z<2.5;
+  vec3 gold=vec3(1.,.62,.08);
   float fruit=vPhase.w;
   vec3 ink=pow(vInk,vec3(1.48));
   vec3 pearl=mix(ink,vec3(1.),.72);
@@ -38,7 +40,16 @@ void main(){
     vec2 b=vec2(fract(8.*s+age*2.)-.5,abs(p.y)-.68-.14*sin(s*18.+t));
     float bead=bell(length(b*vec2(.72,1.))*11.);
     float fade=smoothstep(.0,.24,s)*(1.-smoothstep(1.,1.22,age));
-    finalColor=vec4(fluid*wet+ink*halo*.58+pearl*bead, max(wet,.35*halo+bead))*fade;
+    vec3 stream=fluid*wet+ink*halo*.58+pearl*bead;
+    if(prize){
+      // Fine gilded threads turn around the main ribbon. White flecks
+      // skim their crests without washing out the juice beneath.
+      float crest=abs(p.y)-.58-.11*sin(13.*s-t);
+      float thread=bell(crest*23.);
+      float glint=bell((fract(s*5.-age*3.)-.5)*16.);
+      stream+=gold*(thread+.37*bell(crest*7.))+vec3(.9)*glint*bell(crest*8.);
+    }
+    finalColor=vec4(stream, max(wet,.35*halo+bead))*fade;
     return;
   }
   if(r>=1.)discard;
@@ -67,10 +78,16 @@ void main(){
   float glow=bell(2.1*r);
   vec3 color=ink*(lens*.89+glow*.84)+pearl*(ring*.76+light+shine);
   if(swirl>.5 && r<.52){
-    float a=age*6.28+r*.65;
+    float a=vPhase.z>1.5 ? .3*sin(t) : age*6.28+r*.65;
     vec2 coord=mat2(cos(a),sin(a),-sin(a),cos(a))*p*.94+.5;
     vec4 stamp=texture(uFruit,(vec2(mod(fruit,3.),floor(fruit/3.))+coord)/vec2(3.,2.));
     color=color*(1.-.84*stamp.a)+stamp.rgb;
+  }
+  if(prize){
+    float edge=bell((r-.61)*31.);
+    vec2 axis=vec2(cos(t),sin(t));
+    color+=gold*(edge+.38*bell((r-.6)*8.));
+    color+=vec3(1.,.97,.78)*(star((p-.61*axis)*.8)+star(p+.61*axis));
   }
   finalColor=vec4(color,max(lens,.48*glow))*(1.-smoothstep(.94,1.,age));
 }

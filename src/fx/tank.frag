@@ -64,15 +64,22 @@ void main() {
   col += surge*(.20+.50*uColor)*(.32+.68*bell(p.y*2.7));
   // The intake travels from the chamber into the tube, opposite the
   // reflected pressure wave. Both use the glass SDF below as their mask.
-  if(uIntake>0.){
-    float clock=1.-uIntake;
+  if(uIntake!=0.){
+    float strength=abs(uIntake);
+    float clock=1.-strength;
     float head=1.-(1.-uFill*.88)*smoothstep(.0,.76,clock);
     float ray=bell((along-head)*7.);
     float wake=smoothstep(head-.07,head+.06,along)*bell((along-head)*2.8);
     float caustic=.6+.4*sin(28.*along-26.*clock+3.*p.y);
     float whirl=bell((dist-.64)*4.)*(.6+.4*cos(3.*atan(p.y,p.x+.0001)+clock*22.+dist*7.));
-    col+=uColor*(.61*ray+.84*wake*caustic+1.06*whirl*bell(clock*3.6))*uIntake;
-    col+=vec3(.57,.61,.68)*bell(p.y*3.)*ray*uIntake;
+    col+=uColor*(.61*ray+.84*wake*caustic+1.06*whirl*bell(clock*3.6))*strength;
+    col+=vec3(.57,.61,.68)*bell(p.y*3.)*ray*strength;
+    // A negative intake marks the main task award. Bounce a gold glint
+    // back to the chamber after the first wave reaches the liquid.
+    if(uIntake<0.){
+      float echo=bell((along-mix(uFill,1.,smoothstep(.38,.94,clock)))*8.);
+      col+=vec3(1.,.72,.24)*(rim+echo+.55*whirl)*sin(3.14159*clock);
+    }
   }
 
   // Sparse beads in the liquid. Each lane has its own drift and rise time.

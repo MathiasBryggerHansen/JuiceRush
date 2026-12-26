@@ -44,13 +44,18 @@ try {
             )
           if (programs.get(program)) {
             window.draws++
-            if ([11, 16, 19].includes(window.draws)) {
+            const task = !!document.querySelector('.task-payout')
+            if ((task ? [2, 8, 15, 18] : [11, 16, 19]).includes(window.draws)) {
               // Sample only the collection draw so moving cabinet lights and
               // other layers cannot hide an escape through the reel mask.
               const w = this.drawingBufferWidth,
                 h = this.drawingBufferHeight
               const canvas = this.canvas.getBoundingClientRect()
-              const board = document.querySelector('#board').getBoundingClientRect()
+              const route = task
+                ? ['#tasks', innerWidth > innerHeight ? 'header' : '#board', '#tanks']
+                : ['#board']
+              const panels = route.map((q) => document.querySelector(q).getBoundingClientRect())
+              const touched = new Set()
               const pixels = () => {
                 const rgba = new Uint8Array(w * h * 4)
                 this.readPixels(0, 0, w, h, this.RGBA, this.UNSIGNED_BYTE, rgba)
@@ -66,10 +71,13 @@ try {
                 changed++
                 const x = canvas.x + (((i % w) + 0.5) * canvas.width) / w
                 const y = canvas.bottom - ((Math.floor(i / w) + 0.5) * canvas.height) / h
-                if (x < board.left - 1 || x > board.right + 1 || y < board.top - 1 || y > board.bottom + 1)
-                  escaped++
+                const panel = panels.findIndex(
+                  (b) => x >= b.left - 1 && x <= b.right + 1 && y >= b.top - 1 && y <= b.bottom + 1,
+                )
+                if (panel < 0) escaped++
+                else touched.add(route[panel])
               }
-              window.samples.push({ changed, escaped })
+              window.samples.push({ changed, escaped, touched: [...touched] })
               return
             }
           }
@@ -82,10 +90,11 @@ try {
     await page.clock.pauseAt(new Date('2026-01-01T10:00:20Z'))
     await page.goto(url)
     await page.waitForSelector('#spin:enabled')
-    for (const mode of ['tidal', 'vortex', 'basket', 'off', 'reduced']) {
+    for (const mode of ['task', 'tidal', 'vortex', 'basket', 'off', 'reduced']) {
       const g = createGame(2)
       g.sound = false
-      g.lines = mode === 'off' ? [0, 1, 2] : [0, 1, 3]
+      g.lines = mode === 'off' || mode === 'task' ? [0, 1, 2] : [0, 1, 3]
+      if (mode === 'task') g.tasks[0].progress = 9
       g.wheels[2].stop = 6
       if (mode === 'vortex') {
         g.boosts = [2]
@@ -110,6 +119,10 @@ try {
       }
       if (mode === 'basket') for (let j = 0; j < 40; j++) await page.clock.fastForward(50)
       if (mode === 'vortex') for (let j = 0; j < 5; j++) await page.clock.fastForward(40)
+      if (mode === 'task') {
+        assert.match(await page.innerText('.task-payout strong'), /\+28 CHERRY/)
+        for (let j = 0; j < 15; j++) await page.clock.fastForward(40)
+      }
       const { draws, samples } = await page.evaluate(() => ({ draws: window.draws, samples: window.samples }))
       console.log(width, mode, draws, samples)
       assert.equal(draws > 0, active)
@@ -119,14 +132,22 @@ try {
         const balances = await page
           .locator('.tank strong')
           .evaluateAll((nodes) => nodes.map((n) => Number(n.textContent)))
-        assert.deepEqual(
-          balances,
-          result.collected.map((n, f) => initial[f] + n),
-        )
+        const expected = result.collected.map((n, f) => initial[f] + n)
+        if (mode === 'task') {
+          const task = result.completed[0]
+          expected[task.fruit] += task.reward
+          task.bonus.forEach((value, f) => (expected[f] += value))
+          assert.deepEqual(
+            new Set(samples.flatMap((s) => s.touched)),
+            new Set(['#tasks', width > height ? 'header' : '#board', '#tanks']),
+          )
+        }
+        assert.deepEqual(balances, expected)
       }
       await page.locator('#skip').dispatchEvent('click')
       await page.clock.runFor(80)
       await page.waitForSelector('#spin:enabled')
+      assert.equal(await page.locator('.task-payout').count(), 0)
       assert.equal(await page.evaluate(() => window.draws), draws)
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('juice-rush.v1'))), g)
       assert.deepEqual(errors, [])

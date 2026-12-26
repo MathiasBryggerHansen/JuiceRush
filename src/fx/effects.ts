@@ -4,7 +4,7 @@ import './powers.css'
 import bursts from '../assets/power-bursts.webp'
 import lettering from '../assets/fruit-powers.webp'
 import { colors, fruitStyle, royalCrown } from '../render/fruit'
-import { amount, bonusDrops, icon } from '../ui/layout'
+import { amount, bonusDrops, icon, pic } from '../ui/layout'
 import { FRUITS, type Result } from '../engine/game'
 import { aberration, shader } from './shaders'
 
@@ -279,15 +279,15 @@ export class Effects {
     })
   }
 
-  taskPayout(box: Point & { width: number; height: number }, task: Result['completed'][number], reduced: boolean) {
-    const card = this.overlay('task-payout', box, `width:${box.width}px;height:${box.height}px`)
-    card.innerHTML = `${icon('check')}<strong>+${amount(task.reward)} ${FRUITS[task.fruit]}</strong>${task.bonus ? bonusDrops(task.bonus) : ''}`
-    this.animate(card, reduced ? [{ opacity: 1 }] : [
-      { opacity: 0 },
-      { opacity: 1, offset: 0.1 },
-      { opacity: 1, offset: 0.72 },
-      { opacity: 0 },
-    ], 900)
+  taskPayout(task: Result['completed'][number]) {
+    const card = this.overlay('task-payout', { x: 0, y: 0 }, `--juice:${colors[task.fruit]}`)
+    card.innerHTML = `<div>${pic(task.fruit)}${icon('check')}</div><strong>+${amount(task.reward)} ${FRUITS[task.fruit]}</strong>${task.bonus ? bonusDrops(task.bonus) : ''}`
+    return card
+  }
+
+  finishPayout(card: HTMLElement) {
+    this.popups.delete(card)
+    card.remove()
   }
 
   popup(p: Point, text: string, color: string, award?: { quick: boolean; duration: number }) {

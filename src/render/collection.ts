@@ -1,5 +1,5 @@
 import { Buffer, BufferUsage, Container, Geometry, GlProgram, Mesh, Shader, type TextureSource } from 'pixi.js'
-import type { Flow } from '../fx/collection'
+import { payoutPath, type Flow, type PayoutFlow } from '../fx/collection'
 import fragment from './collection.frag?raw'
 import { colors } from './fruit'
 
@@ -23,6 +23,7 @@ void main(){
 }`
 
 type Point = { x: number; y: number }
+type Trail = Flow | PayoutFlow
 const clamp = (p: number) => Math.min(1, Math.max(0, p))
 const mix = (a: number, b: number, q: number) => a + (b - a) * q
 const rgb = colors.map((color) =>
@@ -35,17 +36,21 @@ const segments = 28
 const floats = 11
 const stride = floats * 4
 // One strip, one source and one head per crossing, including a full basket on every reel.
-const capacity = 7 * colors.length * (segments + 2)
-const indices = Array.from({ length: capacity }, (_, i) => [0, 1, 2, 0, 2, 3].map((n) => 4 * i + n)).flat()
 
 export class Collection {
-  private data = new Float32Array(capacity * 4 * floats)
-  private buffer = new Buffer({ data: this.data, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST })
+  private data: Float32Array
+  private buffer: Buffer
   private mesh: Mesh<Geometry, Shader>
   private previous = 0
   private used = 0
-  constructor(parent: Container, sheet: TextureSource) {
-    const buffer = this.buffer
+  constructor(parent: Container, sheet: TextureSource, count = 7 * colors.length) {
+    const capacity = count * (segments + 2)
+    const indices = Array.from({ length: capacity }, (_, i) => [0, 1, 2, 0, 2, 3].map((n) => 4 * i + n)).flat()
+    this.data = new Float32Array(capacity * 4 * floats)
+    const buffer = (this.buffer = new Buffer({
+      data: this.data,
+      usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
+    }))
     const geometry = new Geometry({
       attributes: {
         aPosition: { buffer, format: 'float32x2', stride, offset: 0 },
@@ -65,7 +70,7 @@ export class Collection {
   clear() {
     this.mesh.visible = false
   }
-  private point(x: number, y: number, u: number, v: number, flow: Flow, p: number, kind: number) {
+  private point(x: number, y: number, u: number, v: number, flow: Trail, p: number, kind: number) {
     const a = this.data,
       color = rgb[flow.fruit]
     let i = this.used
@@ -75,14 +80,14 @@ export class Collection {
     a[i++] = v
     a[i++] = p
     a[i++] = kind
-    a[i++] = Number(flow.vortex)
+    a[i++] = 'lane' in flow ? (flow.primary ? 2 : 3) : Number(flow.vortex)
     a[i++] = flow.fruit
     a[i++] = color[0]
     a[i++] = color[1]
     a[i++] = color[2]
     this.used = i
   }
-  private quad(x: number, y: number, r: number, flow: Flow, p: number, kind: number) {
+  private quad(x: number, y: number, r: number, flow: Trail, p: number, kind: number) {
     this.point(x - r, y - r, -1, -1, flow, p, kind)
     this.point(x + r, y - r, 1, -1, flow, p, kind)
     this.point(x + r, y + r, 1, 1, flow, p, kind)
@@ -101,11 +106,11 @@ export class Collection {
     this.used = 0
     const { x, y, width: w, height: h } = board
     for (const flow of flows) {
-      const { wheel, row, fruit, vortex, start, arrival } = flow
+      const { fruit, vortex, start, arrival, wheel, row } = flow
       const p = (time - start) / (arrival - start)
       if (p < 0 || p >= 1.23) continue
-      const sx = x + (w * (wheel + 0.5)) / 7,
-        sy = y + (h * (row + 0.5)) / 3
+      const sx = x + (w * (wheel + 0.5)) / 7
+      const sy = y + (h * (row + 0.5)) / 3
       const tx = phone ? ports[fruit].x : x - size * 0.14
       const ty = phone ? y - size * 0.14 : Math.min(y + h - size * 0.12, ports[fruit].y)
       const launch = vortex ? 0.52 : 0.16
@@ -135,33 +140,83 @@ export class Collection {
         }
       }
       const half = size * (vortex ? 0.154 : 0.235) * (flow.primary ? 1 : 0.7)
-      let lx = 0,
-        ly = 0,
-        dx = 0,
-        dy = 0
-      for (let j = 0; j <= segments; j++) {
-        const u = j / segments
-        const t = clamp(q - (1 - u) * Math.min(q, vortex ? 0.42 : 0.51))
-        const a = path(t),
-          b = path(t + 0.001)
-        const vx = b.x - a.x,
-          vy = b.y - a.y
-        const scale = (half * Math.sqrt(u)) / Math.max(0.0001, Math.hypot(vx, vy))
-        const nx = -vy * scale,
-          ny = vx * scale
-        if (j) {
-          this.point(lx - dx, ly - dy, (j - 1) / segments, -1, flow, p, 0)
-          this.point(lx + dx, ly + dy, (j - 1) / segments, 1, flow, p, 0)
-          this.point(a.x + nx, a.y + ny, u, 1, flow, p, 0)
-          this.point(a.x - nx, a.y - ny, u, -1, flow, p, 0)
-        }
-        lx = a.x
-        ly = a.y
-        dx = nx
-        dy = ny
-      }
-      if (q < 1) this.quad(lx, ly, size * (vortex ? 0.29 : 0.25) * (flow.primary ? 1 : 0.78), flow, p, 2)
+      const head = size * (vortex ? 0.29 : 0.25) * (flow.primary ? 1 : 0.78)
+      this.stream(flow, p, q, path, half, head, vortex ? 0.42 : 0.51)
     }
+    this.flush()
+  }
+
+  payout(
+    flows: PayoutFlow[],
+    time: number,
+    source: Point,
+    header: { y: number; height: number },
+    size: number,
+    phone: boolean,
+    ports: Point[],
+  ) {
+    this.used = 0
+    // Draw the main fruit last so the bonus ribbons don't obscure it.
+    for (let i = flows.length - 1; i >= 0; i--) {
+      const flow = flows[i]
+      const { fruit, primary, lane, start, arrival } = flow
+      const p = (time - start) / (arrival - start)
+      if (p < 0 || p >= 1.23) continue
+      const path = payoutPath(source, ports[fruit], header, phone, lane)
+      const q = (p - 0.12) / 0.88
+      if (q < 0) continue
+      const taper = 1 - 0.6 * clamp((q - 0.84) / 0.16)
+      this.stream(
+        flow,
+        p,
+        q,
+        path,
+        size * (primary ? 0.58 : 0.29),
+        size * (primary ? 0.72 : 0.39) * taper,
+        primary ? 0.54 : 0.42,
+      )
+    }
+    this.flush()
+  }
+
+  private stream(
+    flow: Trail,
+    p: number,
+    q: number,
+    path: (t: number) => Point,
+    half: number,
+    head: number,
+    tail: number,
+  ) {
+    let lx = 0,
+      ly = 0,
+      dx = 0,
+      dy = 0
+    for (let j = 0; j <= segments; j++) {
+      const u = j / segments
+      const t = clamp(q - (1 - u) * Math.min(q, tail))
+      const a = path(t),
+        b = path(t + 0.001)
+      const vx = b.x - a.x,
+        vy = b.y - a.y
+      const scale = (half * Math.sqrt(u)) / Math.max(0.0001, Math.hypot(vx, vy))
+      const nx = -vy * scale,
+        ny = vx * scale
+      if (j) {
+        this.point(lx - dx, ly - dy, (j - 1) / segments, -1, flow, p, 0)
+        this.point(lx + dx, ly + dy, (j - 1) / segments, 1, flow, p, 0)
+        this.point(a.x + nx, a.y + ny, u, 1, flow, p, 0)
+        this.point(a.x - nx, a.y - ny, u, -1, flow, p, 0)
+      }
+      lx = a.x
+      ly = a.y
+      dx = nx
+      dy = ny
+    }
+    if (q < 1) this.quad(lx, ly, head, flow, p, 2)
+  }
+
+  private flush() {
     this.mesh.visible = this.used > 0
     if (!this.used) return
     if (this.used < this.previous) this.data.fill(0, this.used, this.previous)

@@ -1,6 +1,32 @@
 import { expect, it } from 'vitest'
 import { createGame, createRun, juiceLine, LINES, regularCollection, slot } from '../engine/game'
-import { harvestFlows } from './collection'
+import { harvestFlows, payoutPath, taskFlows } from './collection'
+
+it('sends the task and every paid bonus from the card through the top screen to separate tanks', () => {
+  const task = { ...createGame(2).tasks[0], fruit: 5, reward: 70, bonus: [10, 10, 0, 5, 0, 0] }
+  const flows = taskFlows(task)
+  expect(flows.map((f) => [f.fruit, f.amount])).toEqual([
+    [5, 70],
+    [0, 10],
+    [1, 10],
+    [3, 5],
+  ])
+  const card = { x: 1120, y: 497 }
+  const top = { y: 20, height: 110 }
+  for (const [i, flow] of flows.entries()) {
+    expect(flow.arrival).toBeGreaterThan(flows[i - 1]?.arrival ?? 0)
+    expect(flow.arrival).toBeLessThan(1)
+    const port = { x: 266, y: 262 + flow.fruit * 56 }
+    const path = payoutPath(card, port, top, false, flow.lane)
+    expect(path(0)).toEqual(card)
+    expect(path(1).x).toBeCloseTo(port.x)
+    expect(path(1).y).toBeCloseTo(port.y)
+    for (let j = 0; j <= 100; j++) {
+      const { x, y } = path(j / 100)
+      if (x > 312 && x < 970) expect(y).toBeLessThan(top.y + top.height)
+    }
+  }
+})
 
 it('routes only the marked line on regular and free spins', () => {
   for (const create of [createRun, createGame]) {
