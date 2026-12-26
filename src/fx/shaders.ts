@@ -165,8 +165,8 @@ const materials = [
   `float gold=smoothstep(.43,.88,fruit.r)*smoothstep(.12,.55,fruit.g);
    vec3 foil=.58+.42*cos(vec3(.1,.77,1.66)+p.y*9.+t*2.);
    light+=fruit.a*gold*foil*(.22+1.24*sweep(p,t));
-   light+=vec3(1.,.88,.52)*(star(p-vec2(.456,.103),.089)*flash(t,.17)
-      +star(p-vec2(.646,.167),.062)*flash(t,.29)
+   light+=vec3(1.,.88,.52)*(star(p-vec2(.456,.204),.089)*flash(t,.17)
+      +star(p-vec2(.646,.238),.062)*flash(t,.29)
       +star(p-vec2(.25,.706),.058)*flash(t,.52));`,
 ]
 export function enchanted(colors: string[]) {
@@ -205,26 +205,16 @@ void main(){
   int f=int(vEffect.x+.5);
   float uForce=vEffect.y;
   float t=vEffect.z;
-  vec4 fruit;
-  if(f==5 && t>0.){
-    // The five blueberry frames share two curved crown rims on a 3x2 sheet.
-    // Open a gap at that rim, sampling both parts from the original tier.
-    float lower=step(.25,vUV.w-.5*p.y);
-    float x=p.x-.505;
-    float rim=mix(.322,.417,lower)+min(.061,1.42*x*x);
-    float open=smoothstep(0.,.24,t);
-    float gap=open*(.052+.014*sin(t*4.8));
-    float scale=1.-.076*open;
-    float top=.5*(1.-scale-gap);
-    float edge=top+rim*scale;
-    vec2 ys=(p.y-top-vec2(0.,gap))/scale;
-    vec2 uv=vUV.w+.5*(clamp(ys,.005,.995)-p.y);
-    vec4 crown=texture(uSheet,vec2(vUV.z,uv.x));
-    vec4 berry=texture(uSheet,vec2(vUV.z,uv.y));
-    float lowerEdge=smoothstep(edge+gap-.007,edge+gap+.007,p.y);
-    fruit=crown*(1.-smoothstep(edge-.007,edge+.007,p.y))*smoothstep(-.004,.005,ys.x)+berry*lowerEdge;
-    p.y=mix(ys.x,ys.y,lowerEdge);
-  } else fruit=texture(uSheet,vUV.zw);
+  vec2 uv=vUV.zw;
+  if(f==5){
+    // Row 144 of each 384px tile is transparent between the crown and whole berries.
+    // Hold that row in the opening as the crown lifts. The atlas has two rows.
+    float lift=smoothstep(0.,.24,t)*(.018+.014*sin(t*4.8));
+    float dy=min(lift,max(0.,.375-p.y));
+    uv.y+=.5*dy;
+    p.y+=dy;
+  }
+  vec4 fruit=texture(uSheet,uv);
   fruit*=vTint;
   vec3 glowColor=vec3(0.);
   vec3 light=vec3(0.);
